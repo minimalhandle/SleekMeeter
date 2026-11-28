@@ -39,6 +39,16 @@ const ALLOWED: &[&str] = &[
     "chatgame",
     "chatchat",
     "chatcentre",
+    "discordmute",
+    "discorddeaf",
+    "vban",
+    "scenenext",
+    "sceneprev",
+    "theme",
+    "restart",
+    "fixaudio",
+    "loudreset",
+    "duckamount",
 ];
 
 static STATUS: Mutex<Value> = Mutex::new(Value::Null);
@@ -344,6 +354,20 @@ fn state_json(app: &AppHandle) -> Value {
                 .unwrap_or(false);
         (sounds, profiles, brb_set)
     };
+    let (theme, duck_by, loud_target) = {
+        let state = app.state::<Settings>();
+        let s = state.0.locked();
+        (
+            crate::settings::theme(&s),
+            s["ducking"]["amount"].as_f64().unwrap_or(12.0),
+            s["loudness"]["target"].as_f64().unwrap_or(-14.0),
+        )
+    };
+    let d = crate::discord::status();
+    let discord = json!({ "ready": d["ready"] == true, "mute": d["mute"] == true, "deaf": d["deaf"] == true });
+    let l = crate::loudness::status();
+    let loudness = json!({ "running": l["running"] == true, "shortTerm": l["shortTerm"],
+                           "integrated": l["integrated"], "target": loud_target });
     let (duck, guard_set, replay_on, balance_set) = {
         let state = app.state::<Settings>();
         let s = state.0.locked();
@@ -373,6 +397,15 @@ fn state_json(app: &AppHandle) -> Value {
         "strips": list("strips", "Strip", "Input"),
         "buses": list("buses", "Bus", "Output"),
         "scenes": crate::scene_list().unwrap_or_default(),
+        "scene": crate::fades::last_scene(),
+        "theme": theme,
+        "duckBy": duck_by,
+        // OBS streaming now, Discord's own mute and deafen, stream loudness (LUFS), and whether
+        // you're talking into a muted mic right now.
+        "live": crate::obs::status()["live"].as_bool().unwrap_or(false),
+        "discord": discord,
+        "loudness": loudness,
+        "talkingMuted": crate::watch::talking_muted(),
         "sounds": sounds,
         "outputs": profiles,
         "outputNow": snap["outputProfile"],
@@ -456,6 +489,8 @@ fn handle(app: &AppHandle, c: &Cfg, stream: &mut TcpStream) {
         ("GET", "/api/state") => Ok(state_json(app)),
         ("GET", "/api/overlay") => Ok(overlay_json(app)),
         ("GET", "/api/levels") => Ok(levels_json()),
+        // The go-live check, run now: [{ state: ok | warn | bad, label, detail }].
+        ("GET", "/api/golive") => Ok(json!({ "items": crate::golive::run(app) })),
         ("GET", "/api/apps") => apps_json(),
         ("POST", "/api/appvolume") => app_change(&body).and_then(|(exe, volume, mute)| {
             crate::appvol::set(&exe, volume, mute).map(|_| json!({}))

@@ -18,7 +18,7 @@ function glyph(name, x, y, scale, color, slash = false) {
 function bar(value, x, y, width, color, opacity = 1) {
   return `<rect x="${x}" y="${y}" width="${width}" height="4" rx="2" fill="#28303c"/><rect x="${x}" y="${y}" width="${(width*clamp(value,0,1)).toFixed(2)}" height="4" rx="2" fill="${color}" opacity="${opacity}"/>`;
 }
-function tile({name='',caption='',icon='faders',color=C.cyan,slash=false,value='',bus='',state='',active=false,pulse=1,showText=true}) {
+function tile({name='',caption='',icon='faders',color=C.cyan,slash=false,value='',unit='dB',bus='',state='',active=false,pulse=1,showText=true}) {
   // Optical hierarchy at physical key size: quiet heading, one hero, one status rail.
   const heading=showText&&name;
   let body=heading?text(fit(name.toUpperCase(),18),72,30,9,'#b4b7bd','middle',650):'';
@@ -31,7 +31,7 @@ function tile({name='',caption='',icon='faders',color=C.cyan,slash=false,value='
   } else if(value) {
     const number=value.replace(/ dB$/,'');
     body+=text(number,72,87,number.length>6?30:38,C.ink,'middle',350);
-    body+=text('dB',72,104,9,C.subtle,'middle',500);
+    body+=text(unit,72,104,9,C.subtle,'middle',500);
     // A small directional mark carries the action without competing with the value.
     body+=glyph(icon,111,19,.65,color,slash);
   } else {
@@ -74,7 +74,7 @@ function renderKey(c,e) {
   const draw=options=>tile({showText,...options});
   if(['mic','mute','route','level','partmute'].includes(c.action)&&!ch)return tile({name:c.action==='partmute'?'MUTE ON':c.action,icon:'settings',caption:'Choose channel',color:C.amber});
   switch(c.action){
-    case 'mic':{const m=e.muteOf(ch);return draw({name:ch.name,icon:'mic',color:m?C.red:C.green,slash:m,active:!m});}
+    case 'mic':{const m=e.muteOf(ch);if(m&&st.talkingMuted)return draw({name:ch.name,icon:'mic',caption:"YOU'RE MUTED",color:C.red,slash:true,active:true,pulse:.35+.65*e.breath()});return draw({name:ch.name,icon:'mic',color:m?C.red:C.green,slash:m,active:!m});}
     case 'mute':{const m=e.muteOf(ch);return draw({name:ch.name,icon:'speaker',caption:m?'MUTED':'',value:m?'':db(e.gainOf(ch))+' dB',color:m?C.red:C.cyan,slash:m});}
     case 'route':{const bus=s.bus||'B1',on=e.routeOf(ch,bus);if(on===null)return tile({name:bus,icon:'route',caption:routeProblem(ch,bus),color:C.muted});return draw({name:ch.name,bus,color:on?(bus[0]==='A'?C.amber:C.blue):C.muted,active:!!on,pulse:on?.45+.55*e.breath():.25});}
     case 'level':{const mode=s.mode||'up',amount=Number.isFinite(Number(s.amount))?Number(s.amount):2,bus=s.bus&&s.bus!=='main'?s.bus:'';if(bus&&!(ch.layers||[]).length)return tile({name:bus,icon:'faders',caption:'Potato only',color:C.muted});return draw({name:bus?`${ch.name} on ${bus}`:ch.name,icon:mode==='set'?'faders':mode==='down'?'down':'up',value:(mode==='set'?db(amount):(mode==='down'?'−':'+')+Math.abs(amount))+' dB'});}
@@ -96,7 +96,10 @@ function renderKey(c,e) {
       const m=e.partMuteOf?e.partMuteOf(ch,outs):outs.some(o=>ch.partMute.includes(o));
       return draw({name:ch.name,icon:'speaker',slash:m,caption:(m?'MUTED ':'ON ')+outputsLabel(outs),color:m?C.red:C.cyan,active:!m});
     }
-    case 'scene':return draw({name:'SCENE',icon:'scene',caption:s.scene||'Choose scene'});
+    case 'scene':{
+      if(s.scene==='@next'||s.scene==='@prev')return draw({name:st.scene||'SCENE',icon:s.scene==='@next'?'up':'down',caption:s.scene==='@next'?'NEXT SCENE':'PREVIOUS SCENE'});
+      const on=!!s.scene&&s.scene===st.scene;return draw({name:'SCENE',icon:'scene',caption:s.scene||'Choose scene',active:on,color:on?C.green:C.cyan});
+    }
     case 'sound':return draw({name:'SOUNDBOARD',icon:'play',caption:s.sound||'Choose sound'});
     case 'soundstop':return draw({icon:'stop',caption:'STOP SOUNDS'});
     case 'micfx':{
@@ -120,8 +123,52 @@ function renderKey(c,e) {
     case 'duck':return draw({name:'TALK OVER',icon:'duck',caption:st.duck?'DUCKING ON':'DUCKING OFF',color:st.duck?C.green:C.muted,active:!!st.duck});
     case 'mixfor':{const want=s.bus||'B3',idx=busIndex(st,want),sel=(st.buses||[]).findIndex(b=>b.sel);if(!(st.buses||[]).some(b=>'sel' in b&&b.sel!==null)||!(st.strips||[]).some(x=>(x.layers||[]).length))return tile({name:'FADERS SET',icon:'faders',caption:'Potato only',color:C.muted});const on=want==='all'?sel<0:sel===idx;return draw({name:'FADERS SET',bus:want==='all'?'ALL':want,color:on?(want==='all'?C.cyan:want[0]==='A'?C.amber:C.blue):C.muted,active:on,pulse:on?1:.25});}
     case 'output':{const name=s.output||st.outputNow||'',active=!!name&&name===st.outputNow;return draw({name:'OUTPUT',icon:outputIcon(name,s),caption:name||'Next output',active,color:active?C.cyan:C.muted});}
+    case 'discord':{
+      const d=st.discord,deaf=s.what==='deaf';
+      if(!d)return tile({name:'DISCORD',icon:'chat',caption:'Update Sleekmeeter',color:C.muted});
+      if(!d.ready)return tile({name:'DISCORD',icon:'settings',caption:'Link in app',color:C.amber});
+      const on=deaf?d.deaf:d.mute;
+      return draw({name:'DISCORD',icon:deaf?'headphones':'mic',slash:on,caption:deaf?(on?'DEAFENED':'HEARING'):(on?'MUTED':'MIC ON'),color:on?C.red:C.green,active:!on});
+    }
+    case 'golive':{
+      // The last check stays on the key for two minutes; while OBS is live the key says so.
+      const r=e.golive&&Date.now()-e.golive.at<GOLIVE_SHOWN_MS?e.golive:null;
+      const bad=r?r.items.filter(i=>i.state==='bad').length:0,warn=r?r.items.filter(i=>i.state==='warn').length:0;
+      const caption=!r?(st.live?'RUN CHECK':'CHECK BEFORE LIVE'):bad?`${bad} PROBLEM${bad>1?'S':''}`:warn?`${warn} TO CHECK`:'ALL GOOD';
+      const color=r?(bad?C.red:warn?C.amber:C.green):st.live?C.red:C.cyan;
+      return draw({name:st.live?'ON AIR':'GO-LIVE CHECK',icon:'broadcast',caption,color,active:!!st.live||!!r});
+    }
+    case 'loudness':{
+      const l=st.loudness;
+      if(!l)return tile({name:'STREAM LOUDNESS',icon:'gauge',caption:'Update Sleekmeeter',color:C.muted});
+      if(!l.running)return tile({name:'STREAM LOUDNESS',icon:'settings',caption:'Turn on in app',color:C.amber});
+      const v=s.measure==='integrated'?l.integrated:l.shortTerm,target=Number(l.target)||-14;
+      if(!Number.isFinite(v))return draw({name:'STREAM LOUDNESS',icon:'gauge',caption:'NO SOUND',color:C.muted});
+      const off=v-target,color=Math.abs(off)<=2?C.green:off>0?C.red:C.amber;
+      return draw({name:Math.abs(off)<=2?'ON TARGET':off>0?'TOO LOUD':'TOO QUIET',icon:'gauge',value:(v<0?'−':'')+Math.abs(v).toFixed(1),unit:`LUFS · AIM ${target}`,color,active:Math.abs(off)<=2});
+    }
+    case 'theme':{
+      const id=s.theme||'',now=THEMES.find(t=>t[0]===st.theme),pick=THEMES.find(t=>t[0]===id);
+      if(!id)return draw({name:'NEXT THEME',icon:'palette',caption:now?now[1]:'Next theme',color:now?now[2]:C.cyan});
+      if(!pick)return tile({name:'THEME',icon:'settings',caption:'Choose a theme',color:C.amber});
+      return draw({name:'THEME',icon:'palette',caption:pick[1],color:pick[2],active:st.theme===id});
+    }
+    case 'audiofix':return s.what==='restart'?draw({name:'AUDIO ENGINE',icon:'replay',caption:'RESTART'}):draw({name:'FIX MY AUDIO',icon:'wrench',caption:'PRESS TO FIX'});
     default:return null;
   }
+}
+// Themes a key can switch to, with the colour each key shows (the site's swatches).
+const THEMES=[['graphite','Graphite','#3fe0ff'],['oled','OLED black','#9a9ba3'],['halo','Halo','#b6a8ff'],['abyss','Abyss','#3ff2d6'],['glass','Glass','#b18bff'],['overclock','Overclock','#00e5ff'],['neon','Neon','#ec48be'],['terminal','Terminal','#76d48e'],['arcade','Arcade','#b271f3'],['block','Block','#ffe358'],['transit','Transit','#4aa3e8'],['nordic','Nordic','#9fb0a9'],['aero','Aero','#1aa7e8'],['riso','Riso','#ff48b0'],['bubblegum','Bubblegum','#f1a4c9']];
+const GOLIVE_SHOWN_MS=120000;
+// Talk-over ducking dial: how far other audio goes down, and whether ducking is on.
+function renderDuckDial(c,e) {
+  const s=c.settings||{},st=e.st;
+  if(e.status!=='ok'||!st)return renderNote('SLEEKMEETER OFFLINE','Check the connection');
+  if(st.duckBy===undefined)return renderNote('UPDATE SLEEKMEETER','The ducking dial needs a newer app');
+  const by=Number.isFinite(e.duckBy)?e.duckBy:st.duckBy,on=!!st.duck,color=on?C.green:C.muted;
+  const heading=s.showText!==false?text('TALK-OVER DUCKING',12,22,9,C.subtle)+text(on?'ON':'OFF',188,22,10,color,'end'):'';
+  const value=text(`Down ${Math.round(by)} dB`,100,62,26,on?C.ink:'#8a8e96','middle',450);
+  return base(200,100,heading+value+bar((by-3)/37,12,78,176,color),color);
 }
 // A thin live meter, -60 to 0 dB; nothing is drawn when the app doesn't report levels.
 function meter(level,x,y,width,muted) {
@@ -231,4 +278,4 @@ function profileSettings(settings, state) {
   }
   return s;
 }
-module.exports={balanceLabel,renderBalanceDial,busIndex,partOutputs,outputsLabel,renderNote,renderKey,renderDial,renderNowPlaying,renderNowPlayingKey,renderTrackDial,renderAppDial,time,profileSettings};
+module.exports={THEMES,renderDuckDial,balanceLabel,renderBalanceDial,busIndex,partOutputs,outputsLabel,renderNote,renderKey,renderDial,renderNowPlaying,renderNowPlayingKey,renderTrackDial,renderAppDial,time,profileSettings};

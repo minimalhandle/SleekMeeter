@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 13 of 14: Check my setup, Windows sound output, the crackle doctor, mic coach, backups, Quick Actions and Audio Event History.
+/* Sleekmeeter mixer UI, part 13 of 15: Check my setup, Windows sound output, the crackle doctor, mic coach, backups, Quick Actions and Audio Event History.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
@@ -377,10 +377,25 @@ function quickActions() {
     ["Outputs", "Tools", "headphones speakers profiles", button("outputsBtn")],
     ["Scenes", "Tools", "mix setup presets", button("scenesBtn")],
     ["Settings", "Tools", "preferences options", () => { openSettings(); settingsSearch.focus(); }],
+    ["Setup guide", "Tools", "wizard first run headphones mic gaming streaming discord", openSetup],
+    ["Setup templates", "Tools", "routing preset podcast dual pc console share sleektemplate", openTemplates],
+    ["VBAN network audio", "Tools", "network stream another pc dual pc lan remote voicemeeter", () => openVban()],
+    ["Spectrum analyzer", "Tools", "frequency fft eq hum rumble sibilance analyser", openSpectrum],
+    ["Level history", "Tools", "graph clipping loudness over time remember record", openHistory],
+    ["Clear all solos", "Tools", "solo unsolo silence", () => menuAction("unsolo")],
+    ["Hear yourself", "Tools", "record playback stream mix test", openHear],
+    ["Device fallbacks", "Tools", "outputs backup device priority headphones unplugged", openOutputFallback],
+    ["Guided audio test", "Tools", "tone test game chat stream mic comparison", openGuidedTest],
+    ["Voicemeeter options", "Tools", "sample rate buffer exclusive swift delay", openOptions],
+    ["Restart audio engine", "Tools", "fix audio reset voicemeeter engine", () => engine.setFloat("Command.Restart", 1).then(() => toast("Restarting audio engine")).catch(fail)],
+    ["Soundboard", "Stream", "sounds airhorn clips", () => $("#soundsBtn").click()],
+    ["Go-live check", "Stream", "obs live mic stream test", () => $("#goLiveBtn").click()],
     [settings.simpleMode ? "Restore full mixer" : "Turn on Focused mixer", "Tools", "simple mode layout routing", () => setSimple(!settings.simpleMode)],
   ];
   if (connected) {
     actions.push(["Listen to a mix", "Tools", "monitor stream headphones audition", openMonitor]);
+    if (layout.edition === 3) actions.push(["Personal / Stream mix", "Tools", "output mix gain layers streamer view audience", openPairMix]);
+    if (layout.edition >= 2) actions.push(["Recorder", "Stream", "record playback multitrack mp3 wav", () => $("#recBtn").click()]);
     for (const ch of chans) actions.push([displayName(ch), "Channel", `${ch.info.id || ""} ${ch.kind === "strip" ? "input" : "output"} ${ch.data?.device || ""}`, () => {
       if (settings.mini) setMini(false, true);
       openDrawer(ch);

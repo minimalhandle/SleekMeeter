@@ -172,8 +172,22 @@ fn sanitize(v: &mut Value) {
             "partMute",
             "vstQuarantine",
             "migrationEpoch",
+            "discordToken",
         ] {
             o.remove(k);
+        }
+        // Discord, webhooks and MQTT reach other services: off, and without their secrets.
+        if let Some(d) = o.get_mut("discord").and_then(Value::as_object_mut) {
+            d.insert("on".into(), json!(false));
+            d.remove("clientSecret");
+        }
+        if let Some(h) = o.get_mut("hooks").and_then(Value::as_object_mut) {
+            h.insert("on".into(), json!(false));
+            h.remove("webhooks");
+            if let Some(m) = h.get_mut("mqtt").and_then(Value::as_object_mut) {
+                m.insert("on".into(), json!(false));
+                m.remove("password");
+            }
         }
         for k in [
             "startWithWindows",

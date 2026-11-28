@@ -28,9 +28,9 @@ function parseAddress(text) {
   }
 }
 
-async function api(method, path, body) {
+async function api(method, path, body, timeoutMs = 2500) {
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), 2500);
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
     const res = await fetch(conn.base + path, {
       method,
@@ -109,7 +109,7 @@ function partMuteOf(ch, outs) {
   if (l && Date.now() < l.until) return l.v;
   return outs.some((o) => (ch.partMute || []).includes(o));
 }
-const drawingState = () => ({ st, status, chan, gainOf, muteOf, routeOf, breath, levelOf, partMuteOf, balance: balanceOf() });
+const drawingState = () => ({ st, status, chan, gainOf, muteOf, routeOf, breath, levelOf, partMuteOf, balance: balanceOf(), golive, duckBy: duckByOf() });
 const MEDIA_ACTIONS = ['nowplaying', 'nowplayingkey', 'trackdial'];
 const media = new MediaSession(() => { for (const [context, c] of contexts) if (MEDIA_ACTIONS.includes(c.action)) render(context); });
 // Changing page or opening a folder hides every action for a moment, so the worker outlives that.
@@ -131,6 +131,7 @@ const renderDial = (c) => {
   if (c.action === 'appvolume') return studio.renderAppDial(c, { status: appsStatus, app: appOf((c.settings || {}).exe) });
   if (c.action === 'mixdial') return renderMixDial(c);
   if (c.action === 'balancedial') return studio.renderBalanceDial(c, drawingState());
+  if (c.action === 'duckdial') return studio.renderDuckDial(c, drawingState());
   return studio.renderDial(c, drawingState());
 };
 
@@ -157,6 +158,7 @@ let appTimer = null;
 // Lit route keys breathe slowly, so they're redrawn a few times a second.
 function pulseTick() {
   for (const [ctx, c] of contexts) {
+    if (c.action === 'mic' && status === 'ok' && st && st.talkingMuted) { render(ctx); continue; }
     if (c.action !== 'route' || status !== 'ok' || !st) continue;
     const ch = chan((c.settings || {}).channel || MIC_DEFAULT);
     if (ch && routeOf(ch, (c.settings || {}).bus || 'B1')) render(ctx);
@@ -307,13 +309,56 @@ function togglePartMute(context, s) {
   act(context, 'partmute', `${ch.key}:${outs.join(',')}`);
 }
 
-function rotate(c, ticks) {
+// Turning while the dial is held down moves 0.1 dB per click, for fine adjustments.
+const FINE_STEP = 0.1;
+function rotate(c, ticks, fine = false) {
   const ch = chan(profileSettings(c).channel);
   if (!ch) return;
+  if (fine) { setLevel(ch.key, Math.round((gainOf(ch) + ticks * FINE_STEP) * 10) / 10); return; }
   const step = Number((c.settings || {}).step) || 1;
   // A quick spin moves further per click.
   const t = Math.abs(ticks) > 1 ? ticks * (1 + (Math.abs(ticks) - 1) * 0.5) : ticks;
   setLevel(ch.key, gainOf(ch) + t * step);
+}
+// Channel dials act on release, so holding the dial to turn it finely doesn't also press it.
+const held = new Map(); // context -> turned while held
+function pressChannelDial(ctx, c) {
+  const s = c.settings || {};
+  const what = s.press || 'mute';
+  const channel = profileSettings(c).channel;
+  if (what === 'mute') toggleMute(ctx, channel);
+  else if (what === 'zero') { const ch = chan(channel); if (ch) setLevel(ch.key, 0); }
+  else if (['playpause', 'next', 'previous'].includes(what)) { if (!media.command(what, s.mediaSource)) showAlert(ctx); }
+}
+
+/* ------------------------------------------------------------------ talk-over ducking dial */
+let duckLocal = null; // { by, until }: an amount we just set, shown until Sleekmeeter catches up
+const duckByOf = () => (duckLocal && Date.now() < duckLocal.until ? duckLocal.by : st && st.duckBy);
+function rotateDuck(context, c, ticks) {
+  if (!st || st.duckBy === undefined || !ticks) { showAlert(context); return; }
+  const step = Number((c.settings || {}).step) || 1;
+  const now = duckByOf();
+  const by = clamp(Math.round(now + ticks * step), 3, 40);
+  if (by === now) return;
+  duckLocal = { by, until: Date.now() + 1500 };
+  render(context);
+  act(context, 'duckamount', String(by - now));
+}
+
+/* ------------------------------------------------------------------ go-live check */
+let golive = null; // { at, items }: the last check
+async function runGoLive(context) {
+  try {
+    const r = await api('GET', '/api/golive', undefined, 10000);
+    golive = { at: Date.now(), items: (r && r.items) || [] };
+    if (golive.items.some((i) => i.state === 'bad')) showAlert(context); else showOk(context);
+  } catch (e) {
+    if (e.status === 404) golive = null;
+    showAlert(context);
+  }
+  for (const [ctx, c] of contexts) if (c.action === 'golive') render(ctx);
+  // The result leaves the key after two minutes.
+  setTimeout(() => { for (const [ctx, c] of contexts) if (c.action === 'golive') render(ctx); }, 120500);
 }
 
 /* ------------------------------------------------------------------ Potato output mix */
@@ -522,7 +567,12 @@ function onKeyDown(context, c) {
       }
       return undefined;
     }
-    case 'scene': return s.scene ? act(context, 'scene', s.scene) : showAlert(context);
+    case 'scene': return s.scene === '@next' ? act(context, 'scenenext') : s.scene === '@prev' ? act(context, 'sceneprev') : s.scene ? act(context, 'scene', s.scene) : showAlert(context);
+    case 'discord': return st && st.discord && st.discord.ready ? act(context, s.what === 'deaf' ? 'discorddeaf' : 'discordmute') : showAlert(context);
+    case 'golive': return runGoLive(context);
+    case 'loudness': return st && st.loudness && st.loudness.running ? act(context, 'loudreset').then((ok) => ok && showOk(context)) : showAlert(context);
+    case 'theme': return act(context, 'theme', s.theme || '');
+    case 'audiofix': return act(context, s.what === 'restart' ? 'restart' : 'fixaudio').then((ok) => ok && showOk(context));
     case 'sound': return s.sound ? act(context, 'sound', s.sound) : showAlert(context);
     case 'soundstop': return act(context, 'soundstop');
     case 'brb': return act(context, 'brb');
@@ -551,6 +601,7 @@ function listsFor(context) {
     outputs: st ? st.outputs : [],
     apps: apps.map((a) => ({ exe: a.exe, name: a.name })),
     appsStatus,
+    themes: studio.THEMES.map(([id, name]) => [id, name]),
   };
 }
 function toPI(action, context, payload) {
@@ -621,7 +672,12 @@ function onMessage(raw) {
     case 'dialRotate': {
       const c = contexts.get(ctx);
       if (c && m.payload && m.payload.settings) c.settings = m.payload.settings;
-      if (c && ['channel', 'nowplaying'].includes(c.action)) rotate(c, (m.payload && m.payload.ticks) || 0);
+      if (c && ['channel', 'nowplaying'].includes(c.action)) {
+        const fine = !!(m.payload && m.payload.pressed);
+        if (fine && held.has(ctx)) held.set(ctx, true);
+        rotate(c, (m.payload && m.payload.ticks) || 0, fine);
+      }
+      else if (c && c.action === 'duckdial') rotateDuck(ctx, c, (m.payload && m.payload.ticks) || 0);
       else if (c && c.action === 'trackdial') skipTrack(ctx, c, (m.payload && m.payload.ticks) || 0);
       else if (c && c.action === 'appvolume') rotateApp(ctx, c, (m.payload && m.payload.ticks) || 0);
       else if (c && c.action === 'mixdial') rotateLayer(ctx, c, (m.payload && m.payload.ticks) || 0);
@@ -633,13 +689,19 @@ function onMessage(raw) {
       if (c && c.action === 'appvolume') { if (((c.settings || {}).press || 'mute') === 'mute') toggleAppMute(ctx, c); break; }
       if (c && c.action === 'mixdial') { if (((c.settings || {}).press || 'match') === 'match') matchMain(ctx, c); break; }
       if (c && c.action === 'balancedial') { if (((c.settings || {}).press || 'centre') === 'centre') centreBalance(ctx); break; }
-      if (!c || !['channel', 'nowplaying', 'trackdial'].includes(c.action)) break;
+      if (c && c.action === 'duckdial') { if (((c.settings || {}).press || 'toggle') === 'toggle') act(ctx, 'duck'); break; }
+      if (c && ['channel', 'nowplaying'].includes(c.action)) { held.set(ctx, false); break; }
+      if (!c || c.action !== 'trackdial') break;
       const s = c.settings || {};
-      const what = s.press || (c.action === 'trackdial' ? 'playpause' : 'mute');
-      const channel = profileSettings(c).channel;
-      if (what === 'mute') toggleMute(ctx, channel);
-      else if (what === 'zero') { const ch = chan(channel); if (ch) setLevel(ch.key, 0); }
-      else if (['playpause', 'next', 'previous'].includes(what)) { if (!media.command(what, s.mediaSource)) showAlert(ctx); }
+      const what = s.press || 'playpause';
+      if (['playpause', 'next', 'previous'].includes(what)) { if (!media.command(what, s.mediaSource)) showAlert(ctx); }
+      break;
+    }
+    case 'dialUp': {
+      const c = contexts.get(ctx);
+      const turned = held.get(ctx);
+      held.delete(ctx);
+      if (c && ['channel', 'nowplaying'].includes(c.action) && turned === false) pressChannelDial(ctx, c);
       break;
     }
     case 'touchTap': {
@@ -647,6 +709,7 @@ function onMessage(raw) {
       if (c && c.action === 'appvolume') { if (((c.settings || {}).tap || 'mute') === 'mute') toggleAppMute(ctx, c); break; }
       if (c && c.action === 'mixdial') { if (((c.settings || {}).tap || 'match') === 'match') matchMain(ctx, c); break; }
       if (c && c.action === 'balancedial') { if (((c.settings || {}).tap || 'centre') === 'centre') centreBalance(ctx); break; }
+      if (c && c.action === 'duckdial') { if (((c.settings || {}).tap || 'toggle') === 'toggle') act(ctx, 'duck'); break; }
       if (!c || !['channel', 'nowplaying', 'trackdial'].includes(c.action)) break;
       const s = c.settings || {};
       const what = s.tap || (c.action === 'channel' ? 'mute' : 'playpause');

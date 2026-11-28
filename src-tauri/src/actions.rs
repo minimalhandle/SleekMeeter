@@ -37,6 +37,25 @@ fn swap_pair(target: &str) -> Result<(&str, &str), String> {
 }
 
 /// Run one action. `kind` is the same word shortcuts use ("mute", "volup", "brb", ...).
+/// The themes a command can pick, in the order of Settings → Appearance (15-start.js THEMES).
+pub const THEMES: &[(&str, &str)] = &[
+    ("graphite", "Graphite"),
+    ("oled", "OLED black"),
+    ("halo", "Halo"),
+    ("abyss", "Abyss"),
+    ("glass", "Glass"),
+    ("overclock", "Overclock"),
+    ("neon", "Neon"),
+    ("terminal", "Terminal"),
+    ("arcade", "Arcade"),
+    ("block", "Block"),
+    ("transit", "Transit"),
+    ("nordic", "Nordic"),
+    ("aero", "Aero"),
+    ("riso", "Riso"),
+    ("bubblegum", "Bubblegum"),
+];
+
 pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> {
     let vm = app.state::<Vm>();
     let api = vm.api.clone();
@@ -164,6 +183,116 @@ pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> 
         // A mic's clean-up and plugins off or back on ("Strip[0]"; "" = every mic).
         "micfx" => {
             crate::micfx::toggle(app, target)?;
+        }
+        // Discord's own mute and deafen (discord.rs).
+        "discordmute" | "discorddeaf" => {
+            let what = if kind == "discordmute" {
+                "mute"
+            } else {
+                "deaf"
+            };
+            let on = crate::discord::set_voice(what, None).inspect_err(|_| {
+                show_osd_text(app, "Discord", "Not connected", false, "chat");
+            })?;
+            let label = match (what, on) {
+                ("mute", true) => "Muted",
+                ("mute", false) => "Unmuted",
+                (_, true) => "Deafened",
+                _ => "Undeafened",
+            };
+            show_osd_text(app, "Discord", label, on, "chat");
+        }
+        // A saved VBAN command to another PC's Voicemeeter, by name.
+        "vban" if !target.is_empty() => {
+            let s = app.state::<Settings>().0.locked().clone();
+            crate::vban::run_saved(&s, target)?;
+            show_osd_text(app, "VBAN", target, true, "stream");
+        }
+        // The next or previous scene in the Scenes list, after the one loaded last.
+        "scenenext" | "sceneprev" => {
+            let names = crate::scene_list()?;
+            if names.is_empty() {
+                return Err("There are no scenes yet".into());
+            }
+            let at = names.iter().position(|n| *n == fades::last_scene());
+            let n = names.len();
+            let i = match (at, kind == "scenenext") {
+                (Some(i), true) => (i + 1) % n,
+                (Some(i), false) => (i + n - 1) % n,
+                (None, true) => 0,
+                (None, false) => n - 1,
+            };
+            crate::load_scene_auto(app, &names[i], "a command");
+            show_osd_text(app, "Scene", &names[i], true, "scene");
+        }
+        // A theme by id, or "" for the next one in the list.
+        "theme" => {
+            let s = {
+                let st = app.state::<Settings>();
+                let mut s = st.0.locked();
+                let now = settings::theme(&s);
+                let id = if target.is_empty() {
+                    let i = THEMES
+                        .iter()
+                        .position(|(t, _)| *t == now)
+                        .map_or(0, |i| (i + 1) % THEMES.len());
+                    THEMES[i].0
+                } else {
+                    THEMES
+                        .iter()
+                        .find(|(t, _)| *t == target)
+                        .map(|(t, _)| *t)
+                        .ok_or_else(|| format!("Unknown theme {target:?}"))?
+                };
+                s["theme"] = json!(id);
+                let _ = settings::save(&s);
+                s.clone()
+            };
+            let _ = app.emit("settings-changed", s.clone());
+            let now = settings::theme(&s);
+            let name = THEMES
+                .iter()
+                .find(|(t, _)| *t == now)
+                .map_or("", |(_, n)| *n);
+            show_osd_text(app, "Theme", name, true, "settings");
+        }
+        "restart" => {
+            need_api()?.set_float("Command.Restart", 1.0)?;
+            show_osd_text(app, "Audio engine", "Restarting", true, "settings");
+        }
+        // Fix my audio: Windows' sound back on Voicemeeter, then restart the audio engine.
+        "fixaudio" => {
+            crate::winout::fix_all(app)?;
+            show_osd_text(app, "Fix my audio", "Done", true, "settings");
+        }
+        // Start the whole-stream loudness reading again.
+        "loudreset" => crate::loudness::reset(),
+        // Talk-over ducking: turn down by more or less ("+2", "-2"), 3 to 40 dB.
+        "duckamount" => {
+            let delta: f64 = target
+                .parse()
+                .map_err(|_| "Give a number of dB".to_string())?;
+            let by = {
+                let st = app.state::<Settings>();
+                let mut s = st.0.locked();
+                if !s["ducking"].is_object() {
+                    s["ducking"] = settings::defaults()["ducking"].clone();
+                }
+                let by = (s["ducking"]["amount"].as_f64().unwrap_or(12.0) + delta)
+                    .clamp(3.0, 40.0)
+                    .round();
+                s["ducking"]["amount"] = json!(by);
+                let _ = settings::save(&s);
+                let _ = app.emit("settings-changed", s.clone());
+                by
+            };
+            show_osd_text(
+                app,
+                "Talk-over ducking",
+                &format!("Down {by} dB"),
+                true,
+                "mic",
+            );
         }
         _ => return Err(format!("Unknown action {kind:?}")),
     }

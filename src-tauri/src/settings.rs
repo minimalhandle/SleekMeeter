@@ -242,6 +242,23 @@ pub fn defaults() -> Value {
             "aecRef": "Bus[0]",
             "chains": [{ "id": "c1", "target": "Strip[0]", "on": false, "engine": "cpu", "effect": "denoiser",
                          "strength": 100, "aec": false, "plugins": [] }]
+        },
+        // After the PC sleeps: restart the audio engine `delaySecs` after waking (power.rs).
+        "resume": { "on": true, "delaySecs": 4, "fixWindows": true },
+        // Window language: "" follows Windows, or a code like "de" (src/i18n.js).
+        "language": "",
+        // VBAN: other PCs to send commands to [{ "name", "ip", "port", "stream" }] and saved
+        // commands [{ "name", "remote", "text" }] for shortcuts (vban.rs).
+        "vban": { "remotes": [], "commands": [] },
+        // Your mic, for Discord's mute and the "mic muted" that webhooks and MQTT report.
+        "myMic": "Strip[0]",
+        // Discord voice (discord.rs): your own Discord application's id and secret.
+        "discord": { "on": false, "clientId": "", "clientSecret": "", "muteSync": false },
+        // Webhooks [{ "url", "format": "json" | "discord", "events": [], "on" }] and MQTT (hooks.rs).
+        "hooks": {
+            "on": false, "webhooks": [],
+            "mqtt": { "on": false, "host": "", "port": 1883, "user": "", "password": "",
+                      "prefix": "sleekmeeter", "discovery": true, "commands": false }
         }
     })
 }
@@ -308,6 +325,15 @@ pub fn theme(s: &Value) -> String {
     }
 }
 
+/// The input that is "your mic" for Discord and the webhooks ("Strip[2]" → 2). Builds before
+/// 0.22 beta 4 shipped kept it in discord.mic or hooks.mic.
+pub fn my_mic(s: &Value) -> usize {
+    [&s["myMic"], &s["discord"]["mic"], &s["hooks"]["mic"]]
+        .iter()
+        .find_map(|v| v.as_str()?.strip_prefix("Strip[")?.strip_suffix(']')?.parse().ok())
+        .unwrap_or(0)
+}
+
 pub fn flag(s: &Value, key: &str) -> bool {
     flag_or(s, key, false)
 }
@@ -333,6 +359,13 @@ mod tests {
         assert!(read_object(&p).is_err());
         assert!(read_object(&dir.join("missing.json")).unwrap().is_none());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn my_mic_reads_the_shared_setting_then_older_places() {
+        assert_eq!(my_mic(&serde_json::json!({ "myMic": "Strip[2]", "discord": { "mic": "Strip[1]" } })), 2);
+        assert_eq!(my_mic(&serde_json::json!({ "hooks": { "mic": "Strip[3]" } })), 3);
+        assert_eq!(my_mic(&serde_json::json!({ "myMic": "Bus[1]" })), 0);
     }
 
     #[test]

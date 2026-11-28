@@ -84,6 +84,21 @@ pub fn mic_preset_dialog(save: bool) -> Option<String> {
     )
 }
 
+/// Save or open a shareable setup template (routing and names, no devices).
+pub fn template_dialog(save: bool, name: &str) -> Option<String> {
+    dialog(
+        save,
+        if save {
+            "Save a Sleekmeeter setup template"
+        } else {
+            "Open a Sleekmeeter setup template"
+        },
+        name,
+        "Sleekmeeter templates (*.sleektemplate;*.json)\0*.sleektemplate;*.json\0\0",
+        "sleektemplate",
+    )
+}
+
 pub fn stream_deck_profile_dialog() -> Option<String> {
     dialog(
         true,

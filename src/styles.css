@@ -1291,3 +1291,38 @@ body.reorder-active, body.reorder-active * { cursor: grabbing !important; }
 .strip .head { justify-content: center; }
 .strip .titles { flex: 0 1 auto; width: auto; align-items: center; text-align: center; }
 .strip .name, .strip .sub { text-align: center; max-width: 100%; }
+
+/* ---------- 0.22 beta 4: spectrum analyzer, VBAN, setup templates, Discord, webhooks ---------- */
+.dlg.spectrum-dlg { width: min(980px, calc(100vw - 32px)); }
+.dlg.vban-dlg { width: min(860px, calc(100vw - 32px)); }
+.dlg.templates-dlg { width: min(680px, calc(100vw - 32px)); }
+.spectrum-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 10px; }
+.spectrum-bar .field { flex: 1 1 320px; margin: 0; }
+.spectrum-bar .check { margin: 0; }
+.spectrum-wrap { position: relative; background: var(--well); border: 1px solid var(--line); border-radius: 10px; padding: 6px; }
+#spectrumCanvas { display: block; width: 100%; height: clamp(200px, 42vh, 380px); cursor: crosshair; }
+.spectrum-readout { position: absolute; top: 10px; right: 14px; font-size: var(--s-1); color: var(--ink-2); font-variant-numeric: tabular-nums; pointer-events: none; }
+.vban-table { display: flex; flex-direction: column; gap: 4px; width: 100%; overflow-x: auto; }
+.vban-row { display: grid; grid-template-columns: 34px 1fr 1fr 82px 1.3fr 96px; gap: 6px; align-items: center; min-width: 620px; }
+.vban-row input[type="text"], .vban-row input[type="number"], .vban-row select { min-width: 0; width: 100%; }
+.vban-row input[type="checkbox"] { justify-self: center; }
+.vban-head { font-size: var(--s-1); color: var(--muted); }
+.rule.vban-remote { grid-template-columns: 1.2fr 1fr 80px 1fr 32px; }
+.rule.vban-command { grid-template-columns: 1fr .8fr 1.4fr auto 32px; }
+.rule.hook-rule { grid-template-columns: 2fr 1fr 1.2fr 32px; }
+.rule input { min-width: 0; }
+.template-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin: 12px 0; }
+.template-card { display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 12px 14px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--key); color: var(--ink); cursor: pointer; font: inherit; }
+.template-card span { color: var(--ink-2); font-size: var(--s-1); line-height: 1.35; }
+.template-card small { color: var(--muted); }
+.template-card:hover:not(:disabled), .template-card:focus-visible { border-color: var(--amber); background: var(--key-hi); }
+.template-card:disabled { opacity: .5; cursor: default; }
+.template-changes { margin: 6px 0 10px; padding-left: 20px; color: var(--ink-2); max-height: 220px; overflow: auto; }
+.template-changes li { margin: 2px 0; }
+#templateRoles .field { grid-template-columns: minmax(180px, 38%) 1fr; }
+.discord-live { padding: 8px 10px; border-radius: 8px; background: var(--well); border: 1px solid var(--line); color: var(--ink-2); font-size: var(--s-1); }
+.discord-badge { --dot: #8b8ff8; }
+/* Clear all solos: in the header only while an input is soloed, in the Solo colour. */
+#clearSolosBtn::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--solo); box-shadow: 0 0 0 1px var(--line); vertical-align: 0; }
+.history-dlg .hist-on { margin: 0 0 12px; }

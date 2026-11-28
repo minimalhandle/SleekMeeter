@@ -49,6 +49,8 @@ pub struct Ducking {
     pub attack_ms: u64,
     pub release_ms: u64,
     pub hold_ms: u64,
+    /// Also duck while someone else talks in your Discord voice channel (discord.rs).
+    pub discord: bool,
 }
 
 /// "Strip[3]" → 3
@@ -94,6 +96,7 @@ pub fn ducking(s: &Value) -> Ducking {
         attack_ms: d["attackMs"].as_u64().unwrap_or(150).clamp(10, 3000),
         release_ms: d["releaseMs"].as_u64().unwrap_or(800).clamp(50, 5000),
         hold_ms: d["holdMs"].as_u64().unwrap_or(700).clamp(0, 5000),
+        discord: d["discord"].as_bool().unwrap_or(false),
     }
 }
 
@@ -455,6 +458,13 @@ pub fn tick(app: &AppHandle, api: &Api, layout: &Layout) {
                 trigger_level(&d, api.strip_level(layout, i), speech)
             })
             .fold(f32::MIN, f32::max);
+        // A friend talking in Discord counts as speech well above any threshold.
+        let level = if d.discord && crate::discord::someone_speaking() {
+            speech_available = true;
+            level.max(0.0)
+        } else {
+            level
+        };
         // Missing/stale detection must release, never fall back to a level-only trigger.
         let sensed = sense_ducking(&d, &mut smooth, level, speech_available, now);
         match sensed {
@@ -601,7 +611,16 @@ pub fn delete_levels(xml: &Path) {
 
 /// Load a scene. With fades on, levels fade to the scene's first, then the scene loads.
 /// `done` is emitted as "scene-auto" when the scene is in (automatic switching).
+/// The scene loaded last (by name), so Next scene and Previous scene know where they are.
+static LAST_SCENE: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+pub fn last_scene() -> String {
+    LAST_SCENE.locked().clone()
+}
+
 pub fn load_scene(app: &AppHandle, xml: PathBuf, done: Option<Value>) -> Result<(), String> {
+    if let Some(name) = xml.file_stem().and_then(|n| n.to_str()) {
+        *LAST_SCENE.locked() = name.to_string();
+    }
     let api = app
         .state::<Vm>()
         .api

@@ -13,6 +13,7 @@ use crate::vm::{Api, Layout};
 use crate::{brb, fades, obs, settings, show_osd_alert, show_osd_text, Settings, Vm};
 use serde_json::{json, Value};
 use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
@@ -178,6 +179,12 @@ pub fn tick(app: &AppHandle, api: &Arc<Api>, layout: &Layout) {
     music_guard(app, api, layout, &c, &snap, w, live, recording, now);
 }
 
+/// You're talking into a muted mic right now (the "You're muted" check), for the Stream Deck.
+static TALKING_MUTED: AtomicBool = AtomicBool::new(false);
+pub fn talking_muted() -> bool {
+    TALKING_MUTED.load(Ordering::Relaxed)
+}
+
 fn muted_talk(
     app: &AppHandle,
     api: &Api,
@@ -189,12 +196,14 @@ fn muted_talk(
 ) {
     let Some(i) = c.talk_strip.filter(|i| c.talk_on && *i < layout.strips()) else {
         w.talk.clear();
+        TALKING_MUTED.store(false, Ordering::Relaxed);
         return;
     };
     let muted = snap["strips"][i]["mute"].as_bool().unwrap_or(false);
     // Be right back mutes the mic on purpose; so does push to talk while the key is up.
     if !muted || c.talk_skip_ptt || brb::is_on(app) {
         w.talk.clear();
+        TALKING_MUTED.store(false, Ordering::Relaxed);
         return;
     }
     w.talk.push_back(api.strip_level_pre(layout, i) > c.talk_db);
@@ -202,6 +211,7 @@ fn muted_talk(
         w.talk.pop_front();
     }
     let loud = w.talk.iter().filter(|x| **x).count();
+    TALKING_MUTED.store(loud >= TALK_LOUD, Ordering::Relaxed);
     let due = w.talk_alert.map(|t| now - t >= TALK_AGAIN).unwrap_or(true);
     if loud >= TALK_LOUD && due {
         w.talk_alert = Some(now);

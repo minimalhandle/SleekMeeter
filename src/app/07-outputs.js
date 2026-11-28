@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 7 of 14: Output profiles and output fallbacks.
+/* Sleekmeeter mixer UI, part 7 of 15: Output profiles and output fallbacks.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
@@ -264,7 +264,4 @@ function openOutputFallback(i) {
   $("summary", fold).focus();
   fold.scrollIntoView({ block: "nearest" });
 }
-$("#settingsFallback").addEventListener("click", () => {
-  settingsDlg.close(); openOutputFallback();
-});
 outputsDlg.addEventListener("click", (e) => { if (e.target === outputsDlg) outputsDlg.close(); });

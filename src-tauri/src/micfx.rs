@@ -1769,6 +1769,11 @@ pub fn spawn(app: AppHandle) {
             } else {
                 RATE
             };
+            // What Voicemeeter's System Settings ask for, to tell which fix applies.
+            let preferred = api
+                .get_float("Option.sr")
+                .map(|v| v.round() as u32)
+                .filter(|&v| v >= 8000);
             let chains: Vec<&Chain> = c.chains.iter().take(LANES).collect();
 
             // Plugins, on every mic (they load whenever listed, so their editors open).
@@ -1888,7 +1893,7 @@ pub fn spawn(app: AppHandle) {
                 if nv_wanted && !available() {
                     notes.push("NVIDIA's Audio Effects runtime isn't installed (it needs an NVIDIA RTX graphics card).".into());
                 } else if nv_wanted && rate != RATE {
-                    notes.push(format!("NVIDIA's effects need 48 kHz, and Voicemeeter runs at {} kHz: in Voicemeeter, open Menu → System Settings and set Preferred Main SampleRate to 48000.", rate as f32 / 1000.0));
+                    notes.push(rate_note("NVIDIA's effects need 48 kHz", rate, preferred));
                 }
                 let nv_can = !stereo && available() && rate == RATE;
                 let mut nv_ok = ch.on && !ch.cpu && nv_can;
@@ -1896,7 +1901,7 @@ pub fn spawn(app: AppHandle) {
                 let mut rider_cfg = ch.rider.clone();
                 rider_cfg.on &= !stereo && rate == RATE;
                 if !stereo && rate != RATE && ((ch.on && ch.cpu) || ch.rider.on) {
-                    notes.push("CPU noise removal and mic level riding need 48 kHz. In Voicemeeter's System Settings set Preferred Main SampleRate to 48000.".into());
+                    notes.push(rate_note("CPU noise removal and mic level riding need 48 kHz", rate, preferred));
                 }
                 let mut aec_ok = ch.aec && nv_can;
                 if aec_ok && !ref_ok {
@@ -2160,6 +2165,37 @@ pub fn spawn(app: AppHandle) {
             });
         }
     });
+}
+
+/// Why Voicemeeter isn't at 48 kHz, and the fix that applies. When 48000 is already the
+/// preferred rate, the main output (A1) isn't running and Voicemeeter fell back to another clock.
+fn rate_note(what: &str, rate: u32, preferred: Option<u32>) -> String {
+    let khz = rate as f32 / 1000.0;
+    if preferred == Some(RATE) {
+        format!("{what}, and Voicemeeter runs at {khz} kHz because its main output (A1) isn't running. Check the A1 device is connected and selected, then in Voicemeeter open Menu → Restart Audio Engine.")
+    } else {
+        format!("{what}, and Voicemeeter runs at {khz} kHz: in Voicemeeter, open Menu → System Settings and set Preferred Main SampleRate to 48000.")
+    }
+}
+
+#[cfg(test)]
+mod rate_note_tests {
+    use super::*;
+
+    #[test]
+    fn preferred_already_48k_points_at_a1() {
+        let n = rate_note("NVIDIA's effects need 48 kHz", 44_100, Some(48_000));
+        assert!(n.contains("44.1 kHz") && n.contains("(A1) isn't running"));
+        assert!(!n.contains("Preferred Main SampleRate"));
+    }
+
+    #[test]
+    fn other_preference_points_at_system_settings() {
+        for pref in [Some(44_100), None] {
+            let n = rate_note("CPU noise removal needs 48 kHz", 44_100, pref);
+            assert!(n.contains("set Preferred Main SampleRate to 48000"));
+        }
+    }
 }
 
 #[cfg(test)]

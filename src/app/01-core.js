@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 1 of 14: Shared helpers, settings, the channel model, faders, meters and incoming state.
+/* Sleekmeeter mixer UI, part 1 of 15: Shared helpers, settings, the channel model, faders, meters and incoming state.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
@@ -190,6 +190,16 @@ function textWidth(text, el) {
   if (cs.textTransform === "uppercase") text = text.toUpperCase();  // themes that capitalise names are wider
   return measureCtx.measureText(text).width + spacing * text.length + 2;
 }
+// Strips are a fixed width, so a name that doesn't fit shrinks its font a little (to 80%)
+// before "…" cuts it: wide and uppercase theme fonts still show "Headphones" in full.
+function fitName(el) {
+  el.style.fontSize = "";
+  const avail = el.clientWidth, need = el.scrollWidth;
+  if (!avail || need <= avail + 1) return;
+  const base = parseFloat(getComputedStyle(el).fontSize);
+  el.style.fontSize = Math.max(base * 0.8, Math.floor(base * avail / need * 10) / 10) + "px";
+}
+function fitNames() { for (const ch of chans) for (const n of ch.names) fitName(n); }
 // Each strip gets the width its own name needs (within limits), so names show in full
 // without making every strip wide. The mini rows share one name column.
 function sizeToNames() {
@@ -205,6 +215,7 @@ function sizeToNames() {
   if (key === lastSizes) return;
   lastSizes = key;
   chans.forEach((ch, k) => ch.mixerEl.style.setProperty("--w", widths[k] + "px"));
+  fitNames();
   document.body.style.setProperty("--mini-name", miniNameW + "px");
   if (PANEL) requestAnimationFrame(fitPanel);
   else if (settings.mini) syncMiniWindow(true);
@@ -880,7 +891,10 @@ function applyState(st) {
     ch.data = d;
     const name = displayName(ch);
     if (ch.kind === "bus") queueRouteNames();
-    for (const n of ch.names) { n.textContent = name; n.title = channelNameHint(name); }
+    for (const n of ch.names) {
+      if (n.textContent !== name) { n.textContent = name; fitName(n); }
+      n.title = channelNameHint(name);
+    }
     for (const n of ch.miniNames) { n.textContent = name; n.title = name; }
     for (const s of ch.subs) {
       const sub = subText(ch);
@@ -905,6 +919,7 @@ function applyState(st) {
     for (const r of ch.rows) r.classList.toggle("ducked", !!d.ducked);
   }
   scheduleRouteTrace();
+  paintSoloClear();
   applyMixFor(st);
   if (balanceDlg.open || !$("#balancePin").hidden) {
     if (!balanceDlg.open && !balanceBusy && balanceQueued === null && !balanceSession) populateBalance();
@@ -1023,6 +1038,7 @@ function applyVisibility() {
     ch.mixerEl.classList.toggle("is-hidden", h);
     ch.miniEl.hidden = h || (PANEL && !look(ch).panel);
   }
+  requestAnimationFrame(fitNames);
   document.querySelectorAll("[data-reveal]").forEach((b) => {
     const k = b.dataset.reveal, n = hiddenCount[k];
     b.hidden = n === 0;

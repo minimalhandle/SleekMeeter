@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 4 of 14: The header (pin, mini mode, more menu) and the settings dialog.
+/* Sleekmeeter mixer UI, part 4 of 15: The header (pin, mini mode, more menu) and the settings dialog.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
@@ -55,6 +55,10 @@ moreMenu.addEventListener("click", (e) => {
   if (!a) return;
   setMenu(false);
   moreBtn.focus();
+  menuAction(a);
+});
+// The ⋯ menu's actions; Settings → Mixer layout reuses the layout ones.
+function menuAction(a) {
   if (a === "quick") openQuickActions();
   if (a === "events") openAudioEvents();
   if (a === "show") engine.showWindow().catch(fail);
@@ -79,7 +83,17 @@ moreMenu.addEventListener("click", (e) => {
   if (a === "simple") setSimple(!settings.simpleMode);
   if (a === "resetorder") { settings.order = {}; applyOrder(); saveSettings(); toast("Channels are back in Voicemeeter's order"); }
   if (a === "unsolo") chans.forEach((ch) => { if (ch.kind === "strip" && ch.data && ch.data.solo) sendFloat(`${ch.prefix}.Solo`, 0); });
-});
+}
+$("#setFocused").addEventListener("change", (e) => setSimple(e.target.checked));
+// Shown only while an input is soloed, since Solo silences everything else.
+const clearSolosBtn = $("#clearSolosBtn");
+clearSolosBtn.addEventListener("click", () => menuAction("unsolo"));
+function paintSoloClear() {
+  const any = chans.some((c) => c.kind === "strip" && c.data && c.data.solo);
+  if (clearSolosBtn.hidden === any) clearSolosBtn.hidden = !any;
+}
+$("#layoutSubs").addEventListener("click", () => menuAction("subs"));
+$("#layoutResetOrder").addEventListener("click", () => menuAction("resetorder"));
 
 /* ---------- settings dialog ---------- */
 const streamBtn = $("#streamBtn"), streamMenu = $("#streamMenu"), streamWrap = $("#streamWrap");
@@ -150,7 +164,7 @@ $("#liveTag").addEventListener("click", () => $("#goLiveBtn").click());
 $("#recordingBadge").addEventListener("click", () => {
   if (mixerRecording()) $("#recBtn").click();
   else {
-    openSettings("streaming");
+    openSettings("connections");
     const fold = $("#obsFold");
     fold.open = true;
     $("summary", fold).focus();
@@ -258,6 +272,7 @@ function syncChecks() {
   $("#setOverlay").closest(".check").classList.toggle("disabled", osdOff);
   // Only Potato has the extra hardware buses (A4, A5) to show.
   $("#extraBusesRow").hidden = !hasExtraBuses();
+  $("#setFocused").checked = !!settings.simpleMode;
 }
 const hasExtraBuses = () => !!layout && layout.buses.some((b) => b.extra);
 // A4 and A5 stay out of the way unless you turn them on (or a strip already sends there).
@@ -346,15 +361,17 @@ function setSimple(on) {
   }
   settings.simpleMode = on;
   saveSettings(); chans.forEach(paintLook); applyExtraBuses(); applySoloMono();
+  syncChecks();
   toast(on ? "Focused mixer on" : "Full mixer restored");
 }
 const settingsCategories = [
-  ["appearance", "Appearance & layout", "Themes, animation, the tray panel, channel buttons and the volume overlay."],
+  ["appearance", "Appearance & layout", "Themes, animation, mixer layout, the tray panel and the volume overlay."],
   ["mixer", "Mixer & devices", "Mixing tools, fader behaviour, audio devices and output recovery."],
-  ["microphone", "Microphone", "Mic levels, noise clean-up and VST3 processing."],
-  ["streaming", "Streaming", "Stream mode, going live and loudness, instant replay, OBS and Twitch."],
+  ["microphone", "Microphone", "Your mic, the muted-mic warning, levels, noise clean-up and VST3 processing."],
+  ["streaming", "Streaming", "Be right back, going live, stream loudness and instant replay."],
+  ["connections", "Connected apps", "OBS Studio, Twitch chat, Discord, webhooks and MQTT."],
   ["controls", "Controls & remote", "Shortcuts, MIDI controllers, Stream Deck and Sleekmeeter Remote."],
-  ["system", "System & backup", "Startup, privacy, updates, backups and diagnostics."],
+  ["system", "System & backup", "Startup, language, privacy, updates, backups and diagnostics."],
 ];
 const settingsSearch = $("#settingsSearch"), settingsContent = $("#settingsContent");
 const settingsCards = [...settingsContent.querySelectorAll("[data-settings-category]")].map((el) => ({
@@ -419,7 +436,6 @@ function openSettings(category = settingsCategory) {
   syncLive();
   syncReplay();
   syncRemote();
-  $("#historyOn").checked = HI().on !== false;
   renderHotkeys();
   refreshStreamDeck();
   syncDisplayOptions();
@@ -427,16 +443,16 @@ function openSettings(category = settingsCategory) {
   selectSettingsCategory(category);
   if (!settingsDlg.open) settingsDlg.showModal();
   syncMidi();
+  syncExtras();
 }
 $("#settingsBtn").addEventListener("click", () => openSettings());
 settingsDlg.addEventListener("click", (e) => { if (e.target === settingsDlg) settingsDlg.close(); });
-$("#settingsBalance").addEventListener("click", () => { settingsDlg.close(); openBalance(); });
-$("#settingsMix").addEventListener("click", async () => {
+// Quick Actions: the output mix straight in its Personal / Stream view.
+async function openPairMix() {
   if (!connected || layout.edition !== 3) { toast("Personal / Stream mix requires Voicemeeter Potato"); return; }
   if (!await setMixPreference("mixViewMode", "pair")) return;
-  settingsDlg.close();
   mixViewBtn.click();
-});
+}
 
 const H = () => (settings.hold = Object.assign({}, DEFAULT_SETTINGS.hold, settings.hold));
 const ACTIONS = [["mute", "Mute or unmute"], ["ptt", "Push to talk (hold)"], ["ptm", "Push to mute (hold)"],
@@ -446,26 +462,28 @@ const ACTIONS = [["mute", "Mute or unmute"], ["ptt", "Push to talk (hold)"], ["p
   ["brb", "Be right back on or off"], ["scene", "Load a scene"], ["sound", "Play a sound"], ["soundstop", "Stop all sounds"],
   ["replay", "Save an instant replay"], ["musicguard", "Music off stream on or off"],
   ["micfx", "Mic clean-up on or off"], ["chatgame", "Game / Chat toward game"],
-  ["chatchat", "Game / Chat toward chat"], ["chatcentre", "Game / Chat restore centre"]];
+  ["chatchat", "Game / Chat toward chat"], ["chatcentre", "Game / Chat restore centre"],
+  ["discordmute", "Discord mute on or off"], ["discorddeaf", "Discord deafen on or off"], ["vban", "Send a VBAN command"]];
 // Mic clean-up targets: every mic, or one hardware input. [label, target] pairs.
 const micTargets = () => {
   const hw = layout.strips.filter((s) => s.kind === "hw").length;
   return [["Every mic", ""], ...chans.filter((ch) => { const m = /^Strip\[(\d+)\]$/.exec(ch.prefix); return m && +m[1] < hw; }).map((ch) => [displayName(ch), ch.prefix])];
 };
 // Actions that aren't about one channel.
-const NO_TARGET = new Set(["window", "duck", "record", "outputnext", "brb", "soundstop", "replay", "musicguard", "chatgame", "chatchat", "chatcentre"]);
+const NO_TARGET = new Set(["window", "duck", "record", "outputnext", "brb", "soundstop", "replay", "musicguard", "chatgame", "chatchat", "chatcentre", "discordmute", "discorddeaf"]);
 // Actions whose second box is a list of names, not channels.
-const NAMED = { output: "Output profile", scene: "Scene", sound: "Sound" };
+const NAMED = { output: "Output profile", scene: "Scene", sound: "Sound", vban: "VBAN command" };
 let knownScenes = [];
 const namesFor = (action) => action === "output" ? (settings.outputProfiles || []).map((p) => p.name)
-  : action === "scene" ? knownScenes : action === "sound" ? ((settings.soundboard || {}).sounds || []).map((s) => s.name) : [];
+  : action === "scene" ? knownScenes : action === "sound" ? ((settings.soundboard || {}).sounds || []).map((s) => s.name)
+  : action === "vban" ? ((settings.vban || {}).commands || []).map((c) => c.name).filter(Boolean) : [];
 // Fill the second box of a shortcut row: channels for most actions, profile names for "output".
 function fillTarget(tgt, h) {
   tgt.textContent = "";
   if (NAMED[h.action]) {
     tgt.setAttribute("aria-label", NAMED[h.action]);
     const names = namesFor(h.action);
-    if (!names.length) { tgt.appendChild(new Option(h.action === "output" ? "Save a profile first" : h.action === "scene" ? "Save a scene first" : "Add a sound first", "")); tgt.value = ""; return; }
+    if (!names.length) { tgt.appendChild(new Option(h.action === "output" ? "Save a profile first" : h.action === "scene" ? "Save a scene first" : h.action === "vban" ? "Save a VBAN command first" : "Add a sound first", "")); tgt.value = ""; return; }
     for (const n of names) tgt.appendChild(new Option(n, n));
     if (!names.includes(h.target)) h.target = names[0];
     tgt.value = h.target;

@@ -1,11 +1,12 @@
-/* Sleekmeeter mixer UI, part 11 of 14: Level history and the mic clip warning.
+/* Sleekmeeter mixer UI, part 11 of 15: Level history and the mic clip warning.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
 
 /* ---------- level history ---------- */
 const HI = () => (settings.history = Object.assign({}, DEFAULT_SETTINGS.history, settings.history));
-$("#historyOn").addEventListener("change", (e) => { HI().on = e.target.checked; saveSettings(); });
+const syncHistoryOn = () => { const on = HI().on !== false; $("#historyOn").checked = on; $("#histOff").hidden = on; };
+$("#historyOn").addEventListener("change", (e) => { HI().on = e.target.checked; saveSettings(); syncHistoryOn(); });
 const historyDlg = $("#historyDlg"), histCanvas = $("#histCanvas");
 const HIST_RANGES = [[5, "5 min"], [15, "15 min"], [60, "1 hour"], [180, "3 hours"]];
 let histMinutes = 15, histTimer = null, histData = null;
@@ -116,6 +117,7 @@ async function refreshHistory() {
   try { histData = await engine.historyGet(histMinutes); renderHistory(); } catch (e) { fail(e); }
 }
 function openHistory() {
+  syncHistoryOn();
   buildHistControls();
   historyDlg.showModal();
   refreshHistory();
@@ -124,7 +126,6 @@ function openHistory() {
 }
 historyDlg.addEventListener("close", () => { clearInterval(histTimer); histTimer = null; });
 historyDlg.addEventListener("click", (e) => { if (e.target === historyDlg) historyDlg.close(); });
-$("#historyOpen").addEventListener("click", () => { settingsDlg.close(); openHistory(); });
 let histClearArmed = false;
 $("#histClear").addEventListener("click", async (e) => {
   const b = e.currentTarget;

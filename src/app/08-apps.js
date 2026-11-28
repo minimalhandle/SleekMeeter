@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 8 of 14: Per-app volume and routing, the apps tray, saved assignments, signal paths and guided tests.
+/* Sleekmeeter mixer UI, part 8 of 15: Per-app volume and routing, the apps tray, saved assignments, signal paths and guided tests.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
@@ -587,10 +587,11 @@ guided.addEventListener("toggle", () => guided.open ? loadGuidedAudio() : clearG
 guidedMonitor.addEventListener("change", paintGuidedControls);
 guidedMic.addEventListener("change", clearGuidedAudio);
 appsDlg.addEventListener("close", () => { if (guided.open) guided.open = false; clearGuidedAudio(); });
-$("#settingsAudioTest").addEventListener("click", () => {
-  settingsDlg.close(); openAppVolumes("flow"); guided.open = true;
+// Quick Actions: Apps → Audio Flow with the guided test open.
+function openGuidedTest() {
+  openAppVolumes("flow"); guided.open = true;
   requestAnimationFrame(() => guided.scrollIntoView({ block: "nearest" }));
-});
+}
 paintGuidedControls();
 function whyNot(ch) {
   if (!ch || ch.kind !== "strip") return "Outputs can't take apps. Drop it on an input channel";

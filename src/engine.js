@@ -51,6 +51,12 @@
  *   windowsOutput() -> {state: ok|wrong|unknown, output, calls, target} / fixAudio() -> {moved, restarted} / onWindowsOutput(cb)
  *   settingsExport() / settingsImport() -> file name or null   backup and restore
  *   resetLayout()   default window size and position, panel docked
+ *   spectrumSources() -> [{id, name, kind}] / spectrumStart(id) / spectrumKeepalive() / spectrumStop() / onSpectrum(cb) cb({bands, rate, peakHz, peakDb})
+ *   vbanGet() -> {available, enabled, instreams, outstreams} / vbanSet(key, value) / vbanSendText(ip, port, stream, text)
+ *   discordStatus() / onDiscordStatus(cb) {on, connected, ready, message, user, channel, mute, deaf, speaking} / discordVoice("mute"|"deaf", value|null) / discordSignOut()
+ *   hooksStatus() -> {mqtt: {connected, message}, webhook} / hooksTest()   webhooks and MQTT
+ *   templateSave(template) -> path | null / templateOpen() -> template | null   setup templates
+ *   langFiles() -> {code: {english: translated}}   translations in the lang folder
  *
  * Inside the Tauri app this goes to the Rust bridge (VoicemeeterRemote64.dll).
  * In a plain browser it runs a simulated Voicemeeter so the UI can be previewed
@@ -117,6 +123,12 @@
     micFx: { aecRef: "Bus[0]", chains: [{ id: "c1", target: "Strip[0]", on: false, engine: "cpu", effect: "denoiser", strength: 100, aec: false, plugins: [] }] },
     vstPresets: [],
     appRoutes: {},
+    resume: { on: true, delaySecs: 4, fixWindows: true },
+    language: "",
+    vban: { remotes: [], commands: [] },
+    myMic: "Strip[0]",
+    discord: { on: false, clientId: "", clientSecret: "", muteSync: false },
+    hooks: { on: false, webhooks: [], mqtt: { on: false, host: "", port: 1883, user: "", password: "", prefix: "sleekmeeter", discovery: true, commands: false } },
   };
 
   /* ---------------- Tauri (real Voicemeeter) ---------------- */
@@ -273,6 +285,24 @@
     onOutputFallback(cb) { return this.listen("output-fallback", (e) => cb(e.payload)); }
     onSettingsChanged(cb) { return this.listen("settings-changed", (e) => cb(e.payload)); }
     // Files dropped on the window (Tauri hands over their paths).
+    // 0.22 beta 4
+    spectrumSources() { return this.invoke("spectrum_sources"); }
+    spectrumStart(source) { return this.invoke("spectrum_start", { source }); }
+    spectrumKeepalive() { return this.invoke("spectrum_keepalive"); }
+    spectrumStop() { return this.invoke("spectrum_stop"); }
+    onSpectrum(cb) { return this.listen("spectrum", (e) => cb(e.payload)); }
+    vbanGet() { return this.invoke("vban_get"); }
+    vbanSet(key, value) { return this.invoke("vban_set", { key, value }); }
+    vbanSendText(ip, port, stream, text) { return this.invoke("vban_send_text", { ip, port, stream, text }); }
+    discordStatus() { return this.invoke("discord_status"); }
+    discordVoice(what, value = null) { return this.invoke("discord_voice", { what, value }); }
+    discordSignOut() { return this.invoke("discord_sign_out"); }
+    onDiscordStatus(cb) { return this.listen("discord-status", (e) => cb(e.payload)); }
+    hooksStatus() { return this.invoke("hooks_status"); }
+    hooksTest() { return this.invoke("hooks_test"); }
+    templateSave(template) { return this.invoke("template_save", { template }); }
+    templateOpen() { return this.invoke("template_open"); }
+    langFiles() { return this.invoke("lang_files"); }
     onFileDrop(cb) { return this.listen("tauri://drag-drop", (e) => cb((e.payload && e.payload.paths) || [])); }
   }
 
@@ -1145,6 +1175,66 @@
     log(level, message) { (level === "error" ? console.error : console.log)("[log]", message); return Promise.resolve(); }
     recorderLoad(path) { return Promise.resolve(path.split(/[\\/]/).pop()); }
     onEngineRestart() { return Promise.resolve(); }
+    // 0.22 beta 4: spectrum, VBAN, Discord, webhooks, templates.
+    spectrumSources() {
+      return Promise.resolve([
+        { id: "in:Voicemeeter Out B1", name: "Voicemeeter Out B1 (VB-Audio Voicemeeter VAIO)", kind: "output" },
+        { id: "in:Voicemeeter Out B2", name: "Voicemeeter Out B2 (VB-Audio Voicemeeter VAIO)", kind: "output" },
+        { id: "in:Shure MV7", name: "Microphone (Shure MV7)", kind: "input" },
+        { id: "loop:Realtek Audio", name: "Speakers (Realtek Audio)", kind: "loopback" },
+      ]);
+    }
+    spectrumStart(source) {
+      clearInterval(this._spec);
+      const edges = []; for (let i = 0; i <= 120; i++) edges.push(20 * Math.pow(1000, i / 120));
+      this._spec = setInterval(() => {
+        const t = performance.now() / 1000;
+        const bands = edges.slice(0, 120).map((lo, i) => {
+          const hz = lo * Math.pow(1000, 0.5 / 120);
+          const voice = -28 - Math.pow(Math.log2(hz / 220), 2) * 6 + 4 * Math.sin(t * 3 + i / 7);
+          const hum = Math.abs(hz - 60) < 6 ? -30 : -200;
+          return Math.max(-110, voice, hum) + (source.includes("loop") ? 6 : 0) + Math.random() * 2;
+        });
+        this._specCb && this._specCb({ bands, rate: 48000, peakHz: 220, peakDb: Math.max(...bands) });
+      }, 33);
+      return Promise.resolve();
+    }
+    spectrumKeepalive() { return Promise.resolve(!!this._spec); }
+    spectrumStop() { clearInterval(this._spec); this._spec = 0; return Promise.resolve(); }
+    onSpectrum(cb) { this._specCb = cb; return Promise.resolve(); }
+    vbanGet() {
+      if (!this._vban) {
+        const mk = (dir, i) => ({ i, on: dir === "in" ? i === 0 : i === 1, name: `Stream${i + 1}`, ip: i === 1 ? "192.168.1.42" : "0.0.0.0", port: 6980,
+          sr: 48000, channel: 2, bit: 1, quality: 0, route: i });
+        this._vban = { available: true, enabled: true, instreams: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => mk("in", i)), outstreams: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => mk("out", i)) };
+      }
+      return Promise.resolve(JSON.parse(JSON.stringify(this._vban)));
+    }
+    vbanSet(key, value) {
+      if (key === "vban.Enable") { this._vban.enabled = !!value; return Promise.resolve(); }
+      const m = /^vban\.(in|out)stream\[(\d)\]\.(\w+)$/.exec(key);
+      if (!m) return Promise.reject("That isn't a VBAN setting");
+      this._vban[m[1] + "streams"][+m[2]][m[3]] = m[3] === "on" ? !!value : value;
+      return Promise.resolve();
+    }
+    vbanSendText(ip) { return /^\d+\.\d+\.\d+\.\d+$/.test(ip) ? Promise.resolve() : Promise.reject("Type an address like 192.168.1.20"); }
+    discordStatus() {
+      const d = (this.settings && this.settings.discord) || {};
+      return Promise.resolve(d.on ? { on: true, connected: true, ready: true, message: "Connected", user: "you", channel: "Squad", mute: false, deaf: false, speaking: ["Alex"] }
+        : { on: false, connected: false, message: "Off" });
+    }
+    discordVoice() { return Promise.reject("Discord isn't connected in the preview"); }
+    discordSignOut() { return Promise.resolve(); }
+    onDiscordStatus() { return Promise.resolve(); }
+    hooksStatus() {
+      const h = (this.settings && this.settings.hooks) || {};
+      return Promise.resolve({ mqtt: h.on && h.mqtt && h.mqtt.on ? { connected: true, message: `Connected to ${h.mqtt.host}` } : { connected: false, message: "Off" },
+        webhook: null, events: ["live-start", "live-end", "recording-start", "recording-end", "mic-muted", "mic-unmuted", "brb-on", "brb-off", "scene", "resume", "discord-voice", "test"] });
+    }
+    hooksTest() { return Promise.resolve(); }
+    templateSave() { return Promise.resolve("C:\Users\you\Documents\My setup.sleektemplate"); }
+    templateOpen() { return Promise.resolve(null); }
+    langFiles() { return Promise.resolve({}); }
     onOutputFallback() { return Promise.resolve(); }
     onSettingsChanged() { return Promise.resolve(); }
     onFileDrop() { return Promise.resolve(); }

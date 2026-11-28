@@ -50,21 +50,22 @@ Audio controls operate through **Sleekmeeter**; the new Now Playing action separ
 
 | Action | Where | What it does |
 | --- | --- | --- |
-| **Channel level** | Dial | Turn to change the level, press to mute or unmute, tap the screen to mute. The screen shows the name, level and a bar. |
+| **Channel level** | Dial | Turn to change the level, press to mute or unmute, tap the screen to mute. Hold the dial down while turning for fine 0.1 dB steps; the press happens when you let go, and only if you didn't turn. The screen shows the name, level and a bar. |
+| **Ducking dial** | Dial | Turn to set how far talk-over ducking turns other audio down (3 to 40 dB). Press or tap to turn ducking on or off. |
 | **Now Playing + channel** | Dial | Album art, title, artist and elapsed/total time. Turn for channel level, press to mute and tap to play/pause (configurable). |
 | **Now Playing + tracks** | Dial | Album art, title and track time. Turn to change track, press or tap to play or pause. |
 | **Game / Chat dial** | Dial | Turn left for more game, right for more chat, like the Game / Chat slider in Sleekmeeter. Press or tap to centre. |
 | **Output mix** | Dial | Voicemeeter Potato: one input's level on one output (its gain layer), for example less game on your stream (B3) than in your headphones. Press or tap to match the input's main level. |
 | **App volume** | Dial | Pick an app such as Discord or a game. Turn to change its volume, press or tap to mute it. Needs the latest Sleekmeeter. |
 | **Now Playing key** | Key | Album art, title and a progress rail on any Stream Deck. Press to play or pause, or set it to next or previous track. |
-| **Mute mic** | Key | Green mic when active, red/slashed when muted. Uses your first input unless you pick another channel; existing Hold to talk mode is retained. |
+| **Mute mic** | Key | Green mic when active, red/slashed when muted, and flashing **YOU'RE MUTED** while you talk into it muted (with the "You're muted" warning on in Sleekmeeter). Uses your first input unless you pick another channel; existing Hold to talk mode is retained. |
 | **Route to bus** | Key | Switch one input's A1 to A5 or B1 to B3 route on or off, for example your mic to B3 to put it into a game. The key is dark when the route is off, and lit with a slow pulse (amber for A buses, blue for B buses) when it's on. One key per route. |
 | **Swap route** | Key | Switch between two routes with one press: the first turns on as the second turns off, and the next press swaps back. For example your headset mic or your main mic on B2, or your game on A1 (speakers) or A2 (a headset you only use for shooters). Name each side; the key shows which one is live. |
 | **Mute on outputs** | Key | Mute an input on some outputs only, like right-clicking **Mute** in Sleekmeeter: for example your mic on B1 to B3 while your headphones (A1) still hear it. Tick the outputs in the key's settings (B1 to B3 unless you change them). Press again to unmute exactly the outputs it muted. The key turns red with the outputs it muted, and follows mutes made in the mixer. Needs Sleekmeeter 0.18. |
 | **Mic clean-up** | Key | Switch a mic's clean-up (NVIDIA's noise and echo removal, and its VST3 plugins) off, and on again with the next press. Pick a mic, or leave it on **Every mic**. Green while it's on. Set the clean-up up first in Sleekmeeter (Settings → Mic clean-up and plugins). Needs the latest Sleekmeeter. |
 | **Mute channel** | Key | Mute or unmute; turns red when muted and shows the level. |
 | **Level step** | Key | Turn a channel up or down by a set amount, or jump it to a fixed level. Hold the key to keep stepping. On Voicemeeter Potato, pick an output to change the channel's level on that output only, for example game +5 dB in your headphones (A1) without touching your stream. |
-| **Load scene** | Key | Load a Sleekmeeter scene. |
+| **Load scene** | Key | Load a Sleekmeeter scene; the key lights up while it's the one loaded. Or choose **Next scene** or **Previous scene** to go through your scenes in order. |
 | **Play sound** | Key | Play a soundboard sound. |
 | **Stop sounds** | Key | Stop everything that's playing. |
 | **Be right back** | Key | Turn Be right back on or off, and shows its state. |
@@ -75,6 +76,11 @@ Audio controls operate through **Sleekmeeter**; the new Now Playing action separ
 | **Game / Chat** | Key | One step toward the game or the chat, or back to the centre, and shows where it is. |
 | **Faders set** | Key | Voicemeeter Potato: press to make the input faders set one output's mix; press again for all outputs. Lit while that output is picked. |
 | **Output profile** | Key | Switch to an output profile, or the next one. |
+| **Discord mute** | Key | Mute or deafen yourself in Discord, and shows which. Needs Discord linked in **Settings → Connected apps → Discord**. |
+| **Go-live check** | Key | Runs the go-live check and shows **ALL GOOD**, what to check or how many problems for two minutes. Says **ON AIR** while OBS is streaming. |
+| **Stream loudness** | Key | Your stream's loudness in LUFS (the last 3 seconds, or the whole stream) against your target: green on target, amber too quiet, red too loud. Press to start the whole-stream reading again. |
+| **Theme** | Key | Switch Sleekmeeter to a theme, or the next one each press. |
+| **Fix my audio** | Key | Puts Windows' sound back on Voicemeeter and restarts the audio engine, or just restarts the engine. |
 
 Four dials, four channels: add **Channel level** to each dial and pick Mic, Discord, Desktop and so on.
 

@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 2 of 14: The channel drawer: a channel's settings, sound and devices.
+/* Sleekmeeter mixer UI, part 2 of 15: The channel drawer: a channel's settings, sound and devices.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";

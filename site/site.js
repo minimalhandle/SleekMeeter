@@ -5,6 +5,7 @@ const themeOptions = document.querySelector('#theme-options');
 const themeImage = document.querySelector('#theme-image');
 const themeCaption = document.querySelector('#theme-caption');
 const themeIndex = document.querySelector('#theme-index');
+themeIndex.textContent = `01 / ${themes.length}`;
 
 themes.forEach(([id, name, color], index) => {
   const button = document.createElement('button');

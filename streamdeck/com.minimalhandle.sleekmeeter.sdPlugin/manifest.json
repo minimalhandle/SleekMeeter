@@ -1,6 +1,6 @@
 {
   "Name": "Sleekmeeter",
-  "Version": "0.21.2.0",
+  "Version": "0.22.0.0",
   "Author": "Sleekmeeter",
   "Description": "Studio live controls for Sleekmeeter: channel and app volume dials, live meters, and Now Playing with Windows media-session artwork and timeline.",
   "Category": "Sleekmeeter",
@@ -79,6 +79,23 @@
       "States": [
         {
           "Image": "imgs/keys/mic",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Discord mute",
+      "UUID": "com.minimalhandle.sleekmeeter.discord",
+      "Icon": "imgs/actions/discord",
+      "Tooltip": "Mute or deafen yourself in Discord. Green means on; red with a slash means muted or deafened.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/keys/discord",
           "ShowTitle": false
         }
       ]
@@ -237,6 +254,40 @@
       ]
     },
     {
+      "Name": "Go-live check",
+      "UUID": "com.minimalhandle.sleekmeeter.golive",
+      "Icon": "imgs/actions/golive",
+      "Tooltip": "Check your mic, stream output, OBS and Windows audio before you go live. Says ON AIR while OBS is streaming.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/keys/golive",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Stream loudness",
+      "UUID": "com.minimalhandle.sleekmeeter.loudness",
+      "Icon": "imgs/actions/loudness",
+      "Tooltip": "How loud your stream is in LUFS against your target. Press to start the whole-stream reading again.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/keys/loudness",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
       "Name": "Record",
       "UUID": "com.minimalhandle.sleekmeeter.record",
       "Icon": "imgs/actions/record",
@@ -305,6 +356,32 @@
       ]
     },
     {
+      "Name": "Ducking dial",
+      "UUID": "com.minimalhandle.sleekmeeter.duckdial",
+      "Icon": "imgs/actions/duckdial",
+      "Tooltip": "Turn to set how far other audio goes down while you talk. Press or tap to turn ducking on or off.",
+      "Controllers": [
+        "Encoder"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "UserTitleEnabled": false,
+      "Encoder": {
+        "layout": "layouts/channel.json",
+        "Icon": "imgs/keys/duckdial",
+        "TriggerDescription": {
+          "Rotate": "Duck more or less",
+          "Push": "Ducking on or off",
+          "Touch": "Ducking on or off"
+        }
+      },
+      "States": [
+        {
+          "Image": "imgs/keys/duckdial",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
       "Name": "Output profile",
       "UUID": "com.minimalhandle.sleekmeeter.output",
       "Icon": "imgs/actions/output",
@@ -317,6 +394,40 @@
       "States": [
         {
           "Image": "imgs/keys/output",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Theme",
+      "UUID": "com.minimalhandle.sleekmeeter.theme",
+      "Icon": "imgs/actions/theme",
+      "Tooltip": "Switch Sleekmeeter to a theme, or to the next one.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/keys/theme",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Fix my audio",
+      "UUID": "com.minimalhandle.sleekmeeter.audiofix",
+      "Icon": "imgs/actions/audiofix",
+      "Tooltip": "Put Windows sound back on Voicemeeter and restart the audio engine, or just restart the engine.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/keys/audiofix",
           "ShowTitle": false
         }
       ]

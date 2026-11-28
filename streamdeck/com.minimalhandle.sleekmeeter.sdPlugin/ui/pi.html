@@ -93,6 +93,7 @@ function buildFields() {
     h += row("Dial press", `<select data-k="press">${opts([{ v: "mute", t: "Mute or unmute" }, { v: "zero", t: "Set to 0 dB" }, ...playback, { v: "none", t: "Do nothing" }], settings.press || "mute")}</select>`);
     h += row("Touch", `<select data-k="tap">${opts([{ v: "mute", t: "Tap to mute or unmute" }, ...playback, { v: "none", t: "Do nothing" }], settings.tap || (action === "nowplaying" ? "playpause" : "mute"))}</select>`);
     h += row("Live meter", `<input type="checkbox" data-k="showMeter" aria-label="Live meter" ${settings.showMeter !== false ? "checked" : ""}>`);
+    h += `<p class="hint">Hold the dial down while you turn it for fine 0.1 dB steps. The press happens when you let go, and only if you didn't turn.</p>`;
     if (action === "nowplaying") {
       h += row("Player", `<select data-k="mediaSource">${opts([{v:"spotify",t:"Spotify desktop"},{v:"auto",t:"Current Windows media app"}],settings.mediaSource || "spotify")}</select>`);
       h += `<p class="hint">Turn to control this channel. The touch strip shows cover art, title, artist and elapsed/total time from Windows media sessions. Spotify desktop must be running and exposing its media session. Browser playback can use Current Windows media app. No account sign-in or API key is needed.</p>`;
@@ -177,7 +178,29 @@ function buildFields() {
     if ((settings.mode || "up") !== "set") h += row("Hold to repeat", `<input type="checkbox" data-k="repeat" aria-label="Hold to repeat" ${settings.repeat !== false ? "checked" : ""}>`);
     h += '<p class="hint">Pick an output to change this input\'s level on that output only (Voicemeeter Potato), for example game +2 dB in your headphones (A1) without changing your stream. Hold the key to keep stepping.</p>';
   } else if (action === "scene") {
-    h += row("Scene", simple("scene", lists ? lists.scenes : [], "Pick a scene…"));
+    const scenes = [{ v: "@next", t: "Next scene" }, { v: "@prev", t: "Previous scene" }, ...(lists ? lists.scenes : []).map((x) => ({ v: x, t: x }))];
+    h += row("Scene", `<select data-k="scene">${opts(scenes, settings.scene || "", "Pick a scene…")}</select>`);
+    h += `<p class="hint">A chosen scene's key lights up while it's the one loaded. Next and Previous go through your scenes in order, from the one loaded last.</p>`;
+  } else if (action === "discord") {
+    h += row("When pressed", `<select data-k="what">${opts([{ v: "mute", t: "Mute or unmute me in Discord" }, { v: "deaf", t: "Deafen or undeafen me" }], settings.what || "mute")}</select>`);
+    h += `<p class="hint">Switches Discord's own mute or deafen. Green means you can talk (or hear); red with a slash means muted (or deafened). Link Discord first in Sleekmeeter: Settings → Connected apps → Discord.</p>`;
+  } else if (action === "golive") {
+    h += `<p class="hint">Press to run the go-live check: your mic, stream output, OBS link, Windows audio and the rest. The key shows ALL GOOD, what to check or how many problems for two minutes, and says ON AIR while OBS is streaming.</p>`;
+  } else if (action === "loudness") {
+    h += row("Show", `<select data-k="measure">${opts([{ v: "short", t: "The last 3 seconds" }, { v: "integrated", t: "The whole stream" }], settings.measure || "short")}</select>`);
+    h += `<p class="hint">How loud your stream is in LUFS against your target: green on target, amber too quiet, red too loud. Press to start the whole-stream reading again. Turn it on first in Sleekmeeter: Settings → Streaming → Going live → Stream loudness.</p>`;
+  } else if (action === "theme") {
+    const themes = (lists && lists.themes) || [];
+    h += row("Theme", `<select data-k="theme">${opts(themes.map((t) => ({ v: t[0], t: t[1] })), settings.theme || "", "Next theme")}</select>`);
+    h += `<p class="hint">Switches Sleekmeeter to this theme, or to the next one in the list each press.</p>`;
+  } else if (action === "audiofix") {
+    h += row("When pressed", `<select data-k="what">${opts([{ v: "fix", t: "Fix my audio" }, { v: "restart", t: "Restart the audio engine" }], settings.what || "fix")}</select>`);
+    h += `<p class="hint">Fix my audio puts Windows' sound back on Voicemeeter and restarts the audio engine, like the button in Sleekmeeter. Restart only restarts Voicemeeter's audio engine.</p>`;
+  } else if (action === "duckdial") {
+    h += row("Dial step", `<select data-k="step">${opts([{ v: "1", t: "1 dB per click" }, { v: "2", t: "2 dB per click" }, { v: "3", t: "3 dB per click" }], String(settings.step || "1"))}</select>`);
+    h += row("Dial press", `<select data-k="press">${opts([{ v: "toggle", t: "Ducking on or off" }, { v: "none", t: "Do nothing" }], settings.press || "toggle")}</select>`);
+    h += row("Touch", `<select data-k="tap">${opts([{ v: "toggle", t: "Tap for ducking on or off" }, { v: "none", t: "Do nothing" }], settings.tap || "toggle")}</select>`);
+    h += `<p class="hint">Turn to set how far other audio goes down while you talk (3 to 40 dB). Set up what ducks first in Sleekmeeter: Settings → Mixer & devices → Talk-over ducking.</p>`;
   } else if (action === "sound") {
     h += row("Sound", simple("sound", lists ? lists.sounds : [], "Pick a sound…"));
   } else if (action === "output") {

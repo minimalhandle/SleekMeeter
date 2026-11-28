@@ -49,6 +49,7 @@
     <button class="btn icon full-only" id="undoMixer" type="button" disabled title="Undo mixer change (Ctrl+Z)" aria-label="Undo mixer change">
       <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h9a4 4 0 0 1 0 8H8"/></svg>
     </button>
+        <button class="btn full-only solo-clear" id="clearSolosBtn" type="button" hidden title="Turn Solo off on every input">Clear all solos</button>
     <div class="bar-group full-only" id="streamGroup" role="group" aria-label="Streaming tools">
     <div class="menu-wrap streamer" id="streamWrap">
       <button class="btn" id="streamBtn" type="button" aria-controls="streamMenu" aria-expanded="false">Stream <span aria-hidden="true">▾</span></button>
@@ -77,6 +78,7 @@
     </button>
     </div>
     <button class="live-tag" id="liveTag" type="button" hidden title="OBS is streaming. Open the go-live check">Live</button>
+    <button class="btn stream-badge discord-badge" id="discordBadge" type="button" hidden title="Discord: click to unmute or undeafen"><span class="badge-text" id="discordBadgeText">Discord muted</span></button>
     <button class="btn stream-badge" id="recordingBadge" type="button" hidden title="Open Recorder" aria-label="Recording"><span class="badge-text">Recording</span></button>
     <button class="btn stream-badge" id="awayBadge" type="button" hidden title="Be right back is on. Click to go back live" aria-label="BRB"><span class="badge-text">BRB</span></button>
     <button class="btn stream-badge loud-badge" id="loudBadge" type="button" hidden title="How loud your stream is. Click for details"><span id="loudValue">–</span><span class="loud-unit badge-text">LUFS</span></button>
@@ -104,13 +106,17 @@
         <button role="menuitem" type="button" data-action="coach">Mic coach…</button>
         <button role="menuitem" type="button" data-action="hear">Hear yourself…</button>
         <button role="menuitem" type="button" data-action="balance">Game / Chat balance…</button>
-        <button role="menuitem" type="button" data-action="unsolo">Clear all solos</button>
+        <hr role="separator">
+        <div class="menu-label" role="presentation">Set up</div>
+        <button role="menuitem" type="button" data-action="setup">Setup guide…</button>
+        <button role="menuitem" type="button" data-action="templates">Setup templates…</button>
+        <button role="menuitem" type="button" data-action="vban">VBAN network audio…</button>
         <hr role="separator">
         <div class="menu-label" role="presentation">Audio troubleshooting</div>
-        <button role="menuitem" type="button" data-action="setup">Setup guide…</button>
         <button role="menuitem" type="button" data-action="crackle">Crackle doctor…</button>
         <button role="menuitem" type="button" data-action="events">Audio Event History…</button>
         <button role="menuitem" type="button" data-action="history">Level history</button>
+        <button role="menuitem" type="button" data-action="spectrum">Spectrum analyzer…</button>
         <button role="menuitem" type="button" data-action="restart">Restart audio engine</button>
         <hr role="separator">
         <div class="menu-label" role="presentation">Mixer layout</div>
@@ -680,6 +686,7 @@
         <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       </button>
     </form>
+    <label class="check hist-on"><input type="checkbox" id="historyOn"><span>Remember how loud each channel was for the last 3 hours, so you can see afterwards if your mic clipped or your game was too loud. It stays in memory and is never saved or sent anywhere.</span></label>
     <div class="hist-bar">
       <div class="hist-seg" role="group" aria-label="How far back" id="histRange"></div>
       <button class="btn" id="histClear" type="button">Clear</button>
@@ -688,6 +695,7 @@
     <div class="hist-keys" id="histKeys"></div>
     <div class="hist-table" id="histStats"></div>
     <p class="hint" id="histEmpty" hidden>Nothing recorded yet. Leave Sleekmeeter running and the graph fills in as sound plays.</p>
+    <p class="hint" id="histOff" hidden>Turn on <b>Remember how loud each channel was</b> above to start recording levels.</p>
     <p class="hint">Each line is the loudest reading of that channel in every few seconds. The red line is 0 dB: above it a channel distorts. History is only kept while Sleekmeeter runs.</p>
   </dialog>
 
@@ -911,6 +919,91 @@
     </div>
   </dialog>
 
+  <dialog class="dlg spectrum-dlg" id="spectrumDlg" aria-labelledby="spectrumTitle">
+    <form method="dialog" class="dlg-head">
+      <h2 id="spectrumTitle">Spectrum analyzer</h2>
+      <button class="btn icon" value="close" aria-label="Close">
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </form>
+    <div class="spectrum-bar">
+      <div class="field wide"><label for="spectrumSource">Listen to</label><select id="spectrumSource"></select></div>
+      <label class="check"><input type="checkbox" id="spectrumHold" checked><span>Peak hold</span></label>
+      <button class="btn" id="spectrumFreeze" type="button" aria-pressed="false">Freeze</button>
+    </div>
+    <div class="spectrum-wrap">
+      <canvas id="spectrumCanvas" width="900" height="340" role="img" aria-label="Spectrum: loudness of each frequency from 20 Hz to 20 kHz"></canvas>
+      <div class="spectrum-readout" id="spectrumReadout" role="status" aria-live="off"></div>
+    </div>
+    <p class="hint" id="spectrumHint">Voicemeeter's outputs (Voicemeeter Out B1, B2…) show what a bus sends; a playback device shows what you hear through it. Look for hum at 50 or 60 Hz, rumble below 80 Hz, boom around 200 Hz, and harsh S sounds from 5 to 9 kHz. Nothing is recorded.</p>
+  </dialog>
+
+  <dialog class="dlg vban-dlg" id="vbanDlg" aria-labelledby="vbanTitle">
+    <form method="dialog" class="dlg-head">
+      <h2 id="vbanTitle">VBAN network audio</h2>
+      <button class="btn icon" value="close" aria-label="Close">
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </form>
+    <div class="ui-tabs" role="tablist" aria-label="VBAN" id="vbanTabs">
+      <button class="btn" role="tab" type="button" data-tab="streams" aria-controls="vbanStreams" id="vbanStreamsTab">Streams</button>
+      <button class="btn" role="tab" type="button" data-tab="wizard" aria-controls="vbanWizard" id="vbanWizardTab">Quick setup</button>
+      <button class="btn" role="tab" type="button" data-tab="remote" aria-controls="vbanRemote" id="vbanRemoteTab">Control another PC</button>
+    </div>
+    <section id="vbanStreams" role="tabpanel" aria-labelledby="vbanStreamsTab" tabindex="0">
+      <label class="check"><input type="checkbox" id="vbanEnable"><span>VBAN on (Voicemeeter sends and receives network audio)</span></label>
+      <p class="hint" id="vbanMessage" role="status"></p>
+      <h4 class="sub-h">Incoming</h4>
+      <div class="vban-table" id="vbanIn"></div>
+      <h4 class="sub-h">Outgoing</h4>
+      <div class="vban-table" id="vbanOut"></div>
+      <p class="hint">Changes go straight to Voicemeeter. Both PCs need the same stream name and the other PC's address. The receiving PC's Windows firewall must allow UDP port 6980.</p>
+    </section>
+    <section id="vbanWizard" role="tabpanel" aria-labelledby="vbanWizardTab" tabindex="0" hidden>
+      <p class="hint">Send one of your outputs to another PC (say, your stream mix to a streaming PC), or play what another PC sends into one of your inputs.</p>
+      <div class="field wide"><label for="vbanWizDir">I want to</label><select id="vbanWizDir"><option value="out">Send an output to another PC</option><option value="in">Receive audio from another PC</option></select></div>
+      <div class="field wide"><label for="vbanWizChannel" id="vbanWizChannelLabel">Output</label><select id="vbanWizChannel"></select></div>
+      <div class="field wide"><label for="vbanWizIp">Other PC's address</label><input type="text" id="vbanWizIp" spellcheck="false" autocomplete="off" placeholder="192.168.1.20"></div>
+      <div class="field wide"><label for="vbanWizName">Stream name</label><input type="text" id="vbanWizName" maxlength="16" spellcheck="false" autocomplete="off" value="Stream1"></div>
+      <div class="btn-row"><button class="btn primary" id="vbanWizGo" type="button">Set it up</button></div>
+      <p class="hint" id="vbanWizResult" role="status"></p>
+    </section>
+    <section id="vbanRemote" role="tabpanel" aria-labelledby="vbanRemoteTab" tabindex="0" hidden>
+      <p class="hint">Send Voicemeeter commands to the Voicemeeter on another PC over VBAN. On that PC, in Voicemeeter's VBAN window, turn on an <b>incoming text</b> stream named <b>Command1</b> from this PC's address.</p>
+      <div class="rule-list" id="vbanRemotes"></div>
+      <button class="btn" id="vbanAddRemote" type="button">Add a PC</button>
+      <h4 class="sub-h">Saved commands</h4>
+      <p class="hint">Give a command a name to use it from a shortcut, MIDI, the Stream Deck or MQTT (action <b>Send a VBAN command</b>). Example: <code>Strip[0].Mute = 1;</code> or <code>Bus[1].Gain = -10;</code></p>
+      <div class="rule-list" id="vbanCommands"></div>
+      <div class="btn-row"><button class="btn" id="vbanAddCommand" type="button">Add a command</button><span class="hint" id="vbanSendResult" role="status"></span></div>
+    </section>
+  </dialog>
+
+  <dialog class="dlg templates-dlg" id="templatesDlg" aria-labelledby="templatesTitle">
+    <form method="dialog" class="dlg-head">
+      <h2 id="templatesTitle">Setup templates</h2>
+      <button class="btn icon" value="close" aria-label="Close">
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </form>
+    <div id="templatePick">
+      <p class="hint">Pick a ready-made setup, or open one someone shared. You choose which of your channels play each part and see every change before anything happens; your Voicemeeter setup is backed up first.</p>
+      <div class="template-grid" id="templateGrid"></div>
+      <div class="btn-row"><button class="btn" id="templateOpen" type="button">Open a template file…</button></div>
+      <h4 class="sub-h">Share your setup</h4>
+      <div class="route-inspect-controls"><input id="templateSaveName" maxlength="60" placeholder="Template name, like My stream setup" aria-label="Template name"><button class="btn" id="templateSave" type="button">Save as a template…</button></div>
+    </div>
+    <div id="templateReview" hidden>
+      <h3 id="templateName"></h3>
+      <p class="hint" id="templateDesc"></p>
+      <div id="templateRoles"></div>
+      <h4 class="sub-h">What will change</h4>
+      <ul class="template-changes" id="templateChanges"></ul>
+      <p class="hint" id="templateNote"></p>
+      <div class="btn-row"><button class="btn primary" id="templateApply" type="button">Apply</button><button class="btn" id="templateBack" type="button">Back</button></div>
+    </div>
+  </dialog>
+
   <dialog class="dlg settings" id="settingsDlg" aria-labelledby="settingsTitle">
     <form method="dialog" class="dlg-head">
       <h2 id="settingsTitle">Settings</h2>
@@ -936,16 +1029,6 @@
         <button type="button" class="theme-more" id="themeMore" aria-expanded="false" aria-controls="themePicker"><span id="themeMoreText"></span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <div class="field wide"><label for="themeMotion">Theme motion</label><select id="themeMotion"><option value="off">Off</option><option value="subtle">Subtle</option><option value="full">Full</option></select></div>
         <p class="hint">Controls the motion in every theme: Off stops it, Subtle keeps the calm parts, Full adds the rest. Windows reduced motion takes priority.</p>
-      </section>
-      <section data-settings-category="mixer">
-        <h3>Mixer tools</h3>
-        <p class="hint">Balance game and chat, compare your personal and stream mixes, or manage playback fallbacks.</p>
-        <div class="btn-row">
-          <button type="button" class="btn" id="settingsBalance">Game / Chat balance</button>
-          <button type="button" class="btn" id="settingsMix">Personal / Stream mix</button>
-          <button type="button" class="btn" id="settingsFallback">Device fallbacks</button>
-          <button type="button" class="btn" id="settingsAudioTest">Guided audio test</button>
-        </div>
       </section>
       <section data-settings-category="mixer">
         <h3>Linked fader groups</h3>
@@ -974,14 +1057,6 @@
         <h3>Talk-over ducking</h3>
         <label class="check"><input type="checkbox" id="setDuck"><span>Turn other audio down while you talk</span></label>
         <div class="duck-opts" data-needs="duck">
-          <label class="check"><input type="checkbox" id="duckVoiceAware"><span>Detect speech before turning audio down</span></label>
-          <p class="hint field-hint" id="duckSpeechStatus" role="status">Local speech detection requires a 48 kHz Voicemeeter engine. It works with noise removal off.</p>
-          <div class="field wide" id="duckSpeechField">
-            <label for="duckSpeechThreshold">Speech confidence</label>
-            <input type="range" id="duckSpeechThreshold" min="0.1" max="1" step="0.05">
-            <output for="duckSpeechThreshold"></output>
-          </div>
-          <p class="hint field-hint" id="duckSpeechHint">Lower confidence detects more speech; higher confidence rejects more noise. Each trigger must also reach the level below. Unavailable detection releases ducking.</p>
           <div class="field wide">
             <label for="duckTrigger">When this talks</label>
             <select id="duckTrigger"></select>
@@ -990,6 +1065,7 @@
             <label>Or when these talk</label>
             <div class="arm-list" id="duckAlso" role="group" aria-label="Other channels that also turn the game down, such as Discord"></div>
           </div>
+          <label class="check"><input type="checkbox" id="duckDiscord"><span>Also when a friend talks in my Discord voice channel (needs the Discord link in Connected apps)</span></label>
           <div class="field wide top">
             <label>Turn down</label>
             <div class="arm-list" id="duckTargets" role="group" aria-label="Channels to turn down"></div>
@@ -1005,6 +1081,14 @@
             <output for="duckThreshold"></output>
           </div>
           <p class="hint field-hint">The bar shows the trigger audio level. Set the knob just under your speaking level. With speech detection on, speech confidence must also pass.</p>
+          <label class="check"><input type="checkbox" id="duckVoiceAware"><span>Detect speech before turning audio down, so a cough or your keyboard doesn't</span></label>
+          <p class="hint field-hint" id="duckSpeechStatus" role="status">Local speech detection requires a 48 kHz Voicemeeter engine. It works with noise removal off.</p>
+          <div class="field wide" id="duckSpeechField">
+            <label for="duckSpeechThreshold">Speech confidence</label>
+            <input type="range" id="duckSpeechThreshold" min="0.1" max="1" step="0.05">
+            <output for="duckSpeechThreshold"></output>
+          </div>
+          <p class="hint field-hint" id="duckSpeechHint">Lower confidence detects more speech; higher confidence rejects more noise. Each trigger must also reach the level above. Unavailable detection releases ducking.</p>
           <div class="field wide">
             <label for="duckAttack">Fade down</label>
             <input type="range" id="duckAttack" min="10" max="3000" step="10">
@@ -1047,14 +1131,6 @@
           <div class="fold-body">
             <div class="field wide"><label for="streamBus">Stream gets</label><select id="streamBus"></select></div>
             <p class="hint">The output OBS listens to. Most setups send the stream B2.</p>
-            <h4>Talking while muted</h4>
-            <label class="check"><input type="checkbox" id="mutedTalkOn"><span>Show “You're muted” on screen when I talk into a muted mic</span></label>
-            <div class="fold-body" data-needs="mutedtalk">
-              <div class="field wide"><label for="mutedTalkTarget">Watch</label><select id="mutedTalkTarget"></select></div>
-              <div class="field wide"><label for="mutedTalkDb">Louder than</label><input type="range" id="mutedTalkDb" min="-60" max="-10" step="1"><output for="mutedTalkDb"></output></div>
-              <label class="check" id="mutedTalkPttRow"><input type="checkbox" id="mutedTalkPtt"><span>Also while my push-to-talk key is up</span></label>
-              <p class="hint">Not while Be right back is on. If it pops up when you're not talking, raise the level.</p>
-            </div>
             <h4>Stream sound</h4>
             <label class="check"><input type="checkbox" id="watchOn"><span>Warn me when my stream goes silent</span></label>
             <div class="fold-body" data-needs="watch">
@@ -1097,7 +1173,7 @@
           </div>
         </details>
       </section>
-      <section data-settings-category="streaming" class="fold">
+      <section data-settings-category="connections" class="fold">
         <details id="obsFold">
           <summary><h3>OBS Studio</h3><span class="fold-note" id="obsNote"></span></summary>
           <div class="fold-body">
@@ -1118,7 +1194,7 @@
           </div>
         </details>
       </section>
-      <section data-settings-category="streaming" class="fold">
+      <section data-settings-category="connections" class="fold">
         <details id="twitchFold">
           <summary><h3>Twitch chat commands</h3><span class="fold-note" id="twitchNote"></span></summary>
           <div class="fold-body">
@@ -1142,14 +1218,20 @@
           </div>
         </details>
       </section>
-      <section data-settings-category="mixer" class="fold">
-        <details id="historyFold">
-          <summary><h3>Level history</h3></summary>
-          <div class="fold-body">
-            <label class="check"><input type="checkbox" id="historyOn"><span>Remember how loud each channel was for the last 3 hours, so you can see afterwards if your mic clipped or your game was too loud. It stays in memory and is never saved or sent anywhere.</span></label>
-            <div class="btn-row"><button class="btn" id="historyOpen" type="button">Show the graph</button></div>
-          </div>
-        </details>
+      <section data-settings-category="microphone" data-settings-keywords="microphone mic muted discord webhook mqtt stream deck">
+        <h3>Your mic</h3>
+        <div class="field wide"><label for="myMic">Microphone</label><select id="myMic"></select></div>
+        <p class="hint">The channel Sleekmeeter treats as your mic: Discord's mute follows it, and webhooks and MQTT report it as “mic muted”.</p>
+      </section>
+      <section data-settings-category="microphone" data-settings-keywords="muted talking warning you're muted push-to-talk">
+        <h3>Talking while muted</h3>
+        <label class="check"><input type="checkbox" id="mutedTalkOn"><span>Show “You're muted” on screen when I talk into a muted mic</span></label>
+        <div class="fold-body" data-needs="mutedtalk">
+          <div class="field wide"><label for="mutedTalkTarget">Watch</label><select id="mutedTalkTarget"></select></div>
+          <div class="field wide"><label for="mutedTalkDb">Louder than</label><input type="range" id="mutedTalkDb" min="-60" max="-10" step="1"><output for="mutedTalkDb"></output></div>
+          <label class="check" id="mutedTalkPttRow"><input type="checkbox" id="mutedTalkPtt"><span>Also while my push-to-talk key is up</span></label>
+          <p class="hint">Not while Be right back is on. If it pops up when you're not talking, raise the level.</p>
+        </div>
       </section>
       <section data-settings-category="microphone" class="fold">
         <details id="micFold">
@@ -1158,7 +1240,7 @@
             <label class="check"><input type="checkbox" id="clipOn"><span>Warn me when this channel goes over 0 dB, where it starts to distort</span></label>
             <div class="field wide" data-needs="clip"><label for="clipTarget">Watch</label><select id="clipTarget"></select></div>
             <button class="btn" id="micCheckBtn" type="button">Check my mic level…</button>
-            <button class="btn" id="settingsMicChain" type="button">Open Mic Chain…</button>
+            <button class="btn" id="settingsMicChain" type="button">Mic Chain…</button>
             <p class="hint">Check your level quickly, or open Mic Chain for guided tune-up and manual processing controls.</p>
           </div>
         </details>
@@ -1238,8 +1320,11 @@
       </section>
       <section data-settings-category="mixer">
         <h3>Audio devices</h3>
-        <label class="check"><input type="checkbox" id="setKeepWindowsOutput"><span>Keep Windows sound on Voicemeeter: if plugging in a device makes Windows play to it, switch Windows back to Voicemeeter's input</span></label>
         <label class="check"><input type="checkbox" id="setAutoRestart"><span>Restart the audio engine when a device Voicemeeter uses comes back, like headphones you unplugged or Bluetooth that reconnected</span></label>
+        <label class="check"><input type="checkbox" id="setResume"><span>Restart the audio engine after the PC wakes from sleep, so audio doesn't come back silent or crackly</span></label>
+        <div class="field wide indent" id="resumeDelayRow"><label for="setResumeDelay">Wait after waking</label><select id="setResumeDelay"><option value="2">2 seconds</option><option value="4">4 seconds</option><option value="8">8 seconds</option><option value="15">15 seconds</option></select></div>
+        <p class="hint" id="resumeHint">Give Windows time to bring USB and Bluetooth devices back first. With “Keep Windows sound on Voicemeeter” on, Windows' sound output is put back too.</p>
+        <label class="check"><input type="checkbox" id="setKeepWindowsOutput"><span>Keep Windows sound on Voicemeeter: if plugging in a device makes Windows play to it, switch Windows back to Voicemeeter's input</span></label>
         <label class="check"><input type="checkbox" id="setBtWarn"><span>Tell me when an app switches a Bluetooth headset to call quality by using its mic</span></label>
       </section>
       <section data-settings-category="system">
@@ -1248,6 +1333,11 @@
         <label class="check indent"><input type="checkbox" id="setStartInTray"><span>Start in the tray instead of opening the window</span></label>
         <label class="check"><input type="checkbox" id="setLaunchVoicemeeter"><span>Start Voicemeeter if it isn't running</span></label>
         <label class="check"><input type="checkbox" id="setHideVoicemeeter"><span>Hide Voicemeeter's own window when it starts</span></label>
+      </section>
+      <section data-settings-category="system" data-settings-keywords="language translation deutsch français español português 日本語 locale">
+        <h3>Language</h3>
+        <div class="field wide"><label for="setLanguage">Language</label><select id="setLanguage"></select></div>
+        <p class="hint" id="languageHint">Translations cover the main window and Settings headings; anything not yet translated stays in English. Put a translation file in the <b>lang</b> folder next to your settings to add or correct words.</p>
       </section>
       <section data-settings-category="appearance">
         <h3>Tray volume panel</h3>
@@ -1260,18 +1350,18 @@
         <p class="hint">Choose which channels the panel shows in each channel's settings (click its icon).</p>
         <label class="check"><input type="checkbox" id="setPanelDocked"><span>Snap the panel to the corner next to the clock, flush with the taskbar. Turn this off to drag it wherever you like; it remembers where you leave it</span></label>
       </section>
-      <section data-settings-category="appearance">
-        <h3>Channel buttons</h3>
+      <section data-settings-category="appearance" data-settings-keywords="channel buttons arrangement order lock reset focused simple device names a4 a5 extra outputs solo mono">
+        <h3>Mixer layout</h3>
+        <label class="check"><input type="checkbox" id="setFocused"><span>Focused mixer: show faders, meters, Mute and the routes that are on, and keep everything else in each channel's settings</span></label>
         <label class="check"><input type="checkbox" id="setRouteNames"><span>Show output names on the routing buttons (like Headphones instead of A1)</span></label>
         <label class="check"><input type="checkbox" id="setHideSoloMono"><span>Hide the Solo and Mono buttons under each input and the Mono and EQ buttons on each output, for a cleaner mixer. They're still in each channel's settings (click its icon), and a button that's switched on keeps showing</span></label>
-      </section>
-      <section data-settings-category="appearance" id="extraBusesRow" hidden>
-        <h3>Extra outputs</h3>
-        <label class="check"><input type="checkbox" id="setExtraBuses"><span>Show the A4 and A5 buttons on each input (Potato only). Leave this off to keep the mixer tidy; a button always shows if that input already sends there</span></label>
-      </section>
-      <section data-settings-category="appearance">
-        <h3>Channel arrangement</h3>
+        <div id="extraBusesRow" hidden>
+          <label class="check"><input type="checkbox" id="setExtraBuses"><span>Show the A4 and A5 buttons on each input (Potato only). Leave this off to keep the mixer tidy; a button always shows if that input already sends there</span></label>
+        </div>
         <label class="check"><input type="checkbox" id="setLockArrangement"><span>Lock channel arrangement to prevent accidental reordering. Faders and buttons still work</span></label>
+        <div class="btn-row"><button class="btn" id="layoutSubs" type="button">Show / hide all device names</button> <button class="btn" id="layoutResetOrder" type="button">Reset channel order</button></div>
+        <p class="hint">If the window ends up somewhere odd, or channels are hidden and you can't find them:</p>
+        <button class="btn" id="resetLayout" type="button">Reset the layout</button>
       </section>
       <section data-settings-category="appearance">
         <h3>Volume overlay</h3>
@@ -1346,9 +1436,53 @@
           </div>
         </details>
       </section>
+      <section data-settings-category="connections" class="fold" data-settings-keywords="discord voice chat mute deafen speaking rpc friends duck">
+        <details id="discordFold">
+          <summary><h3>Discord</h3><span class="fold-note" id="discordNote"></span></summary>
+          <div class="fold-body">
+            <label class="check"><input type="checkbox" id="discordOn"><span>Link Sleekmeeter to the Discord app on this PC, to see who's talking and switch Discord's mute and deafen</span></label>
+            <div class="fold-body" id="discordOpts">
+              <p class="hint">Discord only lets apps you own use its voice controls. Once: open <b>discord.com/developers/applications</b>, make a <b>New Application</b> (any name), add <b>http://localhost</b> under <b>OAuth2 → Redirects</b>, then copy the <b>Client ID</b> and <b>Client Secret</b> here. Discord asks you to allow it the first time. Only the sign-in goes to discord.com; everything else stays on this PC.</p>
+              <div class="field wide"><label for="discordClientId">Client ID</label><input type="text" id="discordClientId" spellcheck="false" autocomplete="off" inputmode="numeric"></div>
+              <div class="field wide"><label for="discordSecret">Client secret</label><input type="password" id="discordSecret" spellcheck="false" autocomplete="off"></div>
+              <p class="hint obs-status" id="discordStatusText" role="status"></p>
+              <div class="discord-live" id="discordLive" hidden></div>
+              <label class="check"><input type="checkbox" id="discordMuteSync"><span>When I mute my mic in Sleekmeeter (the one under Your mic), mute me in Discord too, and unmute</span></label>
+              <p class="hint">To turn the game down while friends talk, tick <b>Also when a friend talks in my Discord voice channel</b> under <b>Mixer &amp; devices → Talk-over ducking</b>. Shortcuts, MIDI and the Stream Deck can switch <b>Discord mute</b> and <b>Discord deafen</b>.</p>
+              <div class="btn-row"><button class="btn" id="discordTest" type="button">Mute or unmute me in Discord</button><button class="btn" id="discordSignOut" type="button">Sign out of Discord</button></div>
+            </div>
+          </div>
+        </details>
+      </section>
+      <section data-settings-category="connections" class="fold" data-settings-keywords="webhook mqtt home assistant node-red on air light hue automation smart home broker">
+        <details id="hooksFold">
+          <summary><h3>Webhooks and MQTT</h3><span class="fold-note" id="hooksNote"></span></summary>
+          <div class="fold-body">
+            <label class="check"><input type="checkbox" id="hooksOn"><span>Tell other apps and devices when I go live, mute my mic, start Be right back, load a scene and more</span></label>
+            <div class="fold-body" id="hooksOpts">
+              <h4 class="sub-h">Webhooks</h4>
+              <p class="hint">Each event is sent as an HTTP POST. <b>JSON</b> sends <code>{event, text, state}</code> for automations (Home Assistant, Zapier, IFTTT, your own server); <b>Discord channel</b> posts a short message to a Discord channel webhook.</p>
+              <div class="rule-list" id="hookList"></div>
+              <div class="btn-row"><button class="btn" id="addHook" type="button">Add a webhook</button><button class="btn" id="hooksTest" type="button">Send a test</button><span class="hint" id="hookStatus" role="status"></span></div>
+              <h4 class="sub-h">MQTT</h4>
+              <label class="check"><input type="checkbox" id="mqttOn"><span>Publish to an MQTT broker (Home Assistant's Mosquitto add-on, for example)</span></label>
+              <div id="mqttOpts">
+                <div class="field wide"><label for="mqttHost">Broker</label><div class="pair"><input type="text" id="mqttHost" spellcheck="false" autocomplete="off" placeholder="192.168.1.10" aria-label="Broker address"><input type="number" id="mqttPort" min="1" max="65535" aria-label="Broker port"></div></div>
+                <div class="field wide"><label for="mqttUser">User name</label><input type="text" id="mqttUser" spellcheck="false" autocomplete="off"></div>
+                <div class="field wide"><label for="mqttPass">Password</label><input type="password" id="mqttPass" autocomplete="off"></div>
+                <div class="field wide"><label for="mqttPrefix">Topic prefix</label><input type="text" id="mqttPrefix" spellcheck="false" autocomplete="off"></div>
+                <label class="check"><input type="checkbox" id="mqttDiscovery"><span>Home Assistant discovery: add Live, Mic muted, Be right back, Scene and Discord as entities by themselves</span></label>
+                <label class="check"><input type="checkbox" id="mqttCommands"><span>Accept commands: <code>prefix/set/mic/muted</code> and <code>prefix/set/brb</code> (ON or OFF), and <code>prefix/set/action</code> with <code>{"action":"scene","target":"Gaming"}</code>. Anyone who can publish to your broker can then control Sleekmeeter</span></label>
+                <p class="hint obs-status" id="mqttStatusText" role="status"></p>
+                <p class="hint">State topics are retained: <code>prefix/live</code>, <code>prefix/mic/muted</code>, <code>prefix/brb</code>, <code>prefix/recording</code>, <code>prefix/scene</code>, <code>prefix/discord/…</code>, plus every event on <code>prefix/event</code>.</p>
+              </div>
+            </div>
+          </div>
+        </details>
+      </section>
       <section data-settings-category="system" class="fold">
         <details id="backupFold">
-          <summary><h3>Backup and layout</h3></summary>
+          <summary><h3>Backups</h3></summary>
           <div class="fold-body">
             <p class="hint">Save your settings to a file to move them to another PC or keep a safe copy, and restore them later. Your scenes are the .xml files in the <b>scenes</b> folder next to Sleekmeeter; copy that folder too. The OBS password is never saved to the file.</p>
             <div class="btn-row">
@@ -1370,8 +1504,6 @@
             <h4 class="sub-h">Voicemeeter backups</h4>
             <p class="hint">Sleekmeeter saves a copy of Voicemeeter's whole setup once a day, and before loading a scene, running the setup guide or restoring a backup. Restoring puts that setup back; your current one is saved first.</p>
             <ul class="backup-list" id="backupList"></ul>
-            <p class="hint">If the window ends up somewhere odd, or channels are hidden and you can't find them:</p>
-            <button class="btn" id="resetLayout" type="button">Reset the layout</button>
           </div>
         </details>
       </section>
@@ -1497,6 +1629,7 @@
 
   <script src="icons.js"></script>
   <script src="engine.js"></script>
+  <script src="i18n.js"></script>
   <script src="app/01-core.js"></script>
   <script src="app/02-drawer.js"></script>
   <script src="app/03-mix-views.js"></script>
@@ -1510,6 +1643,7 @@
   <script src="app/11-history.js"></script>
   <script src="app/12-mic.js"></script>
   <script src="app/13-tools.js"></script>
-  <script src="app/14-start.js"></script>
+  <script src="app/14-extras.js"></script>
+  <script src="app/15-start.js"></script>
 </body>
 </html>

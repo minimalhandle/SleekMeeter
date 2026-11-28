@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 5 of 14: MIDI controllers, scenes and automatic scene switching.
+/* Sleekmeeter mixer UI, part 5 of 15: MIDI controllers, scenes and automatic scene switching.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";

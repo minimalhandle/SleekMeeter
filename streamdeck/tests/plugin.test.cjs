@@ -18,10 +18,10 @@ function fixture(extra = {}) {
 test('every manifest action produces a live key or dial', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(plugin, 'manifest.json')));
   assert.equal(manifest.UUID, uuid);
-  assert.equal(manifest.Actions.length, 25);
+  assert.equal(manifest.Actions.length, 31);
   for (const action of manifest.Actions) {
     const c = { action: action.UUID.slice(uuid.length + 1), settings: { channel: 'Strip[0]', scene: 'Gaming', sound: 'Air horn', output: 'Headphones' } };
-    const svg = decode(c.action === 'nowplaying' ? studio.renderNowPlaying(c, fixture()) : c.action === 'trackdial' ? studio.renderTrackDial(c) : c.action === 'appvolume' ? studio.renderAppDial(c, { status: 'ok' }) : c.action === 'nowplayingkey' ? studio.renderNowPlayingKey(c) : c.action === 'balancedial' ? studio.renderBalanceDial(c, fixture()) : ['channel', 'mixdial'].includes(c.action) ? studio.renderDial(c, fixture()) : studio.renderKey(c, fixture()));
+    const svg = decode(c.action === 'nowplaying' ? studio.renderNowPlaying(c, fixture()) : c.action === 'trackdial' ? studio.renderTrackDial(c) : c.action === 'appvolume' ? studio.renderAppDial(c, { status: 'ok' }) : c.action === 'nowplayingkey' ? studio.renderNowPlayingKey(c) : c.action === 'balancedial' ? studio.renderBalanceDial(c, fixture()) : c.action === 'duckdial' ? studio.renderDuckDial(c, fixture()) : ['channel', 'mixdial'].includes(c.action) ? studio.renderDial(c, fixture()) : studio.renderKey(c, fixture()));
     assert.match(svg, /<svg /, action.Name);
     assert.match(svg, action.Controllers.includes('Encoder') ? /width="200" height="100"/ : /width="144" height="144"/);
     assert.doesNotMatch(svg, /NaN|undefined/);
@@ -117,7 +117,11 @@ test('existing handlers still send the expected API actions and gain payloads', 
   assert.equal(calls.at(-1).url,'http://127.0.0.1:8787/api/gain');assert.equal(calls.at(-1).body.key,'Strip[0]');
   p.onMessage(JSON.stringify({event:'touchTap',context:'music-dial',payload:{}}));
   assert.deepEqual(mediaCommands.at(-1),{command:'playpause',source:'spotify'});
+  // A channel dial acts when it's let go, unless it was turned while held (fine 0.1 dB steps).
+  const before = calls.length;
   p.onMessage(JSON.stringify({event:'dialDown',context:'music-dial',payload:{}}));
+  assert.equal(calls.length, before, 'nothing happens until the dial is let go');
+  p.onMessage(JSON.stringify({event:'dialUp',context:'music-dial',payload:{}}));
   assert.deepEqual(calls.at(-1).body,{action:'mute',target:'Strip[0]'});
   // Track dial: a turn skips once however fast it spins, and a press plays or pauses.
   p.onMessage(JSON.stringify({event:'willAppear',action:uuid+'.trackdial',context:'track-dial',payload:{controller:'Encoder',settings:{mediaSource:'auto'}}}));
@@ -287,4 +291,74 @@ test('replay, music off stream and Game / Chat send the right requests', async (
   assert.ok(events.some(e => e.event === 'setFeedback' && e.context === 'bd'));
   p.onMessage(JSON.stringify({ event: 'dialDown', context: 'bd', payload: {} }));
   assert.deepEqual(calls.at(-1).body, { action: 'chatcentre', target: '' });
+});
+
+test('new keys show Discord, go-live, loudness, theme and fix states', () => {
+  const draw = (action, settings, st) => decode(studio.renderKey({ action, settings }, fixture({ st: { connected: true, strips: [], buses: [], ...st } })));
+  assert.match(draw('discord', {}, {}), /Update Sleekmeeter/);
+  assert.match(draw('discord', {}, { discord: { ready: false } }), /Link in app/);
+  assert.match(draw('discord', {}, { discord: { ready: true, mute: true } }), /MUTED/);
+  assert.match(draw('discord', { what: 'deaf' }, { discord: { ready: true, deaf: false } }), /HEARING/);
+  assert.match(draw('golive', {}, { live: true }), /ON AIR/);
+  assert.match(draw('golive', {}, { live: false }), /CHECK BEFORE LIVE/);
+  const checked = decode(studio.renderKey({ action: 'golive', settings: {} }, fixture({ st: { live: false }, golive: { at: Date.now(), items: [{ state: 'ok' }, { state: 'bad' }, { state: 'bad' }] } })));
+  assert.match(checked, /2 PROBLEMS/);
+  assert.match(draw('loudness', {}, { loudness: { running: false } }), /Turn on in app/);
+  assert.match(draw('loudness', {}, { loudness: { running: true, shortTerm: -9, target: -14 } }), /TOO LOUD/);
+  assert.match(draw('loudness', {}, { loudness: { running: true, shortTerm: -20, target: -14 } }), /TOO QUIET/);
+  assert.match(draw('loudness', {}, { loudness: { running: true, shortTerm: null, target: -14 } }), /NO SOUND/);
+  assert.match(draw('theme', {}, { theme: 'neon' }), /NEXT THEME[\s\S]*Neon/);
+  assert.match(draw('theme', { theme: 'riso' }, { theme: 'graphite' }), /Riso/);
+  assert.match(draw('audiofix', { what: 'restart' }, {}), /RESTART/);
+  assert.match(draw('scene', { scene: '@next' }, { scene: 'Gaming' }), /NEXT SCENE/);
+  const mic = { key: 'Strip[0]', name: 'Mic', gain: 0, mute: true, a: [1], b: [0] };
+  const flashing = decode(studio.renderKey({ action: 'mic', settings: {} }, fixture({ st: { strips: [mic], talkingMuted: true }, chan: () => mic })));
+  assert.match(flashing, /YOU&apos;RE MUTED/);
+  const dial = decode(studio.renderDuckDial({ settings: {} }, fixture({ st: { duck: true, duckBy: 12 } })));
+  assert.match(dial, /Down 12 dB/);
+  assert.match(decode(studio.renderDuckDial({ settings: {} }, fixture({ st: {} }))), /UPDATE SLEEKMEETER/);
+});
+
+test('new keys and dials send the right requests', async () => {
+  const calls = [], events = [];
+  const localRequire = createRequire(path.join(plugin, 'bin/plugin.js'));
+  const sandbox = {
+    require: name => name === './media-session' ? { MediaSession: class { start() {} stop() {} snapshot() { return { available: false }; } command() { return true; } } } : localRequire(name),
+    process: { argv: ['node', 'plugin.js'], exit() {} }, console: { error() {} }, URL, AbortController,
+    setTimeout: () => 1, clearTimeout() {}, setInterval: () => 1, clearInterval() {},
+    fetch: async (url, options) => { calls.push({ url, body: options.body && JSON.parse(options.body) }); return { ok: true, json: async () => (url.endsWith('/api/golive') ? { items: [{ state: 'ok' }] } : {}) }; },
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(source + '\nthis.testPlugin = { onKeyDown, onMessage, setState(s) { st=s; status="ok"; }, setSocket(s) { ws=s; } };', sandbox);
+  const p = sandbox.testPlugin;
+  p.setSocket({ open: true, send: value => events.push(JSON.parse(value)) });
+  p.setState({ connected: true, strips: [{ key: 'Strip[0]', name: 'Mic', gain: -10, mute: false, a: [1], b: [0] }], buses: [], discord: { ready: false }, loudness: { running: false }, duck: true, duckBy: 12 });
+  await p.onKeyDown('d', { action: 'discord', settings: {} });
+  await p.onKeyDown('l', { action: 'loudness', settings: {} });
+  assert.equal(calls.length, 0, 'nothing is sent before Discord or loudness is set up');
+  p.setState({ connected: true, strips: [{ key: 'Strip[0]', name: 'Mic', gain: -10, mute: false, a: [1], b: [0] }], buses: [], discord: { ready: true }, loudness: { running: true }, duck: true, duckBy: 12 });
+  for (const [action, settings, expected] of [
+    ['discord', {}, ['discordmute', '']], ['discord', { what: 'deaf' }, ['discorddeaf', '']],
+    ['loudness', {}, ['loudreset', '']], ['theme', {}, ['theme', '']], ['theme', { theme: 'riso' }, ['theme', 'riso']],
+    ['audiofix', {}, ['fixaudio', '']], ['audiofix', { what: 'restart' }, ['restart', '']],
+    ['scene', { scene: '@next' }, ['scenenext', '']], ['scene', { scene: '@prev' }, ['sceneprev', '']],
+  ]) {
+    await p.onKeyDown('k', { action, settings });
+    assert.deepEqual(calls.at(-1).body, { action: expected[0], target: expected[1] }, action + ' ' + JSON.stringify(settings));
+  }
+  await p.onKeyDown('g', { action: 'golive', settings: {} });
+  assert.equal(calls.at(-1).url, 'http://127.0.0.1:8787/api/golive');
+  assert.ok(events.some(e => e.event === 'showOk' && e.context === 'g'), 'a clean check shows a tick');
+  // Ducking dial: turns change the amount by whole steps, clamped to 3–40 dB; a press switches ducking.
+  p.onMessage(JSON.stringify({ event: 'willAppear', action: uuid + '.duckdial', context: 'dd', payload: { controller: 'Encoder', settings: { step: '2' } } }));
+  p.onMessage(JSON.stringify({ event: 'dialRotate', context: 'dd', payload: { ticks: 2 } }));
+  assert.deepEqual(calls.at(-1).body, { action: 'duckamount', target: '4' });
+  p.onMessage(JSON.stringify({ event: 'dialDown', context: 'dd', payload: {} }));
+  assert.deepEqual(calls.at(-1).body, { action: 'duck', target: '' });
+  // Channel dial: turning while held moves 0.1 dB a click and the release doesn't mute.
+  p.onMessage(JSON.stringify({ event: 'willAppear', action: uuid + '.channel', context: 'cd', payload: { controller: 'Encoder', settings: { channel: 'Strip[0]' } } }));
+  p.onMessage(JSON.stringify({ event: 'dialDown', context: 'cd', payload: {} }));
+  p.onMessage(JSON.stringify({ event: 'dialRotate', context: 'cd', payload: { ticks: 3, pressed: true } }));
+  p.onMessage(JSON.stringify({ event: 'dialUp', context: 'cd', payload: {} }));
+  assert.ok(!calls.some(c => c.body && c.body.action === 'mute'), 'a held turn is not a press');
 });

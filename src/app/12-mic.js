@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 12 of 14: Mic clean-up and plugins, Voicemeeter options, hear yourself, the setup guide, mic chain and mic tune-up.
+/* Sleekmeeter mixer UI, part 12 of 15: Mic clean-up and plugins, Voicemeeter options, hear yourself, the setup guide, mic chain and mic tune-up.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";

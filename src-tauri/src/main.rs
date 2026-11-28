@@ -32,6 +32,7 @@ mod coach;
 mod crackle;
 mod devnotify;
 mod devwatch;
+mod discord;
 mod endpoints;
 mod fades;
 mod files;
@@ -39,6 +40,7 @@ mod gain;
 mod golive;
 mod health;
 mod history;
+mod hooks;
 mod hold;
 mod layers;
 mod loudness;
@@ -54,6 +56,7 @@ mod partial_scene;
 mod partmute;
 mod pluginhost;
 mod policy;
+mod power;
 mod recorder;
 mod recover;
 mod remote;
@@ -62,11 +65,13 @@ mod routing;
 mod selftest;
 mod settings;
 mod soundfx;
+mod spectrum;
 mod sounds;
 mod streamdeck;
 mod twitch;
 mod update;
 mod usage;
+mod vban;
 mod vm;
 mod voice;
 #[cfg_attr(not(windows), path = "vst_off.rs")]
@@ -688,7 +693,9 @@ fn scene_load(app: AppHandle, name: String) -> Result<(), String> {
     }
     log_info!("Loading scene {name:?}");
     fades::load_scene(&app, path, None)
-        .inspect_err(|e| log_error!("Loading scene {name:?} failed: {e}"))
+        .inspect_err(|e| log_error!("Loading scene {name:?} failed: {e}"))?;
+    hooks::fire(&app, "scene", json!({ "name": name }));
+    Ok(())
 }
 
 #[tauri::command]
@@ -707,6 +714,11 @@ fn settings_get(s: State<'_, Settings>) -> Value {
     let mut v = s.0.locked().clone();
     v["startWithWindows"] = json!(win::autostart_enabled());
     v["autoTheme"] = json!(AUTO_THEME.locked().clone());
+    // The Discord token is Rust's own; the window only needs to know there is one.
+    if let Value::Object(m) = &mut v {
+        let signed_in = m.remove("discordToken").is_some();
+        m.insert("discordSignedIn".into(), json!(signed_in));
+    }
     v
 }
 
@@ -733,6 +745,7 @@ fn settings_set(app: AppHandle, value: Value) -> Result<Value, String> {
     let mut value = value;
     if let Value::Object(m) = &mut value {
         m.remove("autoTheme"); // transient, set by app rules
+        m.remove("discordSignedIn");
     }
     let state = app.state::<Settings>();
     let mut current = state.0.locked();
@@ -758,8 +771,14 @@ fn settings_set(app: AppHandle, value: Value) -> Result<Value, String> {
         "vstQuarantine",
         "micFxLive",
         "chatBalanceLive",
+        "discordToken",
     ] {
         value[k] = current[k].clone();
+    }
+    if value["discordToken"].is_null() {
+        if let Value::Object(m) = &mut value {
+            m.remove("discordToken");
+        }
     }
     let usage_changed = current["usagePing"] != value["usagePing"];
     *current = value.clone();
@@ -2404,6 +2423,19 @@ async fn settings_export(app: AppHandle) -> Result<Option<String>, String> {
     if value["remote"].is_object() {
         value["remote"]["key"] = json!("");
     }
+    // Secrets for other services stay on this PC.
+    if let Value::Object(m) = &mut value {
+        m.remove("discordToken");
+    }
+    if value["discord"].is_object() {
+        value["discord"]["clientSecret"] = json!("");
+    }
+    if value["hooks"]["mqtt"].is_object() {
+        value["hooks"]["mqtt"]["password"] = json!("");
+    }
+    if value["hooks"].is_object() {
+        value["hooks"]["webhooks"] = json!([]);
+    }
     let text = serde_json::to_string_pretty(&value).map_err(|e| e.to_string())?;
     std::fs::write(&path, text).map_err(|e| format!("Couldn't save the backup: {e}"))?;
     log_info!("Exported settings to {path}");
@@ -2551,8 +2583,9 @@ fn load_scene_auto(app: &AppHandle, name: &str, because: &str) {
         return;
     }
     log_info!("Automatic switch: {because} → scene {name:?}");
-    if let Err(e) = fades::load_scene(app, path, Some(json!({ "scene": name, "app": because }))) {
-        log_error!("Automatic switch to {name:?} failed: {e}");
+    match fades::load_scene(app, path, Some(json!({ "scene": name, "app": because }))) {
+        Ok(()) => hooks::fire(app, "scene", json!({ "name": name, "because": because })),
+        Err(e) => log_error!("Automatic switch to {name:?} failed: {e}"),
     }
 }
 
@@ -2780,6 +2813,157 @@ fn window_fit(
     Ok(())
 }
 
+/* ---------------- 0.22 beta 4: spectrum, VBAN, Discord, webhooks, templates ---------------- */
+
+#[tauri::command]
+async fn spectrum_sources() -> Result<Vec<Value>, String> {
+    tauri::async_runtime::spawn_blocking(spectrum::sources)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn spectrum_start(app: AppHandle, source: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || spectrum::start(app, source))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn spectrum_keepalive() -> bool {
+    spectrum::keepalive();
+    spectrum::running()
+}
+
+#[tauri::command]
+fn spectrum_stop() {
+    spectrum::stop();
+}
+
+#[tauri::command]
+fn vban_get(app: AppHandle) -> Result<Value, String> {
+    vban::get(&app)
+}
+
+#[tauri::command]
+fn vban_set(app: AppHandle, key: String, value: Value) -> Result<(), String> {
+    vban::set(&app, &key, &value)
+}
+
+#[tauri::command]
+async fn vban_send_text(ip: String, port: u16, stream: String, text: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || vban::send_text(&ip, port, &stream, &text))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn discord_status() -> Value {
+    discord::status()
+}
+
+#[tauri::command]
+fn discord_voice(what: String, value: Option<bool>) -> Result<bool, String> {
+    if !matches!(what.as_str(), "mute" | "deaf") {
+        return Err("mute or deaf".into());
+    }
+    discord::set_voice(&what, value)
+}
+
+#[tauri::command]
+fn discord_sign_out(app: AppHandle) {
+    let st = app.state::<Settings>();
+    let mut s = st.0.locked();
+    if let Value::Object(m) = &mut *s {
+        m.remove("discordToken");
+    }
+    let _ = settings::save(&s);
+    log_info!("Discord: signed out");
+}
+
+#[tauri::command]
+fn hooks_status() -> Value {
+    hooks::status()
+}
+
+#[tauri::command]
+fn hooks_test(app: AppHandle) {
+    hooks::fire(&app, "test", json!({ "message": "Sleekmeeter can reach you" }));
+}
+
+#[tauri::command]
+async fn template_save(template: Value) -> Result<Option<String>, String> {
+    let name = template["name"].as_str().unwrap_or("My setup").to_string();
+    let safe: String = name
+        .chars()
+        .map(|c| if c.is_alphanumeric() || matches!(c, ' ' | '-' | '_') { c } else { '_' })
+        .collect();
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(path) = files::template_dialog(true, &format!("{safe}.sleektemplate")) else {
+            return Ok(None);
+        };
+        let text = serde_json::to_string_pretty(&template).map_err(|e| e.to_string())?;
+        std::fs::write(&path, text).map_err(|e| format!("Couldn't save the template: {e}"))?;
+        log_info!("Saved a setup template to {path}");
+        Ok(Some(path))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn template_open() -> Result<Option<Value>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let Some(path) = files::template_dialog(false, "") else {
+            return Ok(None);
+        };
+        let meta = std::fs::metadata(&path).map_err(|e| e.to_string())?;
+        if meta.len() > 512 * 1024 {
+            return Err("That file is too big to be a Sleekmeeter template".into());
+        }
+        let text = std::fs::read_to_string(&path).map_err(|e| format!("Couldn't read it: {e}"))?;
+        let v: Value =
+            serde_json::from_str(&text).map_err(|_| "That isn't a Sleekmeeter template".to_string())?;
+        if v["kind"] != "sleekmeeter-template" {
+            return Err("That isn't a Sleekmeeter template".into());
+        }
+        Ok(Some(v))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Translations people added: lang\<code>.json next to the settings, {"English": "translated"}.
+#[tauri::command]
+fn lang_files() -> Value {
+    let mut out = serde_json::Map::new();
+    let Ok(dir) = std::fs::read_dir(settings::app_dir().join("lang")) else {
+        return Value::Object(out);
+    };
+    for entry in dir.flatten().take(40) {
+        let path = entry.path();
+        let code = path.file_stem().and_then(|s| s.to_str()).unwrap_or("").to_string();
+        let ok_code = !code.is_empty()
+            && code.len() <= 12
+            && code.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+        if !ok_code || path.extension().and_then(|e| e.to_str()) != Some("json") {
+            continue;
+        }
+        if entry.metadata().map(|m| m.len() > 1024 * 1024).unwrap_or(true) {
+            continue;
+        }
+        match std::fs::read_to_string(&path).map(|t| serde_json::from_str::<Value>(&t)) {
+            Ok(Ok(Value::Object(words))) => {
+                let words: serde_json::Map<String, Value> =
+                    words.into_iter().filter(|(_, v)| v.is_string()).collect();
+                out.insert(code, Value::Object(words));
+            }
+            _ => log_warn!("Couldn't read the translation {}", path.display()),
+        }
+    }
+    Value::Object(out)
+}
+
 fn main() {
     logs::init(&settings::app_dir());
     // The plugin host: a second copy that runs VST3 plugins for the first (pluginhost.rs).
@@ -3003,7 +3187,22 @@ fn main() {
             setup_preview,
             setup_apply,
             settings_import,
-            reset_layout
+            reset_layout,
+            spectrum_sources,
+            spectrum_start,
+            spectrum_keepalive,
+            spectrum_stop,
+            vban_get,
+            vban_set,
+            vban_send_text,
+            discord_status,
+            discord_voice,
+            discord_sign_out,
+            hooks_status,
+            hooks_test,
+            template_save,
+            template_open,
+            lang_files
         ])
         .setup(move |app| {
             // Tray icon: click shows/hides the mixer, double-click opens the volume panel,
@@ -3138,6 +3337,9 @@ fn main() {
                 routing::watch_sessions();
                 backups::spawn(handle.clone());
                 btwatch::spawn(handle.clone());
+                power::spawn(handle.clone());
+                discord::spawn(handle.clone());
+                hooks::spawn(handle.clone());
                 devwatch::spawn(handle);
             }
             Ok(())

@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 6 of 14: Update notifications, the Stream Deck plugin offer and What's new.
+/* Sleekmeeter mixer UI, part 6 of 15: Update notifications, the Stream Deck plugin offer and What's new.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";

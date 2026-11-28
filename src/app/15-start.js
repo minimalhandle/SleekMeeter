@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 14 of 14: Themes, the title bar, and starting the app.
+/* Sleekmeeter mixer UI, part 15 of 15: Themes, the title bar, and starting the app.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
@@ -121,6 +121,7 @@ function applyTheme() {
   // Fonts and spacing change with the theme, so strips must be re-sized to their names.
   lastSizes = "";
   requestAnimationFrame(() => sizeToNames());
+  document.fonts.ready.then(() => requestAnimationFrame(fitNames));
 }
 function renderThemes() {
   $("#themeMotion").value = themeMotion();
@@ -199,6 +200,7 @@ async function init() {
     if (s?.migrationEpoch && s.migrationEpoch !== settings.migrationEpoch) reloadImportedSetup({ settings: s });
   }).catch(() => {});
   await loadSettings();
+  await applyLanguage();
   const importedBackup = sessionStorage.getItem("setupImportedBackup");
   if (importedBackup) { sessionStorage.removeItem("setupImportedBackup"); setTimeout(() => toast(`Setup imported. Backup: ${importedBackup}. Review your imported scene before loading it.`), 800); }
   setupWindowChrome();
@@ -269,11 +271,13 @@ async function init() {
   if (!SIDE) {
     engine.windowsOutput().then(paintWindowsOutput).catch(() => {});
     engine.onWindowsOutput(paintWindowsOutput).catch(() => {});
-    engine.onEngineRestart((e) => toast(`${e.device} is back, so Sleekmeeter restarted the audio engine`)).catch(() => {});
+    engine.onEngineRestart((e) => toast(e.resume || !e.device ? "The PC woke up, so Sleekmeeter restarted the audio engine"
+      : `${e.device} is back, so Sleekmeeter restarted the audio engine`)).catch(() => {});
     engine.onOutputFallback((e) => toast(`A${e.bus + 1} switched to ${e.name}`)).catch(() => {});
-    // A shortcut turned ducking on or off.
+    // A shortcut or Stream Deck key turned ducking on or off, changed its amount or picked a theme.
     engine.onSettingsChanged((s) => {
       if (s && s.ducking) settings.ducking = s.ducking;
+      if (s && s.theme && s.theme !== settings.theme) { settings.theme = s.theme; applyTheme(); if (settingsDlg.open) renderThemes(); }
       if (s && "panelDocked" in s) { settings.panelDocked = s.panelDocked; if (settingsDlg.open) syncChecks(); }
       if (settingsDlg.open) syncFadeDuck();
     }).catch(() => {});

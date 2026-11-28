@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 10 of 14: Be right back, OBS, the soundboard, Twitch, going live, loudness and Sleekmeeter Remote.
+/* Sleekmeeter mixer UI, part 10 of 15: Be right back, OBS, the soundboard, Twitch, going live, loudness and Sleekmeeter Remote.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
