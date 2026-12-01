@@ -420,11 +420,29 @@ function onFilesDropped(paths) {
 
 /* ---------- toast ---------- */
 let toastTimer;
-function toast(msg) {
+function toast(msg, action, duration = action ? 12000 : 2600) {
   const t = $("#toast");
-  t.textContent = msg; t.classList.add("show");
+  const message = Object.assign(document.createElement("span"), { textContent: msg });
+  t.replaceChildren(message);
+  const hide = () => {
+    t.classList.remove("show");
+    if (button) button.hidden = true;
+  };
+  const button = action && Object.assign(document.createElement("button"), {
+    type: "button", className: "btn toast-action", textContent: action.label,
+  });
+  if (button) {
+    button.addEventListener("click", () => { hide(); action.run(); }, { once: true });
+    t.append(button);
+  }
+  t.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+  toastTimer = setTimeout(hide, duration);
+  return (value) => {
+    if (!message.isConnected || !t.classList.contains("show") || message.textContent === value) return false;
+    message.textContent = value;
+    return true;
+  };
 }
 
 /* ---------- tray volume panel ---------- */

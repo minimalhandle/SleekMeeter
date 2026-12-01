@@ -64,6 +64,7 @@ struct Row {
     /// Process ids with a session, so the app's output device can be changed.
     pids: Vec<u32>,
     endpoints: Vec<String>,
+    active_endpoints: Vec<String>,
 }
 
 /// Fold one session into its program's row: loudest volume, muted only if all are, active if any is.
@@ -76,6 +77,7 @@ fn merge(row: &mut Row, volume: f32, muted: bool, active: bool) {
             seen: true,
             pids: std::mem::take(&mut row.pids),
             endpoints: std::mem::take(&mut row.endpoints),
+            active_endpoints: std::mem::take(&mut row.active_endpoints),
         };
         return;
     }
@@ -103,6 +105,7 @@ fn rows_to_json(rows: BTreeMap<String, Row>) -> Vec<Value> {
                 "active": r.active,
                 "pids": r.pids,
                 "endpoints": r.endpoints,
+                "activeEndpoints": r.active_endpoints,
             })
         })
         .collect()
@@ -235,6 +238,9 @@ pub fn list() -> Result<Vec<Value>, String> {
         }
         if !endpoint.is_empty() && !row.endpoints.iter().any(|id| id == endpoint) {
             row.endpoints.push(endpoint.to_owned());
+        }
+        if active && !endpoint.is_empty() && !row.active_endpoints.iter().any(|id| id == endpoint) {
+            row.active_endpoints.push(endpoint.to_owned());
         }
         merge(row, level, muted, active);
     })?;

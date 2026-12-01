@@ -123,6 +123,7 @@
     micFx: { aecRef: "Bus[0]", chains: [{ id: "c1", target: "Strip[0]", on: false, engine: "cpu", effect: "denoiser", strength: 100, aec: false, plugins: [] }] },
     vstPresets: [],
     appRoutes: {},
+    appRouteInputs: {},
     resume: { on: true, delaySecs: 4, fixWindows: true },
     language: "",
     vban: { remotes: [], commands: [] },
@@ -842,7 +843,10 @@
     }
     appRouteSet(pids, device) {
       this.routed = { pids, device };
-      for (const app of this.apps) if (app.pids.some((pid) => pids.includes(pid))) app.endpoints = device ? [device] : [];
+      for (const app of this.apps) if (app.pids.some((pid) => pids.includes(pid))) {
+        app.endpoints = device ? [device] : [];
+        app.activeEndpoints = app.active ? app.endpoints : [];
+      }
       return Promise.resolve();
     }
     brbToggle() {

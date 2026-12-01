@@ -78,8 +78,87 @@ try {
   assert(!preview.includes('also restores the Voicemeeter settings'), 'Partial preview must explain scope correctly');
   assert(!preview.includes('Routing preview is unavailable'), 'Mute-only preview must not request routing data');
   await shot('partial-scene');
+
+  await run(`(async () => {
+    document.querySelectorAll('dialog[open]').forEach(d => d.close());
+    await pollTray();
+    const discord = virtualStrips().find(c => displayName(c) === 'Discord');
+    const sounds = virtualStrips()[0];
+    await engine.setString(sounds.prefix + '.Label', 'Sounds');
+    await saveAssignment('discord.exe', discord);
+    const app = engine.apps.find(a => a.exe === 'discord.exe');
+    const soundsId = deviceForChannel(sounds).id;
+    app.endpoints.push(soundsId);
+    app.activeEndpoints = [soundsId];
+    openAppVolumes('assignments');
+  })()`);
+  await sleep(350);
+  assert.match(await run(`document.querySelector('#appAssignList').textContent`), /discord\.exe → Discord · Windows is playing it on Sounds/);
+  await run(`(async () => {
+    const app = engine.apps.find(a => a.exe === 'discord.exe');
+    app.activeEndpoints = [settings.appRoutes[app.exe]];
+    await refreshApps();
+  })()`);
+  assert.match(await run(`document.querySelector('#appAssignList').textContent`), /discord\.exe → Discord · Routed/);
+
+  await run(`(async () => {
+    appsDlg.close();
+    settings.appTray = true;
+    applyTray();
+    const chip = document.querySelector('.app-chip[data-exe="discord.exe"]');
+    const sounds = virtualStrips()[0].mixerEl;
+    const start = chip.getBoundingClientRect(), target = sounds.getBoundingClientRect();
+    const pointer = (type, x, y) => new PointerEvent(type, { bubbles: true, clientX: x, clientY: y });
+    chip.dispatchEvent(pointer('pointerdown', start.left + 10, start.top + 10));
+    window.dispatchEvent(pointer('pointermove', target.left + 10, target.top + 20));
+    window.dispatchEvent(pointer('pointerup', target.left + 10, target.top + 20));
+  })()`);
+  assert.match(await run(`document.querySelector('#toast').textContent`), /Moving Discord to Sounds|Playing through Sounds/);
+  await sleep(300);
+  assert.match(await run(`document.querySelector('#toast').textContent`), /Playing through Sounds.*Undo/);
+  await run(`document.querySelector('#toast .toast-action').click()`);
+  await sleep(150);
+  assert.equal(await run(`settings.appRoutes['discord.exe'] === deviceForChannel(virtualStrips()[1]).id`), true);
+
+  await run(`document.querySelector('.app-chip[data-exe="discord.exe"]').click(); document.querySelector('#trayCheckAudioRoute').click()`);
+  await sleep(300);
+  assert.equal(await run(`document.querySelector('#routeInspectApp').value`), 'discord.exe');
+  assert.match(await run(`document.querySelector('#routeInspectResult').textContent`), /Saved destination → Discord.*Playing through → Discord/);
+
+  await run(`(async () => {
+    const chip = engine.apps.find(a => a.exe === 'chrome.exe');
+    await dropAppAssignment(chip, virtualStrips()[0]);
+  })()`);
+  assert.match(await run(`document.querySelector('#toast').textContent`), /Saved to Sounds · waiting for audio/);
+
+  await run(`(async () => {
+    const set = engine.appRouteSet;
+    engine.appRouteSet = async () => {};
+    const discord = engine.apps.find(a => a.exe === 'discord.exe');
+    discord.activeEndpoints = [deviceForChannel(virtualStrips()[0]).id];
+    try { await dropAppAssignment(discord, virtualStrips()[1]); }
+    finally { engine.appRouteSet = set; }
+  })()`);
+  assert.match(await run(`document.querySelector('#toast').textContent`), /Saved to Discord · still playing on Sounds/);
+
+  await run(`(async () => {
+    const guitar = strips().find(c => displayName(c) === 'Guitar');
+    const devices = (await engine.appRouteDevices()).concat({ id: 'local-cable-b', name: 'CABLE-B Input (VB-Audio Cable B)' });
+    engine.appRouteDevices = async () => devices;
+    await saveAssignment('game.exe', guitar);
+    await saveAssignment('voice.exe', guitar);
+    await engine.setString(guitar.prefix + '.device.wdm', 'CABLE-B Output (VB-Audio Cable B)');
+    openAppVolumes('assignments');
+  })()`);
+  await sleep(300);
+  assert.match(await run(`document.querySelector('#appAssignList').textContent`), /Guitar now uses CABLE-B Input.*Move assignments to new device/);
+  assert.equal(await run(`settings.appRoutes['game.exe'] === settings.appRoutes['voice.exe'] && settings.appRoutes['game.exe'] !== 'local-cable-b'`), true);
+  await run(`[...document.querySelectorAll('#appAssignList button')].find(b => b.textContent === 'Move assignments to new device').click()`);
+  await sleep(200);
+  assert.equal(await run(`settings.appRoutes['game.exe'] === 'local-cable-b' && settings.appRoutes['voice.exe'] === 'local-cable-b'`), true);
+  assert.doesNotMatch(await run(`document.querySelector('#appAssignList').textContent`), /Move assignments to new device/);
   assert.deepEqual(errors, [], 'No uncaught browser exceptions');
-  console.log('PASS: CPU selection, rider persistence, voice-aware control, partial save/preview, and no browser exceptions.');
+  console.log('PASS: CPU selection, rider persistence, voice-aware control, partial scenes, app routing feedback, undo, route inspection, and device reassignment.');
 } finally {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ id: 999999, method: 'Browser.close' }));
   socket?.close(); edge.kill(); server.close();

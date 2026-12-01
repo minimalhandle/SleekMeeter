@@ -817,7 +817,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 22px; border: 0; bo
 .route-inspect-controls { display: flex; flex-wrap: wrap; gap: 8px; }
 .route-inspect-controls select { flex: 1 1 140px; min-width: 0; padding: 0 8px; }
 #appAssignName { min-width: 0; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); }
-#appAssignList li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#appAssignList li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 #appAssignList li[data-warn] { color: var(--amber); }
 .cutout { display: grid; gap: 8px; margin: 4px 0 12px; }
 .cutout > .btn { justify-self: start; }
@@ -954,6 +954,9 @@ body.is-mixwin .mx-track { flex: 1; height: auto; min-height: 80px; }
   opacity: 0; pointer-events: none; transition: opacity .15s, transform .2s cubic-bezier(.2, .9, .3, 1);
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast { display: flex; align-items: center; gap: 12px; max-width: calc(100% - 24px); }
+.toast.show .toast-action { pointer-events: auto; }
+body:has(#appTray:not([hidden])) .toast { bottom: 58px; }
 
 /* ---------- dense layout for Potato's 16 channels ---------- */
 .dense { --cap-h: 34px; --cap-w: 28px; }
@@ -1238,6 +1241,7 @@ body.is-mixwin .mx-track { flex: 1; height: auto; min-height: 80px; }
 .app-chip .av i { position: absolute; right: -1px; bottom: -1px; width: 8px; height: 8px; border-radius: 50%; background: var(--c-green, #4c8); box-shadow: 0 0 0 2px var(--mod-a); display: none; }
 .app-chip.on .av i { display: block; }
 .app-chip .to { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--amber) 22%, transparent); color: var(--amber); }
+.menu.tray-chip-menu { position: fixed; inset: auto; margin: 0; border: 0; color: var(--ink); }
 .app-ghost { position: fixed; left: 0; top: 0; z-index: 10000; pointer-events: none; opacity: .95; box-shadow: var(--pop-shadow); }
 body.app-dragging, body.app-dragging * { cursor: grabbing !important; }
 .strip.drop-ok { outline: 2px dashed var(--cyan); outline-offset: -3px; }

@@ -179,20 +179,27 @@ mod imp {
     }
 
     pub fn set_app_device(pid: u32, endpoint: &str) -> Result<Moved, String> {
+        use windows::Win32::Media::Audio::{eCommunications, eConsole, eMultimedia};
+
         with_com(|| {
             let f = factory()?;
             let want = interface_path(endpoint);
-            let same = |role| get_persisted(&f, pid, role).map(|c| c.eq_ignore_ascii_case(&want));
-            match (same(0), same(1)) {
-                (Ok(true), Ok(true)) => return Ok(Moved::Already),
-                (Err(E_INVALIDARG), _) | (_, Err(E_INVALIDARG)) => return Ok(Moved::NoSound),
-                _ => {}
+            let roles = [eConsole.0, eMultimedia.0, eCommunications.0];
+            let mut changes = roles
+                .into_iter()
+                .filter(|&role| {
+                    !get_persisted(&f, pid, role)
+                        .is_ok_and(|current| current.eq_ignore_ascii_case(&want))
+                })
+                .peekable();
+            if changes.peek().is_none() {
+                return Ok(Moved::Already);
             }
             let id = HString::new(&want)?;
             unsafe {
                 let set: extern "system" fn(*mut c_void, u32, i32, i32, *mut c_void) -> i32 =
                     std::mem::transmute(f.slot(SLOT_SET_PERSISTED));
-                for role in [0, 1] {
+                for role in changes {
                     let hr = set(f.0, pid, 0, role, id.0);
                     if hr == E_INVALIDARG {
                         return Ok(Moved::NoSound);
@@ -294,10 +301,11 @@ mod tests {
     /// Against a real app: SM_TEST_PID=<pid with sound open> cargo test live_app -- --ignored
     #[test]
     #[ignore]
-    fn live_app_keeps_its_route() {
+    fn live_app_route_is_idempotent_across_roles() {
         let pid: u32 = std::env::var("SM_TEST_PID").unwrap().parse().unwrap();
         let now = app_device(pid).expect("that process has no sound open");
         println!("{pid} plays to {now:?}");
+        set_app_device(pid, &now).unwrap();
         assert_eq!(set_app_device(pid, &now).unwrap(), Moved::Already);
     }
 }

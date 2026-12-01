@@ -1,7 +1,6 @@
-# Sleekmeeter 0.22.0-beta.5 — local test build
+# Sleekmeeter 0.22.0-beta.6-dev — local test build
 
-This build reorganises Settings, fixes the themes that were hard to read, sets Halo, Abyss and
-Neon apart, and brings a new Stream Deck plugin (0.22.0.0). Nothing was published.
+This build fixes drag-and-drop routing for Discord voice and other communications audio.
 
 ## Run safely alongside your normal installation
 
@@ -9,11 +8,19 @@ Quit the normal Sleekmeeter from its tray menu first (closing its window leaves 
 Run Sleekmeeter.exe from this folder. Beta settings and scenes stay in this folder;
 your normal installation's settings are separate. Both copies control the same
 Voicemeeter, so audio changes still affect your current Voicemeeter setup.
-This build's version ends in -dev (0.22.0-beta.5-dev) so it isn't mistaken for
+This build's version ends in -dev (0.22.0-beta.6-dev) so it isn't mistaken for
 an official release. Automatic update checks are on, and the updater offers the
 published version as newer, so you can move this copy onto it once it's out.
 
 ## What to try
+
+- **Discord voice routing.** With Discord's output on **Windows Default**, drag Discord from the
+  Apps tray to its mixer input during a call. Check the input meter or **Apps → Audio Flow**
+  to verify that the voice stream moved to the selected input.
+- **App assignment feedback.** Drag an app to another input and use **Undo** in the notification.
+  Open the app chip’s **Check audio route** action to compare its saved destination and live
+  playback. If an input’s device changes, open **Apps → Saved assignments** to move its apps
+  to the new device.
 
 1. **Settings, reorganised.** Open each category and check nothing is missing or hard to find:
    - **Microphone** starts with **Your mic** and **Talking while muted** (it used to be under
