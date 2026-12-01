@@ -1,0 +1,121 @@
+# Builds a release when a version tag is pushed, and leaves it as a draft on GitHub to read over and publish.
+# A version with a dash (0.22.0-beta.6) is a test version and goes to minimalhandle/SleekMeeter-beta, where
+# only copies with Settings → Updates → Also offer test versions look. Any other version goes here.
+#
+#   1. Set the version in package.json, src-tauri/tauri.conf.json and src-tauri/Cargo.toml. Commit to main
+#      and push. A "## <version>" section in CHANGELOG.md is optional: Claude writes the patch notes from the
+#      diff since the last release, and keeps anything already in that section as hints.
+#   2. git tag v0.22.0-beta.6 && git push origin v0.22.0-beta.6
+#   3. When the run finishes, read over the draft (under Releases here, or in SleekMeeter-beta) and Publish.
+#      Nobody is offered the update until it's published.
+#   4. node scripts/write-changelog.js --pull v0.22.0-beta.6, then commit CHANGELOG.md, so it matches what
+#      shipped, including anything you changed on the draft.
+#
+# Setup, once: Settings > Environments > New environment "release", with a deployment rule for tags v*.
+# Under it, add the secrets:
+#   CLAUDE_CODE_OAUTH_TOKEN  from running `claude setup-token`: Claude Code writes the patch notes on your
+#                            Claude subscription (scripts/write-changelog.js).
+#   BETA_RELEASE_TOKEN       a fine-grained personal access token for only minimalhandle/SleekMeeter-beta,
+#                            with Contents: Read and write. This run's own token can't touch another repo.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write # create the draft release
+  id-token: write # build provenance
+  attestations: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and draft the release
+    runs-on: windows-latest
+    environment: release
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # to check the tag is on main, and to diff from the last release
+
+      - name: Check the tag matches the version and is on main
+        shell: pwsh
+        env:
+          BETA_RELEASE_TOKEN: ${{ secrets.BETA_RELEASE_TOKEN }}
+        run: |
+          $ver = $env:GITHUB_REF_NAME -replace '^v', ''
+          $versions = [ordered]@{
+            'package.json' = (Get-Content package.json -Raw | ConvertFrom-Json).version
+            'src-tauri/tauri.conf.json' = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+            'src-tauri/Cargo.toml' = (Select-String -Path src-tauri/Cargo.toml -Pattern '^version\s*=\s*"(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          }
+          $wrong = $versions.GetEnumerator() | Where-Object { $_.Value -ne $ver }
+          if ($wrong) { throw "Tag $env:GITHUB_REF_NAME doesn't match: " + (($wrong | ForEach-Object { "$($_.Key) has $($_.Value)" }) -join ', ') }
+          if ($ver -match '-dev$') { throw "$ver is a local -dev version. Set the version to release first." }
+          git merge-base --is-ancestor HEAD origin/main
+          if ($LASTEXITCODE -ne 0) { throw "$env:GITHUB_REF_NAME isn't on main. Push the commit to main before tagging it." }
+          $test = $ver.Contains('-')
+          if ($test -and -not $env:BETA_RELEASE_TOKEN) { throw 'Test versions go to SleekMeeter-beta, which needs the BETA_RELEASE_TOKEN secret. See the top of release.yml.' }
+          "VERSION=$ver" >> $env:GITHUB_ENV
+          "TEST_VERSION=$($test.ToString().ToLower())" >> $env:GITHUB_ENV
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # No caches: a release is built from scratch so nothing left over from another run can end up in it.
+      - run: npm ci
+
+      # Claude Code isn't one of Sleekmeeter's own dependencies, so it's installed beside the checkout.
+      - name: Install Claude Code
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'claude-code'
+          npm install --prefix $dir --no-save --no-audit --no-fund @anthropic-ai/claude-code@2.1.333
+          if ($LASTEXITCODE -ne 0) { throw 'Installing Claude Code failed' }
+          "CLAUDE_CODE_CLI=$(Join-Path $dir 'node_modules/@anthropic-ai/claude-code/cli-wrapper.cjs')" >> $env:GITHUB_ENV
+
+      # Before the build: the app carries this version's CHANGELOG.md section as What's new.
+      - name: Write the patch notes
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/write-changelog.js --release-out "${{ runner.temp }}/release-notes.md"
+
+      - name: Build the installer, MSI and portable zip
+        run: npm run package
+
+      - name: Collect the release files
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem dist/release -File) + (Get-Item streamdeck/Sleekmeeter-Studio.streamDeckPlugin)
+          # The icon pack rarely changes; full releases carry it, as before.
+          if ($env:TEST_VERSION -ne 'true') { $files += Get-Item streamdeck/Sleekmeeter-Studio-Icons.streamDeckIconPack }
+          $out = New-Item -ItemType Directory -Force release
+          $files | Copy-Item -Destination $out
+          Get-ChildItem $out | ForEach-Object { "  $($_.Name)  $([math]::Round($_.Length / 1MB, 1)) MB" }
+
+      - name: Record build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: release/*
+
+      - name: Draft the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ env.TEST_VERSION == 'true' && secrets.BETA_RELEASE_TOKEN || github.token }}
+        run: |
+          $notes = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+          $files = (Get-ChildItem release).FullName
+          if ($env:TEST_VERSION -eq 'true') {
+            # The beta repo holds only releases; the tag is made there on its own main when you publish.
+            gh release create $env:GITHUB_REF_NAME --repo minimalhandle/SleekMeeter-beta --draft --target main --title "Sleekmeeter $env:VERSION (test version)" --notes-file $notes $files
+          } else {
+            gh release create $env:GITHUB_REF_NAME --draft --verify-tag --title "Sleekmeeter $env:VERSION" --notes-file $notes $files
+          }
+          if ($LASTEXITCODE -ne 0) { throw "Couldn't create the draft release. If one already exists for $env:GITHUB_REF_NAME, delete it and re-run this job." }
