@@ -96,7 +96,7 @@ fn validate(p: &Package) -> Result<Vec<(String, Vec<u8>)>, String> {
             || v.as_object()
                 .unwrap()
                 .values()
-                .any(|id| id.as_str().map_or(true, |s| s.len() > 512))
+                .any(|id| id.as_str().is_none_or(|s| s.len() > 512))
     }) {
         return Err("Invalid app route assignments".into());
     }
@@ -117,7 +117,7 @@ fn validate(p: &Package) -> Result<Vec<(String, Vec<u8>)>, String> {
             (_, Value::Null) => true,
             (Value::Object(v), Value::Object(m)) => m
                 .iter()
-                .all(|(k, expected)| v.get(k).map_or(true, |x| shape(x, expected))),
+                .all(|(k, expected)| v.get(k).is_none_or(|x| shape(x, expected))),
             (Value::Array(_), Value::Array(_))
             | (Value::String(_), Value::String(_))
             | (Value::Bool(_), Value::Bool(_))

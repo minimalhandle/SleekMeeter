@@ -590,7 +590,7 @@ fn serve(app: &AppHandle, c: &Cfg) -> Result<(), String> {
                 ticks += 1;
                 // A network that becomes (or stops being) Public changes who may connect.
                 let network_changed =
-                    c.scope == "private" && ticks % 10 == 0 && on_public_network() != public;
+                    c.scope == "private" && ticks.is_multiple_of(10) && on_public_network() != public;
                 if cfg(&app) != c || network_changed {
                     stop.store(true, Ordering::Release);
                     let _ = std::net::TcpStream::connect_timeout(
@@ -624,16 +624,18 @@ pub fn spawn(app: AppHandle) {
     std::thread::spawn(move || {
         let mut last_error = String::new();
         loop {
+            let mut gen = crate::settings::generation();
             let c = cfg(&app);
             if !c.on {
                 publish(json!({ "running": false, "message": "Off", "urls": [] }));
                 last_error.clear();
-                std::thread::sleep(Duration::from_secs(2));
+                // Off: wait for a settings change (settings::wait_changed) instead of looking every second.
+                crate::settings::wait_changed(&mut gen, Duration::from_secs(30));
                 continue;
             }
             if c.key.len() < 8 {
                 publish(json!({ "running": false, "message": "Make a key first", "urls": [] }));
-                std::thread::sleep(Duration::from_secs(2));
+                crate::settings::wait_changed(&mut gen, Duration::from_secs(30));
                 continue;
             }
             let message = match serve(&app, &c) {

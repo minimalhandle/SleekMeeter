@@ -243,7 +243,7 @@ pub fn status() -> Value {
         let quiet = LAST_AUDIO
             .lock()
             .unwrap()
-            .map_or(true, |t| t.elapsed() > Duration::from_secs(2));
+            .is_none_or(|t| t.elapsed() > Duration::from_secs(2));
         s["receiving"] = json!(!quiet);
     }
     s
@@ -284,11 +284,13 @@ pub fn spawn(app: AppHandle) {
     std::thread::spawn(move || {
         let mut last_error = String::new();
         loop {
+            let mut gen = crate::settings::generation();
             let c = cfg(&app);
             if !c.on {
                 *METER.locked() = None;
                 *STATUS.locked() = Value::Null;
-                std::thread::sleep(Duration::from_secs(1));
+                // Off: wait for a settings change (settings::wait_changed) instead of looking every second.
+                crate::settings::wait_changed(&mut gen, Duration::from_secs(30));
                 continue;
             }
             let all = crate::replay::devices();

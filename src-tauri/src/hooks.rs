@@ -535,6 +535,8 @@ pub fn spawn(app: AppHandle) {
         let mut retry_at = Instant::now();
         let mut last_look = Instant::now();
         loop {
+            // Taken before the settings are read, so a change made meanwhile still wakes us.
+            let mut gen = crate::settings::generation();
             let s = app.state::<Settings>().0.locked().clone();
             let on = s["hooks"]["on"] == true;
             let cfg = mqtt_cfg(&s);
@@ -565,6 +567,19 @@ pub fn spawn(app: AppHandle) {
                         retry_at = Instant::now() + Duration::from_secs(15);
                     }
                 }
+            }
+            // Webhooks and MQTT both off: nobody to tell. Drop what was sent (keeping the scene
+            // name), forget what was seen so switching on doesn't report old changes, and wait
+            // for a settings change instead of looking 4 times a second.
+            if !on && !cfg.on && mqtt.is_none() {
+                while let Ok(m) = rx.try_recv() {
+                    if m.event == "scene" {
+                        scene = m.data["name"].as_str().unwrap_or("").into();
+                    }
+                }
+                seen = None;
+                crate::settings::wait_changed(&mut gen, Duration::from_secs(30));
+                continue;
             }
             // Events sent by other parts (a scene loaded, the PC woke up, a test).
             let mut events: Vec<(String, Value)> = Vec::new();

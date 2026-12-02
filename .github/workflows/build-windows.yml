@@ -18,6 +18,17 @@ jobs:
           workspaces: src-tauri
       - run: npm install
       - run: npm run build
+      # The tests: Rust (148+), the Stream Deck plugin, and the UI in headless Edge (preinstalled
+      # on GitHub's Windows runners) with the bundled simulator: Settings, every Tools button,
+      # translations, the migration dialog and a smoke run through the main features.
+      - name: Clippy (no warnings allowed)
+        run: cargo clippy --release -- -D warnings
+        working-directory: src-tauri
+      - name: Rust tests
+        run: cargo test --release
+        working-directory: src-tauri
+      - name: Plugin and UI tests
+        run: npm test
       - name: Package portable folder
         shell: pwsh
         run: |

@@ -209,7 +209,7 @@ impl IAttributeListTrait for Attrs {
         if !string.is_null() {
             let mut k = 0;
             while *string.add(k) != 0 {
-                v.push(*string.add(k) as u16);
+                v.push(*string.add(k));
                 k += 1;
             }
         }
@@ -312,8 +312,8 @@ impl IBStreamTrait for Stream {
         let mut d = self.data.locked();
         let (data, at) = &mut *d;
         let base = match mode {
-            m if m == sb::IBStream_::IStreamSeekMode_::kIBSeekCur as i32 => *at as i64,
-            m if m == sb::IBStream_::IStreamSeekMode_::kIBSeekEnd as i32 => data.len() as i64,
+            m if m == sb::IBStream_::IStreamSeekMode_::kIBSeekCur => *at as i64,
+            m if m == sb::IBStream_::IStreamSeekMode_::kIBSeekEnd => data.len() as i64,
             _ => 0,
         };
         *at = (base + pos).clamp(0, data.len() as i64) as usize;
@@ -646,7 +646,7 @@ impl Proc {
             for (side, ch) in bus.iter_mut().enumerate() {
                 ch.resize(n, 0.0);
                 if b == 0 && self.stereo {
-                    for (sample, pair) in ch.iter_mut().zip(buf.chunks_exact(2)) {
+                    for (sample, pair) in ch.iter_mut().zip(buf.as_chunks::<2>().0) {
                         *sample = pair[side];
                     }
                 } else if b == 0 {
@@ -708,8 +708,8 @@ impl Proc {
         ctx.state = (vs::ProcessContext_::StatesAndFlags_::kTempoValid
             | vs::ProcessContext_::StatesAndFlags_::kTimeSigValid) as u32;
         let mut data = vs::ProcessData {
-            processMode: vs::ProcessModes_::kRealtime as i32,
-            symbolicSampleSize: vs::SymbolicSampleSizes_::kSample32 as i32,
+            processMode: vs::ProcessModes_::kRealtime,
+            symbolicSampleSize: vs::SymbolicSampleSizes_::kSample32,
             numSamples: n as i32,
             numInputs: ins.len() as i32,
             numOutputs: outs.len() as i32,
@@ -726,7 +726,7 @@ impl Proc {
         }
         let main = &self.bout[0];
         if self.stereo {
-            for (pair, (&left, &right)) in buf.chunks_exact_mut(2).zip(main[0].iter().zip(&main[1]))
+            for (pair, (&left, &right)) in buf.as_chunks_mut::<2>().0.iter_mut().zip(main[0].iter().zip(&main[1]))
             {
                 pair.copy_from_slice(&[left, right]);
             }
@@ -944,15 +944,15 @@ fn load(
         for i in 0..nout {
             component.activateBus(audio, dout, i, (i == 0) as u8);
         }
-        if processor.canProcessSampleSize(vs::SymbolicSampleSizes_::kSample32 as i32) != OK {
+        if processor.canProcessSampleSize(vs::SymbolicSampleSizes_::kSample32) != OK {
             return Err(format!(
                 "{} needs 64-bit audio, which Sleekmeeter doesn't send",
                 w.name
             ));
         }
         let mut setup = vs::ProcessSetup {
-            processMode: vs::ProcessModes_::kRealtime as i32,
-            symbolicSampleSize: vs::SymbolicSampleSizes_::kSample32 as i32,
+            processMode: vs::ProcessModes_::kRealtime,
+            symbolicSampleSize: vs::SymbolicSampleSizes_::kSample32,
             maxSamplesPerBlock: 2048,
             sampleRate: rate as f64,
         };
@@ -1552,7 +1552,7 @@ mod win {
             if let Some(f) = frame.as_com_ref::<sb::IPlugFrame>() {
                 view.setFrame(f.as_ptr());
             }
-            if view.attached(hwnd as *mut c_void, sb::kPlatformTypeHWND) != OK {
+            if view.attached(hwnd, sb::kPlatformTypeHWND) != OK {
                 view.setFrame(std::ptr::null_mut());
                 DestroyWindow(hwnd);
                 return Err(format!("{}'s editor didn't open", inst.name));

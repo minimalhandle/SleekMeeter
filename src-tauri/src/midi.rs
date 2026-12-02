@@ -199,6 +199,7 @@ fn device_loop(app: AppHandle) {
         let mut errors: HashMap<String, (String, Instant)> = HashMap::new();
         let mut names_seen: Vec<String> = Vec::new();
         loop {
+            let mut gen = crate::settings::generation();
             let (on, wanted_devs) = {
                 let state = app.state::<Settings>();
                 let s = state.0.locked();
@@ -252,8 +253,13 @@ fn device_loop(app: AppHandle) {
                 })
                 .collect();
             *STATUS.locked() = json!({ "on": on, "devices": devices });
-            // Look again every second: for new devices, settings and learning.
-            std::thread::sleep(Duration::from_secs(1));
+            // On: look again every second, for new devices, settings and learning. Off: nothing is
+            // open, so wait for a settings change, refreshing the device list every 10 s for Settings.
+            if on {
+                std::thread::sleep(Duration::from_secs(1));
+            } else {
+                crate::settings::wait_changed(&mut gen, Duration::from_secs(10));
+            }
         }
     }
     #[cfg(not(windows))]

@@ -86,6 +86,9 @@ pub fn valid_device(id: &str) -> bool {
     guid.len() == 36 && guid.chars().all(|c| c.is_ascii_hexdigit() || c == '-')
 }
 
+/// Each process and what happened when it was moved.
+pub type MoveResults = Vec<(u32, Result<policy::Moved, String>)>;
+
 /// Make the apps with these process ids play to `device` (an id from [`devices`]), or back to
 /// the Windows default when `device` is empty. Each process is handled on its own: one that
 /// Windows already has on that device is left alone (moving it anyway cuts its sound for a
@@ -93,7 +96,7 @@ pub fn valid_device(id: &str) -> bool {
 pub fn set_each(
     pids: &[u32],
     device: &str,
-) -> Result<Vec<(u32, Result<policy::Moved, String>)>, String> {
+) -> Result<MoveResults, String> {
     static ROUTING: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _guard = ROUTING.locked();
     if pids.is_empty() {

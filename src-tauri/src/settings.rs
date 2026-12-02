@@ -293,10 +293,45 @@ pub fn load() -> Value {
 /// Holds what this run last wrote, so a save that changes nothing is skipped.
 static SAVING: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
+/* ---------- "settings changed": a wake-up for features waiting to be switched on ---------- */
+
+/// Bumped whenever settings are saved, which is how every change ends (at once, or within a
+/// second for batched ones). Features that are switched off wait on this instead of reading the
+/// settings every second or two to see whether they've been switched on.
+static CHANGED: std::sync::Mutex<u64> = std::sync::Mutex::new(0);
+static CHANGED_CV: std::sync::Condvar = std::sync::Condvar::new();
+
+/// Wake everything waiting in wait_changed (also used for changes that aren't settings, like
+/// MIDI learning starting).
+pub fn changed() {
+    let mut n = CHANGED.lock().unwrap_or_else(|e| e.into_inner());
+    *n = n.wrapping_add(1);
+    CHANGED_CV.notify_all();
+}
+
+/// The current change count, to pass to wait_changed later.
+pub fn generation() -> u64 {
+    *CHANGED.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Wait until settings change after `seen` (a generation()), or `timeout` passes. Returns
+/// whether they changed, and moves `seen` on. The timeout is only a safety net.
+pub fn wait_changed(seen: &mut u64, timeout: std::time::Duration) -> bool {
+    let n = CHANGED.lock().unwrap_or_else(|e| e.into_inner());
+    let (n, _) = CHANGED_CV
+        .wait_timeout_while(n, timeout, |n| *n == *seen)
+        .unwrap_or_else(|e| e.into_inner());
+    let changed = *n != *seen;
+    *seen = *n;
+    changed
+}
+
 /// Write the settings now. Most changes call `crate::save_soon` instead, which batches them and
 /// writes off the thread that made the change; this is for when the caller needs to know it
 /// worked (Settings' own Save, imports).
 pub fn save(s: &Value) -> Result<(), String> {
+    // Whatever happens below, the settings in memory have changed: wake anything waiting.
+    changed();
     let text = serde_json::to_string_pretty(s).map_err(|e| e.to_string())?;
     let mut last = SAVING.lock().unwrap_or_else(|e| e.into_inner());
     let on_disk = std::fs::read_to_string(path()).ok();
@@ -368,6 +403,21 @@ pub fn flag_or(s: &Value, key: &str, default: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_change_wakes_a_waiting_feature() {
+        let mut seen = generation();
+        assert!(!wait_changed(&mut seen, std::time::Duration::from_millis(20)), "nothing changed yet");
+        let waiter = std::thread::spawn(move || {
+            let started = std::time::Instant::now();
+            let woke = wait_changed(&mut seen, std::time::Duration::from_secs(5));
+            (woke, started.elapsed())
+        });
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        changed();
+        let (woke, after) = waiter.join().unwrap();
+        assert!(woke && after < std::time::Duration::from_secs(2), "woken by the change, not the timeout");
+    }
 
     #[test]
     fn atomic_write_replaces_and_leaves_no_temp_file() {

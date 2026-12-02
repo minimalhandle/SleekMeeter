@@ -78,7 +78,7 @@ fn store(app: &AppHandle, i: usize, outs: &[String]) {
         } else {
             s["partMute"][key] = json!(outs);
         }
-        crate::save_soon(&app);
+        crate::save_soon(app);
         s["partMute"].clone()
     };
     let _ = app.emit("part-mute", map);
@@ -161,7 +161,9 @@ pub fn dress(app: &AppHandle, snap: &mut Value) {
     let Some(strips) = snap["strips"].as_array_mut() else {
         return;
     };
-    let s = app.state::<Settings>().0.locked().clone();
+    // Only the partMute lists, not all the settings: this runs on every mixer update, up to
+    // 30 times a second while a fader moves.
+    let s = json!({ "partMute": app.state::<Settings>().0.locked()["partMute"].clone() });
     for (i, ch) in strips.iter_mut().enumerate() {
         let outs = list(&s, i);
         let kept: Vec<String> = if settled(i) {

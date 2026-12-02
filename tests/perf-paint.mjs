@@ -1,7 +1,7 @@
 // Which parts of the mixer the browser redraws, and how often: records a few seconds of Edge's
 // timeline for one theme and lists the elements behind the most paint time.
 //   node tests/perf-paint.mjs <theme> [off|subtle|full] [secs]
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { resolve, extname } from 'node:path';
@@ -93,6 +93,11 @@ try {
     console.log(`  ${(k.n / Number(secs)).toFixed(0).padStart(4)} paints/s  ${(k.ms / Number(secs)).toFixed(1).padStart(6)} ms/s  ${label}`);
   }
 } finally {
+  // Close Edge properly, then end anything of it still running (killing only the launcher
+  // leaves Edge's other processes behind).
+  try { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ id: 999999, method: 'Browser.close' })); } catch {}
   try { socket?.close(); } catch {}
-  edge.kill(); server.close();
+  await new Promise((ok) => setTimeout(ok, 500));
+  try { execFileSync('taskkill', ['/PID', String(edge.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {}
+  server.close();
 }

@@ -521,7 +521,7 @@ fn run_lanes(sh: &Shared, b: &AudioBuffer, output: bool) {
         }
         let left = unsafe { std::slice::from_raw_parts(b.r[c0], n) };
         let right = unsafe { std::slice::from_raw_parts(b.r[c0 + 1], n) };
-        for ((pair, left), right) in a.input[..n * 2].chunks_exact_mut(2).zip(left).zip(right) {
+        for ((pair, left), right) in a.input[..n * 2].as_chunks_mut::<2>().0.iter_mut().zip(left).zip(right) {
             pair.copy_from_slice(&[*left, *right]);
         }
         l.inq.push(&a.input[..n * 2]);
@@ -549,7 +549,7 @@ fn run_lanes(sh: &Shared, b: &AudioBuffer, output: bool) {
         }
         for (side, c) in [c0, c0 + 1].into_iter().enumerate() {
             let w = unsafe { std::slice::from_raw_parts_mut(b.w[c], n) };
-            for (sample, pair) in w.iter_mut().zip(a.out[..n * 2].chunks_exact(2)) {
+            for (sample, pair) in w.iter_mut().zip(a.out[..n * 2].as_chunks::<2>().0) {
                 *sample = pair[side];
             }
         }
@@ -986,6 +986,9 @@ impl Drop for Worker {
     }
 }
 
+// One lane's worker thread and everything it starts with: grouping these into a struct would
+// only move the list.
+#[allow(clippy::too_many_arguments)]
 fn work(
     lane: usize,
     mut nvfx: Option<crate::nvhost::Chain>,
@@ -1036,7 +1039,7 @@ fn work(
             l.outq.push(if bypass { &input } else { &stereo_out });
             continue;
         }
-        for ((pair, left), right) in input.chunks_exact(2).zip(&mut left).zip(&mut right) {
+        for ((pair, left), right) in input.as_chunks::<2>().0.iter().zip(&mut left).zip(&mut right) {
             *left = pair[0];
             *right = pair[1];
         }
@@ -1079,7 +1082,7 @@ fn work(
         // Compare: the raw mic, just as late, so switching back and forth doesn't jump.
         for (pair, &sample) in
             stereo_out
-                .chunks_exact_mut(2)
+                .as_chunks_mut::<2>().0.iter_mut()
                 .zip(if bypass { aligned_raw } else { &mid })
         {
             pair.fill(sample);

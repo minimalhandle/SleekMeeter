@@ -1114,6 +1114,18 @@ const writeMeter = (ch, c, p, pk, mini) => {
     if (v.pk[c].style.opacity !== opacity) v.pk[c].style.opacity = opacity;
   }
 };
+// A modal dialog (Settings, a tool) covers the mixer with a blurred backdrop. Meters moving
+// behind it make the graphics card redo that blur on every frame, for meters nobody can read,
+// so while one is open the mixer's own meters aren't drawn and its theme effects pause
+// (body.dlg-open, themes.css). Dialogs that show levels have meters of their own, which carry on.
+let dialogCovers = false;
+new MutationObserver(() => {
+  const covers = [...document.querySelectorAll("dialog[open]")].some((d) => d.matches(":modal"));
+  if (covers === dialogCovers) return;
+  dialogCovers = covers;
+  document.body.classList.toggle("dlg-open", covers);
+  if (!covers) wakeMeters();
+}).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["open"] });
 function wakeMeters() {
   lastLevels = performance.now();
   if (MIXWIN) return; // the output mix window has no meters to draw
@@ -1126,7 +1138,7 @@ function wakeMeters() {
 // While Sleekmeeter isn't the window in front (body.is-idle, 15-start.js), for example on a second
 // screen during a game, about 30 draws a second: one per levels update, at half the GPU and CPU.
 const DRAW_EVERY_MS = 16, IDLE_DRAW_EVERY_MS = 33;
-const drawEvery = () => (document.body.classList.contains("is-idle") ? IDLE_DRAW_EVERY_MS : DRAW_EVERY_MS);
+const drawEvery = () => (dialogCovers || document.body.classList.contains("is-idle") ? IDLE_DRAW_EVERY_MS : DRAW_EVERY_MS);
 function nextFrame() {
   const wait = drawEvery() - (performance.now() - lastT) - 3;
   if (wait > 1) setTimeout(() => requestAnimationFrame(frame), wait);
@@ -1138,7 +1150,7 @@ function frame(t) {
   if (document.hidden) { running = false; return; }
   const dt = Math.min(0.1, (t - lastT) / 1000); lastT = t;
   const mini = document.body.classList.contains("is-mini");
-  const show = !MIXWIN && !(PANEL && document.body.classList.contains("panel-no-meters"));
+  const show = !MIXWIN && !dialogCovers && !(PANEL && document.body.classList.contains("panel-no-meters"));
   const view = show ? (mini ? "mini" : "full") : "hidden";
   const viewChanged = view !== lastMeterView;
   lastMeterView = view;

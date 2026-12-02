@@ -59,10 +59,9 @@ fn config(s: &Value) -> Config {
 fn state_of(snap: &Value, key: &str) -> Option<(f32, bool)> {
     let (list, rest) = if let Some(r) = key.strip_prefix("Strip[") {
         ("strips", r)
-    } else if let Some(r) = key.strip_prefix("Bus[") {
-        ("buses", r)
     } else {
-        return None;
+        let r = key.strip_prefix("Bus[")?;
+        ("buses", r)
     };
     let i: usize = rest.strip_suffix(']')?.parse().ok()?;
     let ch = snap[list].as_array()?.get(i)?;

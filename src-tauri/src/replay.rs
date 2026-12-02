@@ -358,12 +358,14 @@ pub fn spawn(app: AppHandle) {
     std::thread::spawn(move || {
         let mut last_error = String::new();
         loop {
+            let mut gen = crate::settings::generation();
             let c = cfg(&app);
             if !c.on {
                 *RING.locked() = None;
                 set_status(idle("Off"));
                 last_error.clear();
-                std::thread::sleep(Duration::from_secs(1));
+                // Off: wait for a settings change (settings::wait_changed) instead of looking every second.
+                crate::settings::wait_changed(&mut gen, Duration::from_secs(30));
                 continue;
             }
             let all = devices();
@@ -419,7 +421,7 @@ fn sync_tracks(app: &AppHandle, c: &Cfg) {
         .lock()
         .unwrap()
         .as_ref()
-        .map_or(true, |t| t.rate != rate);
+        .is_none_or(|t| t.rate != rate);
     if stale {
         let snap = app.state::<Vm>().last.locked().clone();
         let len = rate as usize * 2 * c.secs as usize;

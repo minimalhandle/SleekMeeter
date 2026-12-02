@@ -143,7 +143,7 @@ pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> 
                     "Command: talk-over ducking {}",
                     if on { "on" } else { "off" }
                 );
-                crate::save_soon(&app);
+                crate::save_soon(app);
                 let _ = app.emit("settings-changed", s.clone());
                 on
             };
@@ -245,7 +245,7 @@ pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> 
                         .ok_or_else(|| format!("Unknown theme {target:?}"))?
                 };
                 s["theme"] = json!(id);
-                crate::save_soon(&app);
+                crate::save_soon(app);
                 s.clone()
             };
             let _ = app.emit("settings-changed", s.clone());
@@ -282,7 +282,7 @@ pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> 
                     .clamp(3.0, 40.0)
                     .round();
                 s["ducking"]["amount"] = json!(by);
-                crate::save_soon(&app);
+                crate::save_soon(app);
                 let _ = app.emit("settings-changed", s.clone());
                 by
             };

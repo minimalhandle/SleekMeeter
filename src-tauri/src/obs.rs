@@ -136,13 +136,13 @@ fn read_json(ws: &mut Ws, wait: Duration) -> Result<Option<Value>, String> {
 
 fn request(ws: &mut Ws, kind: &str, id: &str) -> Result<(), String> {
     let msg = json!({ "op": 6, "d": { "requestType": kind, "requestId": id } });
-    ws.send(Message::Text(msg.to_string().into()))
+    ws.send(Message::Text(msg.to_string()))
         .map_err(|e| e.to_string())
 }
 
 fn read_batch(ws: &mut Ws, requests: Vec<Value>) -> Result<Vec<Value>, String> {
     let msg = json!({ "op": 8, "d": { "requestId": "audio-check", "haltOnFailure": false, "requests": requests } });
-    ws.send(Message::Text(msg.to_string().into()))
+    ws.send(Message::Text(msg.to_string()))
         .map_err(|e| e.to_string())?;
     let until = Instant::now() + Duration::from_secs(8);
     while let Some(msg) = read_json(ws, until.saturating_duration_since(Instant::now()))? {
@@ -375,7 +375,7 @@ fn connect(c: &Cfg) -> Result<Ws, String> {
         }
         identify["d"]["authentication"] = json!(auth_string(&c.password, salt, challenge));
     }
-    ws.send(Message::Text(identify.to_string().into()))
+    ws.send(Message::Text(identify.to_string()))
         .map_err(|e| e.to_string())?;
     loop {
         match read_json(&mut ws, Duration::from_secs(5))? {

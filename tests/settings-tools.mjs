@@ -2,9 +2,9 @@
 // every Settings category has its sections, every Tools button opens its tool, Settings search
 // finds tools, the Game / Chat button option works, and every translation list lines up.
 // Run from the repo root:  node tests/settings-tools.mjs
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { readFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, mkdirSync, rmSync } from 'node:fs';
 import { resolve, extname } from 'node:path';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -150,8 +150,14 @@ try {
   failed = true;
   console.error('not ok -', e.message);
 } finally {
+  // Close Edge properly, then end anything of it still running (killing only the launcher
+  // leaves Edge's other processes behind), and remove this run's throwaway profile.
+  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ id: 999999, method: 'Browser.close' }));
   socket?.close();
-  edge.kill();
+  await sleep(500);
+  try { execFileSync('taskkill', ['/PID', String(edge.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {}
   server.close();
+  await sleep(500);
+  try { rmSync(output, { recursive: true, force: true }); } catch {}
 }
 process.exit(failed ? 1 : 0);

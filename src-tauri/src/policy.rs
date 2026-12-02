@@ -74,7 +74,7 @@ mod imp {
             Ok(HString(h))
         }
 
-        fn to_string(&self) -> String {
+        fn text(&self) -> String {
             if self.0.is_null() {
                 return String::new();
             }
@@ -154,7 +154,7 @@ mod imp {
             if hr != 0 {
                 return Err(hr);
             }
-            Ok(s.to_string())
+            Ok(s.text())
         }
     }
 
@@ -169,6 +169,8 @@ mod imp {
     }
 
     /// What happened to one process.
+    // `Moved::Moved` reads as what happened, like the other variants.
+    #[allow(clippy::enum_variant_names)]
     #[derive(Debug, PartialEq, Eq, Clone, Copy)]
     pub enum Moved {
         Moved,

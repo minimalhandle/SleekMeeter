@@ -86,8 +86,11 @@ pub struct Api {
     /// text from Voicemeeter, about twenty calls, and they rarely change, so the snapshot
     /// reuses them for up to NAMES_FOR. A name or device Sleekmeeter writes clears this at
     /// once (set_string, script); one changed in Voicemeeter's own window shows within a second.
-    names: std::sync::Mutex<Option<(std::time::Instant, i32, Vec<(String, String)>)>>,
+    names: std::sync::Mutex<Option<NamesCache>>,
 }
+
+/// When the names were read, for which edition, and (label, device name) per strip then bus.
+type NamesCache = (std::time::Instant, i32, Vec<(String, String)>);
 
 const NAMES_FOR: std::time::Duration = std::time::Duration::from_secs(1);
 

@@ -47,7 +47,7 @@ pub(crate) fn newer(a: &str, b: &str) -> bool {
 pub(crate) fn parts(v: &str) -> Vec<u64> {
     v.trim()
         .trim_start_matches(['v', 'V'])
-        .split(|c: char| c == '.' || c == '-')
+        .split(['.', '-'])
         .map_while(|p| p.parse::<u64>().ok())
         .collect()
 }
@@ -355,7 +355,7 @@ fn download(app: &AppHandle, a: &Asset, dest: &Path) -> Result<(), String> {
         done += n as u64;
         if last.elapsed() > Duration::from_millis(200) {
             last = Instant::now();
-            let pct = if total > 0 { done * 100 / total } else { 0 };
+            let pct = (done * 100).checked_div(total).unwrap_or(0);
             let _ = app.emit("update-progress", json!({ "percent": pct }));
         }
     }

@@ -8,7 +8,9 @@
     "build": "tauri build --no-bundle",
     "package": "powershell -ExecutionPolicy Bypass -File scripts/package.ps1",
     "package:dev": "powershell -ExecutionPolicy Bypass -File scripts/package-dev.ps1",
-    "preview": "python -m http.server 8000 --directory src"
+    "preview": "python -m http.server 8000 --directory src",
+    "test": "node streamdeck/tests/plugin.test.cjs && node streamdeck/tests/studio.test.cjs && node streamdeck/tests/media-worker.test.cjs && node tests/migration-ui.test.cjs && node tests/ui-smoke.mjs && node tests/settings-tools.mjs",
+    "test:rust": "cd src-tauri && cargo test --release"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2"

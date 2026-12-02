@@ -2676,6 +2676,8 @@ body[data-theme="aero"] .theme-fx b { width: var(--s, 18px); height: var(--s, 18
    effect stops, so a game or stream in front gets the GPU. One-shot entrances (the drawer, dialogs)
    still play so they don't freeze half-drawn. */
 body.is-idle :not(.drawer, .dlg), body.is-idle ::before, body.is-idle ::after { animation-play-state: paused !important; }
+/* A modal dialog is open over the mixer: its effects pause too, but not the dialog's own content. */
+body.dlg-open :not(dialog, dialog *), body.dlg-open :not(dialog, dialog *)::before, body.dlg-open :not(dialog, dialog *)::after { animation-play-state: paused !important; }
 
 /* ====================================================================== Effect layers (0.23)
  * Lights that run round a channel card (Halo's beam, Glass's rainbow rim) and Glass's sheen.

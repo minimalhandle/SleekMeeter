@@ -360,10 +360,10 @@ pub unsafe fn process(w: &[*mut f32], chans: usize, n: usize, output: bool) {
     for t in bank.targets.iter_mut().filter(|t| t.output == output) {
         let mut bufs: [Option<&mut [f32]>; MAX_CH] = Default::default();
         let mut any = false;
-        for c in 0..t.nch {
+        for (c, slot) in bufs.iter_mut().enumerate().take(t.nch) {
             let ch = t.ch0 + c;
             if ch < chans && ch < w.len() && !w[ch].is_null() {
-                bufs[c] = Some(unsafe { std::slice::from_raw_parts_mut(w[ch], n) });
+                *slot = Some(unsafe { std::slice::from_raw_parts_mut(w[ch], n) });
                 any = true;
             }
         }

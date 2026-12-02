@@ -516,7 +516,7 @@ pub fn child_main(parent: u32) -> ! {
         }
     };
     let events = send.clone();
-    crate::vst::set_sink(Box::new(move |v| events(v)));
+    crate::vst::set_sink(Box::new(events));
 
     // One audio thread per mic.
     if let Some(lanes) = open_lanes(parent) {

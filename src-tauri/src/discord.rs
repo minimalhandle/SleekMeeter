@@ -495,17 +495,19 @@ pub fn spawn(app: AppHandle) {
     std::thread::spawn(move || {
         let mut wait;
         loop {
+            let mut gen = crate::settings::generation();
             let c = cfg(&app.state::<Settings>().0.locked());
             if !c.on {
                 SPEAKING.store(false, Ordering::Relaxed);
                 OUTBOX.locked().clear();
                 set_status(&app, json!({ "on": false, "connected": false, "message": "Off" }));
-                std::thread::sleep(Duration::from_secs(1));
+                // Off: wait for a settings change (settings::wait_changed) instead of looking every second.
+                crate::settings::wait_changed(&mut gen, Duration::from_secs(30));
                 continue;
             }
             if c.client_id.is_empty() || c.secret.is_empty() {
                 idle(&app, "Paste your Discord application's client ID and secret");
-                std::thread::sleep(Duration::from_secs(1));
+                crate::settings::wait_changed(&mut gen, Duration::from_secs(30));
                 continue;
             }
             match session(&app, &c) {
@@ -520,10 +522,14 @@ pub fn spawn(app: AppHandle) {
                     };
                 }
             }
-            // Wait, but notice a settings change straight away.
+            // Wait, but notice a settings change straight away (woken by settings::changed).
             let until = Instant::now() + wait;
-            while Instant::now() < until && cfg(&app.state::<Settings>().0.locked()) == c {
-                std::thread::sleep(Duration::from_millis(250));
+            loop {
+                let left = until.saturating_duration_since(Instant::now());
+                if left.is_zero() || cfg(&app.state::<Settings>().0.locked()) != c {
+                    break;
+                }
+                crate::settings::wait_changed(&mut gen, left);
             }
         }
     });

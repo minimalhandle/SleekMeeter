@@ -168,7 +168,15 @@ pub fn tick(app: &AppHandle, api: &Arc<Api>, layout: &Layout) {
     }
     w.last_run = Some(now);
     let c = cfg(app, layout);
-    let snap = app.state::<Vm>().last.locked().clone();
+    // The mixer state is only read for names and the mic's mute: with none of the checks that
+    // use it switched on, skip copying it 10 times a second. Engaged Music off stream still
+    // gets it, so it can be put back.
+    let needed = (c.talk_on && c.talk_strip.is_some()) || c.watch_on || c.guard_on || !engaged(app).is_empty();
+    let snap = if needed {
+        app.state::<Vm>().last.locked().clone()
+    } else {
+        Value::Null
+    };
     let o = obs::status();
     let (live, recording) = (
         o["live"].as_bool().unwrap_or(false),

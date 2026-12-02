@@ -909,7 +909,7 @@ fn apply_hotkeys(app: &AppHandle, list: &Value) -> Vec<String> {
             continue;
         }
         match keys.parse::<Shortcut>() {
-            Ok(sc) => match gs.register(sc.clone()) {
+            Ok(sc) => match gs.register(sc) {
                 Ok(()) => map.push((sc, hk.clone())),
                 Err(_) => problems.push(format!("{keys} is already used by another app")),
             },
@@ -1122,8 +1122,7 @@ fn show_osd(app: &AppHandle, snap: &Value, kind: &str, i: usize) {
 fn keep_history(app: &AppHandle) -> bool {
     let state = app.state::<Settings>();
     let s = state.0.locked();
-    let on = s["history"]["on"].as_bool().unwrap_or(true);
-    on
+    s["history"]["on"].as_bool().unwrap_or(true)
 }
 
 fn spawn_poller(app: AppHandle, api: Arc<Api>) {
@@ -1732,10 +1731,13 @@ fn flyout_size(app: &AppHandle) -> (f64, f64) {
     (400.0, 50.0 + list(ins) + gap + list(outs) + 14.0)
 }
 
+/// (left, top, right, bottom) in physical pixels.
+type ScreenRect = (i32, i32, i32, i32);
+
 /// The usable screen (without the taskbar) and the whole screen of the monitor holding this
 /// point, each as (left, top, right, bottom) in physical pixels.
 #[cfg(windows)]
-fn monitor_areas(x: i32, y: i32) -> Option<((i32, i32, i32, i32), (i32, i32, i32, i32))> {
+fn monitor_areas(x: i32, y: i32) -> Option<(ScreenRect, ScreenRect)> {
     use windows_sys::Win32::Foundation::POINT;
     use windows_sys::Win32::Graphics::Gdi::{
         GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST,
@@ -1756,7 +1758,7 @@ fn monitor_areas(x: i32, y: i32) -> Option<((i32, i32, i32, i32), (i32, i32, i32
 }
 
 #[cfg(not(windows))]
-fn monitor_areas(_x: i32, _y: i32) -> Option<((i32, i32, i32, i32), (i32, i32, i32, i32))> {
+fn monitor_areas(_x: i32, _y: i32) -> Option<(ScreenRect, ScreenRect)> {
     None
 }
 
@@ -3277,7 +3279,7 @@ fn main() {
     let mut settings = settings::load();
     // The setup guide opens by itself once, on a fresh install. People updating from an older
     // version already have their sound set up, so it waits in the ⋯ menu for them.
-    if settings.get("setupGuide").map_or(true, Value::is_null) {
+    if settings.get("setupGuide").is_none_or(Value::is_null) {
         settings["setupGuide"] = json!(if had_settings { "existing" } else { "pending" });
     }
     // Saves the settings (with the setupGuide answer) whenever the version changed.
