@@ -1094,9 +1094,18 @@ function wakeMeters() {
   if (MIXWIN) return; // the output mix window has no meters to draw
   if (!running) { running = true; lastT = performance.now(); requestAnimationFrame(frame); }
 }
+// About 60 draws a second, even on 144 Hz+ screens: levels only arrive 30 times a second. The
+// next frame is asked for only once it's nearly due: every frame asked for makes the browser do
+// its whole frame work (style, layers) even when nothing is drawn, 240 times a second on a
+// 240 Hz screen.
+const DRAW_EVERY_MS = 16;
+function nextFrame() {
+  const wait = DRAW_EVERY_MS - (performance.now() - lastT) - 3;
+  if (wait > 1) setTimeout(() => requestAnimationFrame(frame), wait);
+  else requestAnimationFrame(frame);
+}
 function frame(t) {
-  // At most ~60-80 draws a second, even on 144 Hz+ screens: levels only arrive 30 times a second.
-  if (t - lastT < 12) { requestAnimationFrame(frame); return; }
+  if (t - lastT < 12) { nextFrame(); return; }
   // Hidden in the tray: nothing to draw. The next levels to arrive wake the loop again.
   if (document.hidden) { running = false; return; }
   const dt = Math.min(0.1, (t - lastT) / 1000); lastT = t;
@@ -1128,7 +1137,7 @@ function frame(t) {
     }
   }
   // keep running while levels are arriving or anything is still falling
-  if (busy || t - lastLevels < 250) requestAnimationFrame(frame);
+  if (busy || t - lastLevels < 250) nextFrame();
   else running = false;
 }
 

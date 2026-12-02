@@ -1093,7 +1093,7 @@ body:has(#appTray:not([hidden])) .toast { bottom: 58px; }
 .health-list .busy { grid-template-columns: 1fr; color: var(--ink-2); background: none; padding-left: 0; }
 
 /* ---------- performance ---------- */
-.perf-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
+.perf-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 0 0 12px; }
 .perf-summary div { padding: 8px 10px; border-radius: 8px; background: var(--key); }
 .perf-summary dt { font-size: 11px; color: var(--ink-2); }
 .perf-summary dd { margin: 2px 0 0; font-size: 16px; font-variant-numeric: tabular-nums; }

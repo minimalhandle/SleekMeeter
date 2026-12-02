@@ -48,6 +48,7 @@ mod mic_tune;
 mod micfx;
 mod micpreset;
 mod midi;
+mod nvhost;
 mod migration;
 mod notes;
 mod obs;
@@ -1445,6 +1446,8 @@ fn spawn_background_jobs(app: AppHandle, api: Arc<Api>) {
 fn perf_stats() -> Value {
     let mut s = perf::snapshot();
     s["version"] = json!(update::CURRENT);
+    // NVIDIA's mic clean-up runs in a helper process of its own (nvhost.rs), only while used.
+    s["nvidiaHelperMb"] = json!(nvhost::memory_mb().map(|m| (m * 10.0).round() / 10.0));
     s
 }
 
@@ -3129,6 +3132,11 @@ fn main() {
     if let Some(i) = args.iter().position(|a| a == "--plugin-host") {
         let parent = args.get(i + 1).and_then(|p| p.parse().ok()).unwrap_or(0);
         pluginhost::child_main(parent);
+    }
+    // NVIDIA's mic clean-up, in its own process so its memory goes when it's not used (nvhost.rs).
+    if let Some(i) = args.iter().position(|a| a == "--nvidia-host") {
+        let parent = args.get(i + 1).and_then(|p| p.parse().ok()).unwrap_or(0);
+        nvhost::child_main(parent);
     }
     recover::wait_for_previous();
     log_info!(

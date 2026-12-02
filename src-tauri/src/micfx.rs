@@ -633,6 +633,15 @@ pub fn available() -> bool {
     sdk_dir().join("NVAudioEffects.dll").is_file()
 }
 
+/// The words for an NVIDIA error code, for the NVIDIA helper's frames (nvhost.rs).
+pub(crate) fn nv_error_text(code: i32) -> String {
+    nv_error(code)
+}
+
+pub(crate) fn raise_thread_priority() {
+    sys::raise_priority();
+}
+
 fn nv_error(code: i32) -> String {
     match code {
         3 => "NVIDIA's effect didn't accept a setting (error 3)".into(),
@@ -643,7 +652,7 @@ fn nv_error(code: i32) -> String {
 }
 
 #[cfg(windows)]
-mod nv {
+pub(crate) mod nv {
     use super::nv_error;
     use libloading::os::windows::{Library, LOAD_WITH_ALTERED_SEARCH_PATH};
     use std::ffi::{c_char, c_void, CString};
@@ -773,13 +782,36 @@ mod nv {
         }
 
         pub fn run(&mut self, input: &[f32], output: &mut [f32]) -> Result<(), String> {
+            self.run_code(input, output).map_err(nv_error)
+        }
+
+        /// `run`, with NVIDIA's error code (the helper hands it back over shared memory).
+        pub fn run_code(&mut self, input: &[f32], output: &mut [f32]) -> Result<(), i32> {
             let i = input.as_ptr();
             let mut o = output.as_mut_ptr();
             let r = unsafe { (self.f.run)(self.h, &i, &mut o, input.len() as u32, 1) };
             if r == 0 {
                 Ok(())
             } else {
-                Err(nv_error(r))
+                Err(r)
+            }
+        }
+
+        pub fn run_aec_code(
+            &mut self,
+            near: &[f32],
+            far: &[f32],
+            output: &mut [f32],
+        ) -> Result<(), i32> {
+            let ins = [near.as_ptr(), far.as_ptr()];
+            let mut o = output.as_mut_ptr();
+            let r = unsafe {
+                (self.f.run)(self.h, ins.as_ptr(), &mut o, near.len() as u32, AEC_CHANNELS)
+            };
+            if r == 0 {
+                Ok(())
+            } else {
+                Err(r)
             }
         }
 
@@ -829,7 +861,7 @@ mod nv {
 }
 
 #[cfg(not(windows))]
-mod nv {
+pub(crate) mod nv {
     pub struct Effect {
         pub frame: usize,
     }
@@ -842,6 +874,12 @@ mod nv {
             Ok(())
         }
         pub fn run_aec(&mut self, _: &[f32], _: &[f32], _: &mut [f32]) -> Result<(), String> {
+            Ok(())
+        }
+        pub fn run_code(&mut self, _: &[f32], _: &mut [f32]) -> Result<(), i32> {
+            Ok(())
+        }
+        pub fn run_aec_code(&mut self, _: &[f32], _: &[f32], _: &mut [f32]) -> Result<(), i32> {
             Ok(())
         }
     }
@@ -872,7 +910,7 @@ struct Worker {
     key: WorkerKey,
 }
 
-fn warm(e: &mut nv::Effect, aec: bool) -> Result<(), String> {
+pub(crate) fn warm_nv(e: &mut nv::Effect, aec: bool) -> Result<(), String> {
     // The first runs are slow while the GPU warms up; get them out of the way.
     let (zeros, mut out) = (vec![0f32; e.frame], vec![0f32; e.frame]);
     for _ in 0..5 {
@@ -890,20 +928,20 @@ impl Worker {
     fn start(lane: usize, key: WorkerKey, strength: Arc<AtomicU32>) -> Result<Worker, String> {
         // 10 ms frames: what NVIDIA's models use, and fine for plugins.
         let mut frame = (key.rate as usize / 100).max(1);
-        let mut aec = None;
-        if key.aec {
-            let mut e = nv::Effect::new("aec", RATE, DEFAULT_FRAME)?;
-            warm(&mut e, true)?;
-            frame = e.frame;
-            aec = Some(e);
-        }
+        // NVIDIA's effects run in a helper process (nvhost.rs), so their CUDA and TensorRT
+        // memory goes away again when no mic uses them.
         let mut nvfx = None;
-        if let Some(effect) = &key.effect {
-            let mut e = nv::Effect::new(effect, RATE, DEFAULT_FRAME)?;
-            e.set_strength(f32::from_bits(strength.load(Ordering::Relaxed)));
-            warm(&mut e, false)?;
-            frame = e.frame;
-            nvfx = Some(e);
+        if key.aec || key.effect.is_some() {
+            let c = crate::nvhost::Chain::start(
+                lane,
+                key.effect.as_deref(),
+                key.aec,
+                RATE,
+                DEFAULT_FRAME,
+                f32::from_bits(strength.load(Ordering::Relaxed)),
+            )?;
+            frame = c.frame;
+            nvfx = Some(c);
         }
         let l = &shared().lanes[lane];
         l.frame.store(frame, Ordering::Relaxed);
@@ -922,6 +960,7 @@ impl Worker {
             .spawn({
                 let cpu = key.cpu;
                 let rider = key.rider.clone();
+                let aec = key.aec;
                 move || work(lane, nvfx, aec, frame, stereo, strength, stop2, cpu, rider)
             })
             .map_err(|e| e.to_string())?;
@@ -949,8 +988,8 @@ impl Drop for Worker {
 
 fn work(
     lane: usize,
-    mut nvfx: Option<nv::Effect>,
-    mut aec: Option<nv::Effect>,
+    mut nvfx: Option<crate::nvhost::Chain>,
+    aec: bool,
     frame: usize,
     stereo: bool,
     strength: Arc<AtomicU32>,
@@ -965,7 +1004,6 @@ fn work(
     let (mut input, mut stereo_out) = (vec![0f32; frame * 2], vec![0f32; frame * 2]);
     let (mut left, mut right) = (vec![0f32; frame], vec![0f32; frame]);
     let mut power = [0.0; 2];
-    let mut applied = strength.load(Ordering::Relaxed);
     let mut cpu_voice = (cpu || rider_cfg.on).then(crate::voice::CpuVoice::new);
     let mut raw_delayed = vec![0.0; frame];
     let mut rider = crate::voice::Rider::default();
@@ -984,12 +1022,6 @@ fn work(
             l.refq.clear();
         }
         let s = strength.load(Ordering::Relaxed);
-        if s != applied {
-            applied = s;
-            if let Some(e) = &mut nvfx {
-                e.set_strength(f32::from_bits(s));
-            }
-        }
         if !l.inq.pop(&mut input) {
             sys::wait(l.wake.load(Ordering::Relaxed), 20);
             continue;
@@ -1010,7 +1042,7 @@ fn work(
         }
         to_mono(&left, &right, &mut power, &mut inb);
         mid.copy_from_slice(&inb);
-        if let Some(a) = &mut aec {
+        if aec {
             // Keep the speakers' sound roughly in step with the mic: drop what piled up.
             while l.refq.len() > 4 * frame {
                 l.refq.pop(&mut refb);
@@ -1018,13 +1050,11 @@ fn work(
             if !l.refq.pop(&mut refb) {
                 refb.fill(0.0);
             }
-            match a.run_aec(&mid, &refb, &mut outb) {
-                Ok(()) => mid.copy_from_slice(&outb),
-                Err(e) => report(e),
-            }
         }
-        if let Some(e) = &mut nvfx {
-            match e.run(&mid, &mut outb) {
+        // Speaker echo removal, then noise or room echo removal, in NVIDIA's helper. If it's
+        // late or restarting, this frame goes on uncleaned.
+        if let Some(c) = &mut nvfx {
+            match c.run(&mid, &refb, &mut outb, f32::from_bits(s)) {
                 Ok(()) => mid.copy_from_slice(&outb),
                 Err(e) => report(e),
             }
@@ -1675,6 +1705,7 @@ pub fn shutdown(app: &AppHandle, api: Option<&crate::vm::Api>) {
         unregister(api);
     }
     crate::pluginhost::shutdown();
+    crate::nvhost::shutdown();
 }
 
 /// Save plugin settings the plugin host reports, and forget those of plugins no longer listed.
@@ -2015,6 +2046,11 @@ pub fn spawn(app: AppHandle) {
                 }
                 if key.rider.on {
                     what.push("automatic mic level riding".into());
+                }
+                if running && (key.aec || key.effect.is_some()) {
+                    if let Some(p) = crate::nvhost::problem() {
+                        notes.push(p);
+                    }
                 }
                 let message = if off {
                     "Switched off (by a shortcut, the Stream Deck, the phone, chat or a scene)."

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.23.0-beta.2
+- **NVIDIA's mic clean-up runs in a helper of its own:** noise removal, room echo removal and speaker echo removal on your NVIDIA GPU now run in a separate Sleekmeeter process. Switch them off (or move to **CPU · RNNoise**) and the helper closes 10 seconds later, taking the 400 MB or so that NVIDIA's runtime uses with it. Before, that memory stayed until you restarted Sleekmeeter. If NVIDIA's code crashes, your mic carries on uncleaned for a moment while the helper starts again, instead of anything else being affected. The **Performance** window shows the helper's memory while it runs.
+- **Animated themes use much less CPU:** with **Theme motion** on **Full**, Halo uses about a third of the CPU it did, and Glass, OLED and Terminal about half to two thirds. Halo's beam, Glass's rainbow rim and sheen, OLED's sweep, Neon's floor and Terminal's scanline now move on the graphics card instead of being redrawn about 60 times a second, and the muted **Mute** button in Halo, Glass and Abyss breathes the same way. They look the same as before.
+- **Meters on fast screens:** on 144 Hz and faster screens, the mixer no longer does a frame's work on every refresh while waiting for the next meter update. It now draws the meters about 60 times a second and asks for a frame only when one is due, which helps every theme.
+
 ## 0.23.0-beta.1
 This test version is about speed and staying steady. Most of the changes work in the background, and you can see their effect in the new Performance window.
 

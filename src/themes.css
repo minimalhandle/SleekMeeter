@@ -937,11 +937,7 @@ body:not([data-theme-motion="off"]) :is(.btn, .route, .tog):active { transform: 
   body[data-theme="glass"] .glass-aurora b:nth-child(4) { --glass-path: glass-b4; --glass-time: 15s; }
   body[data-theme="glass"] .glass-aurora b:nth-child(5) { --glass-path: glass-b5; --glass-time: 23s; }
   body[data-theme="glass"][data-theme-motion="subtle"] .glass-aurora b { animation-duration: 45s !important; }
-  body[data-theme="glass"][data-theme-motion="full"] .strip::before { animation: glass-rim 24s linear infinite; }
-  body[data-theme="glass"][data-theme-motion="full"] .strip::before { animation-duration: 8s; }
-  body[data-theme="glass"][data-theme-motion="full"] .strip::after { animation: glass-sweep 7s ease-in-out infinite; }
-  body[data-theme="glass"][data-theme-motion="full"] .strip:nth-child(3n + 2)::after { animation-delay: -2.3s; }
-  body[data-theme="glass"][data-theme-motion="full"] .strip:nth-child(3n + 3)::after { animation-delay: -4.6s; }
+  /* The rim and the sheen move on the GPU: see "Effect layers" at the end of this file. */
   body[data-theme="glass"][data-theme-motion="full"] .strip.muted .tog.mute[aria-pressed="true"] { animation: glass-pulse 1.8s ease-in-out infinite; }
   body[data-theme="glass"] .strip.muted::before { animation-play-state: paused; }
 }
@@ -1342,9 +1338,9 @@ body[data-theme="transit"] {
 @media (prefers-reduced-motion: no-preference) {
   /* Subtle and Full */
   body:not([data-theme-motion="off"])[data-theme="glass"] :is(.theme-light, .glass-aurora)::before { animation: ambient-drift 30s ease-in-out infinite alternate; }
-  body[data-theme="oled"][data-theme-motion="full"] .strip::after { animation: mk-sweep 5s linear infinite; }
-  body[data-theme="neon"][data-theme-motion="full"] .theme-light::after { animation: mk-floor 2.6s linear infinite; }
-  body[data-theme="terminal"][data-theme-motion="full"] .theme-light::after { animation: mk-roll 6s linear infinite; }
+  body[data-theme="oled"][data-theme-motion="full"] .strip::after { animation: fx-oled-sweep 5s linear infinite; }
+  body[data-theme="neon"][data-theme-motion="full"] .theme-light::after { animation: fx-neon-floor 2.6s linear infinite; }
+  body[data-theme="terminal"][data-theme-motion="full"] .theme-light::after { animation: fx-scanline 6s linear infinite; }
   body[data-theme="arcade"]:not([data-theme-motion="off"]) .route[aria-pressed="true"] { animation: mk-coin 1.4s steps(2) infinite; }
   body[data-theme="arcade"]:not([data-theme-motion="off"]) .theme-fx b { animation: mk-fall var(--d) steps(24) infinite; animation-delay: var(--dl); }
   body[data-theme="block"]:not([data-theme-motion="off"]) .strip:hover { animation: mk-wobble .5s ease; }
@@ -1741,11 +1737,7 @@ body:not([data-theme="arcade"], [data-theme="bubblegum"], [data-theme="abyss"], 
 /* ---------------------------------------------------------------- Motion for Halo and Nordic */
 @media (prefers-reduced-motion: no-preference) {
   /* Halo: the light drifts, and the beams trace each card. */
-  body[data-theme="halo"][data-theme-motion="full"] .strip::before { animation: halo-beam 7s linear infinite; }
-  body[data-theme="halo"] .strip:nth-child(4n + 2)::before { animation-delay: -1.75s; }
-  body[data-theme="halo"] .strip:nth-child(4n + 3)::before { animation-delay: -3.5s; }
-  body[data-theme="halo"] .strip:nth-child(4n + 4)::before { animation-delay: -5.25s; }
-  body[data-theme="halo"] .strip.muted::before { animation-play-state: paused; }
+  /* The beam itself turns on the GPU: see "Effect layers" at the end of this file. */
   body[data-theme="halo"][data-theme-motion="full"] .tog.mute[aria-pressed="true"] { animation: halo-pulse 2s ease-in-out infinite; }
   /* Nordic: morning light drifts slowly across the room. */
   body[data-theme="nordic"]:not([data-theme-motion="off"]) .theme-light::before { animation: ambient-drift 40s ease-in-out infinite alternate; }
@@ -2686,3 +2678,86 @@ body[data-theme="aero"] .theme-fx b { width: var(--s, 18px); height: var(--s, 18
    effect stops, so a game or stream in front gets the GPU. One-shot entrances (the drawer, dialogs)
    still play so they don't freeze half-drawn. */
 body.is-idle :not(.drawer, .dlg), body.is-idle ::before, body.is-idle ::after { animation-play-state: paused !important; }
+
+/* ====================================================================== Effect layers (0.23)
+ * Lights that run round a channel card (Halo's beam, Glass's rainbow rim) and Glass's sheen.
+ * Each is a layer the GPU turns or slides by itself, so nothing is redrawn while it moves.
+ * Before 0.23 these animated a gradient's angle or position, and every card was redrawn on the
+ * CPU about 60 times a second.
+ * .fx-rim is the ring (a mask: only its border shows). Inside it, ::before is a square as wide as
+ * the card's diagonal holding the light, turned with transform. .fx-sheen clips a band that
+ * slides across the card. */
+.fx-rim, .fx-sheen { display: none; }
+.fx-rim {
+  position: absolute; inset: var(--rim-inset, 0); border-radius: var(--rim-radius, 10px); padding: var(--rim-w, 1.5px);
+  pointer-events: none; z-index: 0; overflow: hidden; container-type: size; opacity: var(--rim-opacity, 1);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.fx-rim::before {
+  content: ""; position: absolute; left: 50%; top: 50%; aspect-ratio: 1;
+  width: calc(100cqw + 100cqh + 8px); width: calc(hypot(100cqw, 100cqh) + 8px);
+  translate: -50% -50%; rotate: var(--rim-a, 0deg); background: var(--rim-light, none);
+}
+.fx-sheen { position: absolute; inset: 0; border-radius: var(--rim-radius, 10px); overflow: hidden; pointer-events: none; z-index: 0; }
+.fx-sheen::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 300%;
+  background: var(--sheen, none); transform: translateX(-93.333%);
+}
+@keyframes fx-spin { to { transform: rotate(360deg); } }
+/* The band starts off the left edge, waits, then crosses to off the right edge. */
+@keyframes fx-sheen { 0%, 62% { transform: translateX(-93.333%); } 100% { transform: translateX(26.667%); } }
+
+/* Halo: one white-lilac beam running round each card; a muted card's beam is rose and stands still. */
+:root body[data-theme="halo"] .strip::before { content: none; }
+:root body[data-theme="halo"] .strip .fx-rim {
+  display: block; --rim-inset: -1px; --rim-radius: 19px; --rim-w: 1.2px;
+  --rim-light: conic-gradient(transparent 0 72%, #b6a8ff66 84%, #fff 92%, transparent 97%);
+}
+:root body[data-theme="halo"] .strip:nth-child(4n + 2) .fx-rim { --rim-a: 90deg; }
+:root body[data-theme="halo"] .strip:nth-child(4n + 3) .fx-rim { --rim-a: 180deg; }
+:root body[data-theme="halo"] .strip:nth-child(4n + 4) .fx-rim { --rim-a: 270deg; }
+:root body[data-theme="halo"] .strip.muted .fx-rim {
+  --rim-opacity: .6; --rim-light: conic-gradient(transparent 0 76%, #ff5d8655 88%, #ffb3c4 94%, transparent 98%);
+}
+
+/* Glass: a rainbow rim round each pane, and a sheen of light crossing it now and then. */
+:root body[data-theme="glass"] .strip::before, :root body[data-theme="glass"] .strip::after { content: none; }
+:root body[data-theme="glass"] .strip .fx-rim {
+  display: block; --rim-radius: 26px; --rim-w: 2px;
+  --rim-light: conic-gradient(#7cf3ff, #8a7dff, #ff7ad9, #ffb36b, #fff27a, #6dffb6, #7cf3ff);
+}
+:root body[data-theme="glass"] .strip.muted .fx-rim { --rim-opacity: .7; filter: grayscale(.85) brightness(.85); }
+:root body[data-theme="glass"] .strip .fx-sheen {
+  --rim-radius: 26px;
+  --sheen: linear-gradient(100deg, transparent 35%, rgba(255, 255, 255, .26) 45%, rgba(255, 255, 255, .07) 52%, transparent 60%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body[data-theme="halo"][data-theme-motion="full"] .strip .fx-rim::before { animation: fx-spin 7s linear infinite; }
+  body[data-theme="glass"][data-theme-motion="full"] .strip .fx-rim::before { animation: fx-spin 8s linear infinite; }
+  body:is([data-theme="halo"], [data-theme="glass"]) .strip.muted .fx-rim::before { animation-play-state: paused; }
+  body[data-theme="glass"][data-theme-motion="full"] .strip .fx-sheen { display: block; }
+  body[data-theme="glass"][data-theme-motion="full"] .strip .fx-sheen::before { animation: fx-sheen 7s ease-in-out infinite; }
+  body[data-theme="glass"][data-theme-motion="full"] .strip:nth-child(3n + 2) .fx-sheen::before { animation-delay: -2.3s; }
+  body[data-theme="glass"][data-theme-motion="full"] .strip:nth-child(3n + 3) .fx-sheen::before { animation-delay: -4.6s; }
+}
+
+/* OLED's sweep, Neon's floor and Terminal's scanline move with transform too: they used to move
+   with left, top and background-position, which lays out or redraws on every frame. */
+@keyframes fx-oled-sweep { from { transform: translateX(0); } to { transform: translateX(350%); } }
+@keyframes fx-neon-floor {
+  from { transform: perspective(300px) rotateX(64deg) translateY(0); }
+  to { transform: perspective(300px) rotateX(64deg) translateY(26px); }
+}
+@keyframes fx-scanline { from { transform: translateY(0); } to { transform: translateY(433.333%); } }
+
+/* A muted Mute button breathes in Halo, Glass and Abyss. It used to animate its glow
+   (box-shadow), which redraws the button on every frame; fading the whole button a little
+   (opacity) looks much the same, and the GPU does it without redrawing anything. */
+@keyframes fx-breathe { from, to { opacity: 1; } 50% { opacity: .8; } }
+@media (prefers-reduced-motion: no-preference) {
+  :root body[data-theme="halo"][data-theme-motion="full"] :is(.strip, .mini-row) .tog.mute[aria-pressed="true"] { animation: fx-breathe 2s ease-in-out infinite; }
+  :root body[data-theme="glass"][data-theme-motion="full"] .strip.muted .tog.mute[aria-pressed="true"] { animation: fx-breathe 1.8s ease-in-out infinite; }
+  :root body[data-theme="abyss"][data-theme-motion="full"] :is(.strip, .mini-row) .tog.mute[aria-pressed="true"] { animation: fx-breathe 2.4s ease-in-out infinite; }
+}

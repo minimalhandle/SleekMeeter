@@ -76,6 +76,7 @@ function paintPerf(p) {
   const cell = (label, value) => summary.append(perfEl("div", {}, perfEl("dt", { textContent: label }), perfEl("dd", { textContent: value })));
   cell("Sleekmeeter's CPU", p.cpuPercent == null ? "–" : `${p.cpuPercent.toFixed(1)} %`);
   cell("Memory", p.memoryMb == null ? "–" : `${Math.round(p.memoryMb)} MB`);
+  if (p.nvidiaHelperMb != null) cell("NVIDIA clean-up", `${Math.round(p.nvidiaHelperMb)} MB`);
   cell("Meter updates", meter ? `${Math.round(meter.perSecond)} a second` : "–");
   cell("Running for", perfUptime(p.uptimeSecs || 0));
   const host = $("#perfLoops");
@@ -100,7 +101,7 @@ function paintPerf(p) {
 }
 function perfReport(p) {
   const lines = [`Sleekmeeter ${p.version || ""} performance, running for ${perfUptime(p.uptimeSecs || 0)}`,
-    `CPU ${p.cpuPercent == null ? "?" : p.cpuPercent.toFixed(1) + " %"}, memory ${p.memoryMb == null ? "?" : Math.round(p.memoryMb) + " MB"}`];
+    `CPU ${p.cpuPercent == null ? "?" : p.cpuPercent.toFixed(1) + " %"}, memory ${p.memoryMb == null ? "?" : Math.round(p.memoryMb) + " MB"}${p.nvidiaHelperMb != null ? `, NVIDIA clean-up helper ${Math.round(p.nvidiaHelperMb)} MB` : ""}`];
   for (const l of p.loops || []) {
     lines.push(`${l.name}: ${Math.round(l.perSecond)}/s, budget ${l.budgetMs} ms, slow ${l.slow.now} now / ${l.slow.all} total, avg ${perfMs(l.total.now.avgMs)}, max ${perfMs(l.total.all.maxMs)}`);
     for (const part of l.parts || []) lines.push(`  ${part.name}: avg ${perfMs(part.now.avgMs)}, max now ${perfMs(part.now.maxMs)}, max ever ${perfMs(part.all.maxMs)}`);
