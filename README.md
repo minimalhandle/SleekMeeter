@@ -13,7 +13,7 @@ A modern face for Voicemeeter Standard, Banana and Potato. Sleekmeeter sits on t
 </tr>
 </table>
 
-## New in 0.22 (beta)
+## New in 0.22
 
 - **Spectrum analyzer:** **⋯ → Spectrum analyzer…** shows the frequencies in a Voicemeeter output, a mic or a playback device, live, to find hum, rumble, boom and harsh S sounds.
 - **VBAN network audio:** **⋯ → VBAN network audio…** sets up Voicemeeter's network streams, sends an output to another PC in one step, and sends Voicemeeter commands to a second PC (dual-PC streaming).

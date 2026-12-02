@@ -7,6 +7,11 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 $ver = (Get-Content package.json | ConvertFrom-Json).version
+# A full release must not leave the README calling a released version a beta.
+if ($ver -notmatch '-') {
+    $stale = Select-String -Path README.md -Pattern '^#+ .*\(beta\)' | ForEach-Object { "  line $($_.LineNumber): $($_.Line)" }
+    if ($stale) { throw "README.md still marks a heading as beta for full release ${ver}:`n$($stale -join "`n")" }
+}
 $out = Join-Path $root 'dist\release'
 New-Item -ItemType Directory $out -Force | Out-Null
 Get-ChildItem $out -Force | ForEach-Object {
