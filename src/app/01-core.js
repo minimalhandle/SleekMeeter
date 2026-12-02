@@ -853,6 +853,16 @@ function buildMiniRow(ch) {
 const EDITIONS = { 1: "Voicemeeter", 2: "Voicemeeter Banana", 3: "Voicemeeter Potato" };
 
 let lastState = null;
+// The Game / Chat button above the inputs: Settings → Appearance & layout → Mixer layout can show it
+// always, only once Game / Chat has a game and a chat channel, or never (⋯ and Quick Actions keep it).
+const balanceSetUp = () => !!(settings.chatBalance && settings.chatBalance.game && settings.chatBalance.chat);
+function paintBalanceButton() {
+  const mode = ["setup", "never"].includes(settings.balanceButton) ? settings.balanceButton : "always";
+  const wanted = mode === "always" || (mode === "setup" && balanceSetUp());
+  const hide = SIDE || !connected || !(lastState && lastState.strips) || !wanted;
+  const btn = $("#balanceMixer");
+  if (btn.hidden !== hide) btn.hidden = hide;
+}
 function applyState(st) {
   lastState = st;
   const status = $("#status"), text = $("#statusText");
@@ -875,7 +885,7 @@ function applyState(st) {
   connected = !!st.connected;
   vmInstalled = !!st.installed;
   if (setupDlg.open && setup.step === 0) paintSetupStart();
-  $("#balanceMixer").hidden = SIDE || !connected || !st.strips;
+  paintBalanceButton();
   $("#balancePin").hidden = SIDE || !connected || !settings.chatBalancePinned || !settings.chatBalance;
   if (!st.connected || !st.strips) {
     if (balanceDlg.open) paintBalance();
@@ -891,26 +901,33 @@ function applyState(st) {
     ch.data = d;
     const name = displayName(ch);
     if (ch.kind === "bus") queueRouteNames();
+    // State arrives up to 30 times a second while a fader, fade or ducking moves something, so
+    // only what changed is written: every write makes the page restyle.
+    const hint = channelNameHint(name);
     for (const n of ch.names) {
       if (n.textContent !== name) { n.textContent = name; fitName(n); }
-      n.title = channelNameHint(name);
+      if (n.title !== hint) n.title = hint;
     }
-    for (const n of ch.miniNames) { n.textContent = name; n.title = name; }
+    for (const n of ch.miniNames) if (n.textContent !== name) { n.textContent = name; n.title = name; }
+    const sub = subText(ch), subKey = JSON.stringify(sub);
     for (const s of ch.subs) {
-      const sub = subText(ch);
+      if (s._sub === subKey) continue;
+      s._sub = subKey;
       if (Array.isArray(sub)) {
         s.textContent = "";
         s.append(Object.assign(document.createElement("span"), { className: "bus-tag", textContent: sub[0] }), " " + sub[1]);
         s.title = sub.join(" ");
       } else { s.textContent = sub; s.title = sub; }
     }
-    for (const f of ch.faders) f.setAttribute("aria-label", `${name} level`);
+    const faderLabel = `${name} level`;
+    for (const f of ch.faders) if (f.getAttribute("aria-label") !== faderLabel) f.setAttribute("aria-label", faderLabel);
     remoteGain(ch, d.gain);
     for (const t of ch.toggles) {
       let on;
       if (/^[AB]\d$/.test(t.param)) on = t.param[0] === "A" ? d.a[+t.param[1] - 1] : d.b[+t.param[1] - 1];
       else on = { Mute: d.mute, Solo: d.solo, Mono: d.mono, MC: d.mc, "EQ.on": d.eq }[t.param];
-      t.btn.setAttribute("aria-pressed", String(!!on));
+      const pressed = String(!!on);
+      if (t.btn.getAttribute("aria-pressed") !== pressed) t.btn.setAttribute("aria-pressed", pressed);
     }
     if (settings.simpleMode && ch.routeExpand && ch.routeExpand.parentElement.contains(document.activeElement)
         && document.activeElement.matches('.route[aria-pressed="false"]') && !ch.routeExpand.parentElement.classList.contains("expanded")) ch.routeExpand.focus();

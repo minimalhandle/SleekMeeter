@@ -477,6 +477,35 @@ function quickActions() {
   }
   return actions;
 }
+/* ---------- Settings → Tools: every tool, one click away ---------- */
+// The same tools as Quick Actions, listed with what each one does, so Settings search finds them.
+// Each entry calls its tool only when clicked: some live in parts that load after this one.
+const settingsTools = {
+  chain: () => openChain(), coach: () => openCoach(), hear: () => openHear(),
+  apps: () => openAppVolumes(), flow: () => openAppVolumes("flow"), outputs: () => $("#outputsBtn").click(),
+  fallbacks: () => openOutputFallback(), scenes: () => $("#scenesBtn").click(), balance: () => openBalance(),
+  pairmix: () => openPairMix(), monitor: () => openMonitor(),
+  setup: () => openSetup(), templates: () => openTemplates(), vban: () => openVban(), options: () => openOptions(),
+  health: () => openHealth(), crackle: () => openCrackle(), events: () => openAudioEvents(), spectrum: () => openSpectrum(),
+  history: () => openHistory(), guided: () => openGuidedTest(), obs: () => openObsAudio(), perf: () => openPerf(),
+};
+// Tools that need Voicemeeter running, or Potato, are left out until they'd work.
+function paintSettingsTools() {
+  for (const b of document.querySelectorAll('#settingsContent [data-tool="pairmix"], #settingsContent [data-tool="monitor"]')) {
+    const ok = connected && (b.dataset.tool !== "pairmix" || layout.edition === 3);
+    (b.closest(".tool-row") || b).hidden = !ok;
+  }
+}
+for (const b of document.querySelectorAll("#settingsContent [data-tool]")) b.addEventListener("click", () => {
+  if (b.dataset.tool === "restart") {
+    engine.setFloat("Command.Restart", 1).then(() => toast("Restarting audio engine")).catch(fail);
+    return;
+  }
+  const open = settingsTools[b.dataset.tool];
+  if (!open) return;
+  settingsDlg.close();
+  open();
+});
 function paintQuickSelection(scroll = false) {
   const selected = quickList.children[quickSelected];
   [...quickList.children].forEach((el, i) => el.setAttribute("aria-selected", String(i === quickSelected)));

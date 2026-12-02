@@ -26,6 +26,9 @@ nnnoiseless = { version = "0.5.2", default-features = false }
 winreg = "0.52"
 # Hear about WebView2 crashes (recover.rs); the same version Tauri itself uses.
 webview2-com = "0.39"
+# Casting to WebView2's newer interfaces (the overlay's memory level): the windows-core
+# release webview2-com itself is built on, already in the build.
+windows-core-wv2 = { package = "windows-core", version = "0.62" }
 # VST3 plugins on the mic (vst.rs): generated bindings only, one tiny dependency.
 vst3 = "0.3"
 # Soundboard: decode clips (wav, mp3, ogg, flac) and play them to a chosen output device.

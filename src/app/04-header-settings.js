@@ -236,6 +236,7 @@ async function syncDisplayOptions() {
   $("#setPanelOpacity").value = String(settings.panelOpacity || 100);
 }
 $("#setOverlayScreen").addEventListener("change", (e) => { settings.overlayScreen = e.target.value; saveSettings(); });
+$("#setBalanceButton").addEventListener("change", (e) => { settings.balanceButton = e.target.value; saveSettings(); paintBalanceButton(); });
 $("#setPanelLayout").addEventListener("change", (e) => { settings.panelLayout = e.target.value; saveSettings(); });
 $("#setPanelScale").addEventListener("change", (e) => { settings.panelScale = +e.target.value; saveSettings(); });
 $("#setPanelOpacity").addEventListener("change", (e) => { settings.panelOpacity = +e.target.value; saveSettings(); });
@@ -273,6 +274,7 @@ function syncChecks() {
   // Only Potato has the extra hardware buses (A4, A5) to show.
   $("#extraBusesRow").hidden = !hasExtraBuses();
   $("#setFocused").checked = !!settings.simpleMode;
+  $("#setBalanceButton").value = ["setup", "never"].includes(settings.balanceButton) ? settings.balanceButton : "always";
 }
 const hasExtraBuses = () => !!layout && layout.buses.some((b) => b.extra);
 // A4 and A5 stay out of the way unless you turn them on (or a strip already sends there).
@@ -366,12 +368,14 @@ function setSimple(on) {
 }
 const settingsCategories = [
   ["appearance", "Appearance & layout", "Themes, animation, mixer layout, the tray panel and the volume overlay."],
-  ["mixer", "Mixer & devices", "Mixing tools, fader behaviour, audio devices and output recovery."],
+  ["mixer", "Mixing", "Linked faders, smooth fades and talk-over ducking."],
+  ["devices", "Audio devices", "Devices coming back, waking from sleep, Windows sound, output profiles and fallbacks."],
   ["microphone", "Microphone", "Your mic, the muted-mic warning, levels, noise clean-up and VST3 processing."],
   ["streaming", "Streaming", "Be right back, going live, stream loudness and instant replay."],
   ["connections", "Connected apps", "OBS Studio, Twitch chat, Discord, webhooks and MQTT."],
   ["controls", "Controls & remote", "Shortcuts, MIDI controllers, Stream Deck and Sleekmeeter Remote."],
-  ["system", "System & backup", "Startup, language, privacy, updates, backups and diagnostics."],
+  ["system", "System & backup", "Startup, language, privacy, updates, backups, performance and diagnostics."],
+  ["tools", "Tools", "Every tool in Sleekmeeter, one click away. They're also in the ⋯ menu and Quick Actions (Ctrl+K)."],
 ];
 const settingsSearch = $("#settingsSearch"), settingsContent = $("#settingsContent");
 const settingsCards = [...settingsContent.querySelectorAll("[data-settings-category]")].map((el) => ({
@@ -424,6 +428,7 @@ settingsSearch.addEventListener("input", renderSettingsCategory);
 $("#settingsClear").addEventListener("click", () => { settingsSearch.value = ""; renderSettingsCategory(); settingsSearch.focus(); });
 function openSettings(category = settingsCategory) {
   renderFaderGroups();
+  paintSettingsTools();
   syncChecks();
   renderThemes();
   renderAbout();

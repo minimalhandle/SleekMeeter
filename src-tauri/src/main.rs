@@ -1028,6 +1028,7 @@ fn osd_words(app: &AppHandle, name: &str, text: &str, on: bool, icon: &str, colo
         json!({ "theme": theme, "name": name, "text": text, "on": on, "icon": icon, "fresh": fresh,
                 "color": color }),
     );
+    osd_memory(&osd, false);
     let _ = osd.show();
     *app.state::<Vm>().osd_until.locked() = Some(Instant::now() + Duration::from_millis(ms));
 }
@@ -1105,6 +1106,7 @@ fn show_osd(app: &AppHandle, snap: &Value, kind: &str, i: usize) {
             "icon": look["icon"],
         }),
     );
+    osd_memory(&osd, false);
     let _ = osd.show();
     *app.state::<Vm>().osd_until.locked() =
         Some(Instant::now() + Duration::from_millis(1600));
@@ -1269,11 +1271,9 @@ fn maybe_osd(app: &AppHandle, prev: &Value, next: &Value, settling: bool) {
     {
         return;
     }
-    let focused = ["main", FLYOUT].iter().any(|label| {
-        app.get_webview_window(label)
-            .map(|w| w.is_focused().unwrap_or(false) && w.is_visible().unwrap_or(false))
-            .unwrap_or(false)
-    });
+    // Asked of Windows directly, like visible_windows, so the meter loop doesn't wait.
+    let [main, flyout, _] = window_handles(app);
+    let focused = [main, flyout].into_iter().any(|h| is_foreground(h) && on_screen(h));
     if focused {
         return;
     }
@@ -1303,6 +1303,7 @@ fn housekeeping(app: &AppHandle) {
         *osd = None;
         if let Some(w) = app.get_webview_window("osd") {
             let _ = w.hide();
+            osd_memory(&w, true);
             window_shown_or_hidden();
         }
     }
@@ -1328,12 +1329,6 @@ fn publish(app: &AppHandle, state: Value) {
     }
 }
 
-fn window_visible(app: &AppHandle, label: &str) -> bool {
-    app.get_webview_window(label)
-        .map(|w| w.is_visible().unwrap_or(true) && !w.is_minimized().unwrap_or(false))
-        .unwrap_or(false)
-}
-
 /// Which windows are on screen, as the meter loop last saw them.
 #[derive(Clone, Copy, Default)]
 struct Shown {
@@ -1342,33 +1337,133 @@ struct Shown {
     mixwin: bool,
 }
 
-/// Asking a window whether it's visible waits for the UI thread to answer. The meter loop used
-/// to ask four or five times per pass (150 times a second), and stalled whenever the UI thread
-/// was busy. Now it asks at most 4 times a second, and again straight after anything shows,
-/// hides, minimises or closes a window (window_shown_or_hidden).
-static SHOWN: Mutex<Option<(Instant, u64, Shown)>> = Mutex::new(None);
+/// Asking Tauri whether a window is visible waits for the UI thread to answer, and the meter
+/// loop stalled whenever that thread was busy ("Window check" at 45-65 ms in the log). Windows
+/// itself answers IsWindowVisible and IsIconic at once from any thread, so the loop asks it
+/// directly on every pass. Only the window handles come from Tauri: looked up again straight
+/// after anything shows, hides, minimises or closes a window (window_shown_or_hidden), and
+/// every few seconds in case a window was built again.
+static HWNDS: Mutex<Option<(Instant, u64, [isize; 3])>> = Mutex::new(None);
 static SHOWN_GEN: AtomicU64 = AtomicU64::new(0);
-const SHOWN_FOR: Duration = Duration::from_millis(250);
+const HWNDS_FOR: Duration = Duration::from_secs(5);
 
 /// A window was shown, hidden, minimised, restored or closed: look again on the next pass.
 fn window_shown_or_hidden() {
     SHOWN_GEN.fetch_add(1, Ordering::Relaxed);
 }
 
-fn visible_windows(app: &AppHandle) -> Shown {
+fn hwnd_of(app: &AppHandle, label: &str) -> isize {
+    app.get_webview_window(label)
+        .and_then(|w| w.hwnd().ok())
+        .map(|h| h.0 as isize)
+        .unwrap_or(0)
+}
+
+/// The main window's, the tray panel's and the output mix window's handles (0: not open).
+fn window_handles(app: &AppHandle) -> [isize; 3] {
     let gen = SHOWN_GEN.load(Ordering::Relaxed);
-    if let Some((at, seen, shown)) = *SHOWN.locked() {
-        if seen == gen && at.elapsed() < SHOWN_FOR {
-            return shown;
+    if let Some((at, seen, h)) = *HWNDS.locked() {
+        if seen == gen && at.elapsed() < HWNDS_FOR {
+            return h;
         }
     }
-    let shown = Shown {
-        main: window_visible(app, "main"),
-        flyout: window_visible(app, FLYOUT),
-        mixwin: window_visible(app, MIXWIN),
-    };
-    *SHOWN.locked() = Some((Instant::now(), gen, shown));
-    shown
+    let h = [hwnd_of(app, "main"), hwnd_of(app, FLYOUT), hwnd_of(app, MIXWIN)];
+    *HWNDS.locked() = Some((Instant::now(), gen, h));
+    h
+}
+
+/// Showing and not minimised. A handle whose window has closed is simply not visible.
+#[cfg(windows)]
+fn on_screen(h: isize) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{IsIconic, IsWindowVisible};
+    h != 0 && unsafe { IsWindowVisible(h as _) != 0 && IsIconic(h as _) == 0 }
+}
+
+/// The window the person is using right now.
+#[cfg(windows)]
+fn is_foreground(h: isize) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+    h != 0 && unsafe { GetForegroundWindow() as isize == h }
+}
+
+#[cfg(not(windows))]
+fn on_screen(h: isize) -> bool {
+    h != 0
+}
+
+#[cfg(not(windows))]
+fn is_foreground(_h: isize) -> bool {
+    false
+}
+
+/// The volume overlay stays loaded so it can appear at once. While it's hidden, WebView2 is
+/// asked to keep its memory low (it drops caches it can rebuild); just before it shows, back
+/// to normal.
+fn osd_memory(w: &WebviewWindow, low: bool) {
+    #[cfg(windows)]
+    let _ = w.with_webview(move |wv| unsafe {
+        use webview2_com::Microsoft::Web::WebView2::Win32::*;
+        use windows_core_wv2::Interface;
+        let Ok(core) = wv.controller().CoreWebView2() else {
+            return;
+        };
+        if let Ok(core) = core.cast::<ICoreWebView2_19>() {
+            let level = if low {
+                COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+            } else {
+                COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+            };
+            let _ = core.SetMemoryUsageTargetLevel(level);
+        }
+    });
+    #[cfg(not(windows))]
+    let _ = (w, low);
+}
+
+/// Overlay switched off (Settings → Appearance → Volume overlay): its window isn't needed at
+/// all, so it's closed to free its memory. Switched on again: built again from the config.
+/// Run every few seconds by the window janitor.
+fn reconcile_osd(app: &AppHandle) {
+    let want = osd_on(app);
+    match app.get_webview_window("osd") {
+        Some(w) if !want && app.state::<Vm>().osd_until.locked().is_none() => {
+            let _ = w.destroy();
+            log_info!("Closed the volume overlay's window: the overlay is switched off");
+        }
+        None if want => {
+            let built = app
+                .config()
+                .app
+                .windows
+                .iter()
+                .find(|c| c.label == "osd")
+                .cloned()
+                .ok_or_else(|| "no overlay window in the config".to_string())
+                .and_then(|c| {
+                    tauri::WebviewWindowBuilder::from_config(app, &c)
+                        .and_then(|b| b.build())
+                        .map_err(|e| e.to_string())
+                });
+            match built {
+                Ok(w) => {
+                    recover::watch(&w);
+                    osd_memory(&w, true);
+                    log_info!("Opened the volume overlay's window: the overlay is switched on");
+                }
+                Err(e) => log_error!("Couldn't open the volume overlay's window: {e}"),
+            }
+        }
+        _ => {}
+    }
+}
+
+fn visible_windows(app: &AppHandle) -> Shown {
+    let [main, flyout, mixwin] = window_handles(app);
+    Shown {
+        main: on_screen(main),
+        flyout: on_screen(flyout),
+        mixwin: on_screen(mixwin),
+    }
 }
 
 /// Shared by the meter loop (which sets them) and the background jobs loop.
@@ -1551,12 +1646,14 @@ fn main_needed_hidden(app: &AppHandle) -> bool {
     loudness || app.state::<ShowOnReady>().0.load(Ordering::SeqCst)
 }
 
-/// Frees the mixer window and the tray panel once they've been hidden for a while.
+/// Frees the mixer window and the tray panel once they've been hidden for a while, and the
+/// volume overlay's window while the overlay is switched off (reconcile_osd).
 fn spawn_window_janitor(app: AppHandle) {
     std::thread::spawn(move || {
         let mut hidden_since: [Option<Instant>; 2] = [None, None];
         loop {
             std::thread::sleep(FREE_CHECK_EVERY);
+            reconcile_osd(&app);
             for (k, label) in ["main", FLYOUT].into_iter().enumerate() {
                 let Some(w) = app.get_webview_window(label) else {
                     hidden_since[k] = None;
@@ -3439,6 +3536,7 @@ fn main() {
             }
             if let Some(w) = app.get_webview_window("osd") {
                 recover::watch(&w);
+                osd_memory(&w, true);
             }
             if let Some(w) = app.get_webview_window("main") {
                 recover::watch(&w);
@@ -3513,7 +3611,7 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Minimised, restored, focused or closed from Windows itself: look again (see SHOWN).
+            // Minimised, restored, focused or closed from Windows itself: look again (see HWNDS).
             if !matches!(event, WindowEvent::Moved(_)) {
                 window_shown_or_hidden();
             }

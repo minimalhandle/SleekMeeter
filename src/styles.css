@@ -1359,3 +1359,12 @@ body.reorder-active, body.reorder-active * { cursor: grabbing !important; }
 /* Clear all solos: in the header only while an input is soloed, in the Solo colour. */
 #clearSolosBtn::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--solo); box-shadow: 0 0 0 1px var(--line); vertical-align: 0; }
 .history-dlg .hist-on { margin: 0 0 12px; }
+
+/* Settings → Tools: a button and what it does, one per row. The rows share the list's two
+   columns (the button column a fixed width), so every description on the page starts at the
+   same place and the buttons are one width. A longer translation wraps inside its button. */
+.tool-list { display: grid; grid-template-columns: 14em 1fr; gap: 6px 14px; align-items: center; }
+.tool-row { display: contents; }
+.tool-row[hidden] { display: none; }
+.tool-row .btn { justify-self: stretch; text-align: left; white-space: normal; }
+.tool-row .hint { margin: 0; }

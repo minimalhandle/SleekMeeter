@@ -57,6 +57,7 @@
     "Discord muted", "Discord deafened", "Everything", "Went live", "Stream ended", "Mic muted", "Mic unmuted",
     "Be right back on", "Back live", "Scene loaded", "PC woke up",
     "OBS Studio, Twitch chat, Discord, webhooks and MQTT.", "Your mic",
+    "Mixing", "Linked faders, smooth fades and talk-over ducking.", "Devices coming back, waking from sleep, Windows sound, output profiles and fallbacks.", "Startup, language, privacy, updates, backups, performance and diagnostics.", "Tools", "Every tool in Sleekmeeter, one click away. They're also in the ⋯ menu and Quick Actions (Ctrl+K).", "Microphone tools", "Mixing and routing", "Set up and network", "Troubleshooting", "Performance", "Performance…", "Output profiles…", "Device fallbacks…",
   ];
 
   const LANGS = {
@@ -98,6 +99,7 @@
       "Discord stumm", "Discord taub", "Alles", "Live gegangen", "Stream beendet", "Mikro stumm", "Mikro an",
       "Gleich zurück an", "Wieder live", "Szene geladen", "PC aufgewacht",
       "OBS Studio, Twitch-Chat, Discord, Webhooks und MQTT.", "Dein Mikro",
+      "Mischen", "Verknüpfte Fader, sanfte Übergänge und Ducking beim Sprechen.", "Zurückkehrende Geräte, Aufwachen aus dem Ruhezustand, Windows-Sound, Ausgangsprofile und Ausweichgeräte.", "Start, Sprache, Datenschutz, Updates, Sicherungen, Leistung und Diagnose.", "Werkzeuge", "Alle Werkzeuge von Sleekmeeter, einen Klick entfernt. Sie sind auch im ⋯-Menü und in den Schnellaktionen (Strg+K).", "Mikrofon-Werkzeuge", "Mischen und Routing", "Einrichtung und Netzwerk", "Fehlersuche", "Leistung", "Leistung…", "Ausgangsprofile…", "Ausweichgeräte…",
     ]],
     fr: ["Français", [
       "Paramètres", "Plus d'actions", "Entrées", "Sorties", "Scènes", "Apps", "Stream", "Mix", "Muet", "Solo", "Mono",
@@ -137,6 +139,7 @@
       "Discord muet", "Discord sourd", "Tout", "En direct", "Stream terminé", "Micro coupé", "Micro actif",
       "Je reviens activé", "De retour", "Scène chargée", "Le PC s'est réveillé",
       "OBS Studio, chat Twitch, Discord, webhooks et MQTT.", "Votre micro",
+      "Mixage", "Faders liés, fondus doux et ducking quand vous parlez.", "Périphériques qui reviennent, sortie de veille, son de Windows, profils de sortie et périphériques de secours.", "Démarrage, langue, confidentialité, mises à jour, sauvegardes, performances et diagnostics.", "Outils", "Tous les outils de Sleekmeeter, à un clic. Ils sont aussi dans le menu ⋯ et les actions rapides (Ctrl+K).", "Outils micro", "Mixage et routage", "Configuration et réseau", "Dépannage", "Performances", "Performances…", "Profils de sortie…", "Périphériques de secours…",
     ]],
     es: ["Español", [
       "Ajustes", "Más acciones", "Entradas", "Salidas", "Escenas", "Apps", "Stream", "Mezcla", "Silenciar", "Solo", "Mono",
@@ -176,6 +179,7 @@
       "Discord silenciado", "Discord ensordecido", "Todo", "En directo", "Stream terminado", "Micro silenciado", "Micro activo",
       "Vuelvo enseguida activado", "De vuelta", "Escena cargada", "El PC despertó",
       "OBS Studio, chat de Twitch, Discord, webhooks y MQTT.", "Tu micro",
+      "Mezcla", "Faders vinculados, fundidos suaves y ducking al hablar.", "Dispositivos que vuelven, salida de suspensión, sonido de Windows, perfiles de salida y dispositivos de respaldo.", "Inicio, idioma, privacidad, actualizaciones, copias de seguridad, rendimiento y diagnóstico.", "Herramientas", "Todas las herramientas de Sleekmeeter, a un clic. También están en el menú ⋯ y en las acciones rápidas (Ctrl+K).", "Herramientas de micrófono", "Mezcla y enrutamiento", "Configuración y red", "Solución de problemas", "Rendimiento", "Rendimiento…", "Perfiles de salida…", "Dispositivos de respaldo…",
     ]],
     "pt-BR": ["Português (Brasil)", [
       "Configurações", "Mais ações", "Entradas", "Saídas", "Cenas", "Apps", "Live", "Mix", "Mudo", "Solo", "Mono",
@@ -215,6 +219,7 @@
       "Discord no mudo", "Discord surdo", "Tudo", "Entrou ao vivo", "Live encerrada", "Microfone no mudo", "Microfone ativo",
       "Já volto ligado", "De volta", "Cena carregada", "O PC acordou",
       "OBS Studio, chat da Twitch, Discord, webhooks e MQTT.", "Seu microfone",
+      "Mixagem", "Faders vinculados, transições suaves e ducking ao falar.", "Dispositivos que voltam, saída da suspensão, som do Windows, perfis de saída e dispositivos reserva.", "Inicialização, idioma, privacidade, atualizações, backups, desempenho e diagnóstico.", "Ferramentas", "Todas as ferramentas do Sleekmeeter, a um clique. Elas também estão no menu ⋯ e nas ações rápidas (Ctrl+K).", "Ferramentas de microfone", "Mixagem e roteamento", "Configuração e rede", "Solução de problemas", "Desempenho", "Desempenho…", "Perfis de saída…", "Dispositivos reserva…",
     ]],
     ja: ["日本語", [
       "設定", "その他の操作", "入力", "出力", "シーン", "アプリ", "配信", "ミックス", "ミュート", "ソロ", "モノラル",
@@ -254,6 +259,7 @@
       "Discord ミュート中", "Discord スピーカーミュート中", "すべて", "配信開始", "配信終了", "マイクをミュート", "マイクのミュート解除",
       "離席中オン", "配信に復帰", "シーンを読み込み", "PC がスリープから復帰",
       "OBS Studio、Twitch チャット、Discord、Webhook、MQTT。", "自分のマイク",
+      "ミキシング", "リンクしたフェーダー、スムーズなフェード、話している間のダッキング。", "デバイスの復帰、スリープからの復帰、Windows のサウンド、出力プロファイルと代替デバイス。", "起動、言語、プライバシー、アップデート、バックアップ、パフォーマンス、診断。", "ツール", "Sleekmeeter のすべてのツールにワンクリックで。⋯ メニューとクイックアクション (Ctrl+K) にもあります。", "マイクツール", "ミキシングとルーティング", "セットアップとネットワーク", "トラブルシューティング", "パフォーマンス", "パフォーマンス…", "出力プロファイル…", "代替デバイス…",
     ]],
   };
 

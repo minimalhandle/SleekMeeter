@@ -1,10 +1,16 @@
 # Changelog
 
 ## 0.23.0-beta.3
-This test version makes the mixer lighter on your graphics card and CPU while it sits on screen behind a game or another window.
+This test version makes Sleekmeeter lighter on your graphics card, CPU and memory, and makes Settings easier to find your way around. Every tool now has a place in Settings.
 
 - **Meters while Sleekmeeter isn't in front:** when another window is in front, for example a game with the mixer on a second screen, the meters draw about 30 times a second instead of 60. Levels arrive 30 times a second, so you still see every one. As soon as you click back into Sleekmeeter, they draw 60 times a second again.
 - **Glowing meters cost much less:** in Halo, Glass, Neon, OLED, Overclock and Abyss, the soft glow above each meter is now drawn once and moved with the meter. Before, the graphics card worked out the glow again for every meter about 60 times a second. It looks the same as before.
+- **Steadier meters while you use other windows:** Sleekmeeter now asks Windows directly whether its windows are showing, instead of waiting for its own window to answer. A busy moment no longer holds up the meters and ducking.
+- **The volume overlay uses less memory:** while it's hidden, it keeps its memory low. With the overlay switched off in **Settings → Appearance & layout → Volume overlay**, it isn't loaded at all, which saves about 60 MB. Switch it back on and it's ready again within a few seconds.
+- **Less work while faders move:** while a fader, a fade or ducking is moving, the mixer only updates the names and buttons that actually changed.
+- **Hide the Game / Chat button:** **Settings → Appearance & layout → Mixer layout → Game / Chat button** can show it always (as before), only once Game / Chat is set up, or never. Game / Chat stays in the **⋯** menu and Quick Actions.
+- **Tools in Settings:** a new **Tools** category lists every tool with what it does and a button to open it: microphone tools, mixing and routing, set up and network, and troubleshooting. **Search settings…** now finds them too.
+- **Settings, reorganised:** **Mixer & devices** is now two categories. **Mixing** has linked fader groups, smooth fades and talk-over ducking. **Audio devices** has the device and sleep options, plus **Output profiles…** and **Device fallbacks…**. In **Microphone**, **Clean-up and plugins** (the noise removal engine and automatic level riding) now comes first and is open straight away. **Performance** has its own section in **System & backup** instead of a button under About.
 
 ## 0.23.0-beta.2
 This test version moves NVIDIA's mic clean-up into a helper of its own, so its memory is freed when you stop using it. Animated themes and the meters on fast screens also use less CPU.

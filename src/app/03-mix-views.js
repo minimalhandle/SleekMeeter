@@ -445,6 +445,7 @@ async function applyBalance(position, useMain = false) {
     if (JSON.stringify(settings.chatBalance) !== JSON.stringify(prefs)) {
       settings.chatBalance = prefs;
       saveSettings();
+      paintBalanceButton();
     }
   } catch (e) { $("#balanceApplied").textContent = String(e); fail(e); }
   finally {
@@ -502,6 +503,7 @@ $("#balanceAssign").addEventListener("click", async (e) => {
     settings.chatBalanceApps = { game: exes[0], chat: exes[1] };
     settings.chatBalance = prefs;
     await saveNow();
+    paintBalanceButton();
     status.textContent = `Game → ${devices[0].name} · Chat → ${devices[1].name}. If an app is still on its old device, restart its audio.`;
   } finally { button.disabled = false; }
 });

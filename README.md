@@ -19,13 +19,13 @@ A modern face for Voicemeeter Standard, Banana and Potato. Sleekmeeter sits on t
 - **VBAN network audio:** **⋯ → VBAN network audio…** sets up Voicemeeter's network streams, sends an output to another PC in one step, and sends Voicemeeter commands to a second PC (dual-PC streaming).
 - **Discord:** **Settings → Connected apps → Discord** sees who's talking in your voice channel, so ducking can turn the game down for friends; the Mute button can mute you in Discord too, and shortcuts switch Discord's mute and deafen. It needs a free Discord application of your own (the steps are in Settings).
 - **Webhooks and MQTT:** **Settings → Connected apps → Webhooks and MQTT** sends going live, mic muted, Be right back, scenes and more to webhooks, a Discord channel, or MQTT with Home Assistant discovery and optional commands, for an on-air light or home automation.
-- **Back from sleep:** the audio engine restarts by itself a few seconds after the PC wakes, so audio doesn't come back silent. **Settings → Mixer & devices → Audio devices**.
+- **Back from sleep:** the audio engine restarts by itself a few seconds after the PC wakes, so audio doesn't come back silent. **Settings → Audio devices**.
 - **Setup templates:** **⋯ → Setup templates…** applies ready-made routing (Gaming + Discord, Streamer + Discord, two-mic podcast, dual-PC, console + chat) with a preview of every change, and saves or opens shareable `.sleektemplate` files.
 - **Languages:** **Settings → System & backup → Language**: Deutsch, Français, Español, Português (Brasil) and 日本語 for the main window, menus and Settings headings. Add or correct words with a `lang\<code>.json` file (`{"English text": "translation"}`) in `%APPDATA%\Sleekmeeter` (or next to the portable exe).
 - **Much lighter on the GPU and CPU:** Theme motion is Off by default, theme effects pause while Sleekmeeter isn't the window in front, meters draw at most about 60–80 times a second, hidden windows free their memory, and device changes come from Windows instead of being checked every couple of seconds.
 - **CPU noise removal:** RNNoise speech clean-up that runs on any PC, the better pick while you game. Choose it as the **Noise removal engine** in **Settings → Microphone → Clean-up and plugins**.
 - **Automatic mic level riding:** keeps your speaking level steady as you move towards or away from the mic, without moving the fader. Same place, under **Automatic mic level riding**.
-- **Voice-aware ducking:** **Detect speech before turning audio down** in **Settings → Mixer & devices → Talk-over ducking**, so a cough or a keyboard doesn't duck your music.
+- **Voice-aware ducking:** **Detect speech before turning audio down** in **Settings → Mixing → Talk-over ducking**, so a cough or a keyboard doesn't duck your music.
 - **Partial scenes:** tick **Save selected controls only** when saving a scene to keep just some channels or some kinds of control.
 - **Move your complete setup:** **Export complete setup…** in **Settings → System & backup → Backups** saves settings, scenes, plugin state, Voicemeeter's setup and soundboard clips in one file, and the import previews it and maps devices first.
 - **My sound just cut out:** in Audio Event History and Check my setup, it says in plain words what changed in the last two minutes.
@@ -107,16 +107,16 @@ Open **Settings** with the gear button. Type in **Search settings…** to search
 | --- | --- | --- |
 | **Appearance & layout** | Appearance | 15 themes (**Show all 15 themes**) and **Theme motion** (Off, Subtle, Full) |
 | | Tray volume panel | Rows or Columns, size, opacity, channel icons, level meters, mute buttons, snap to the corner by the clock |
-| | Mixer layout | **Focused mixer**, show output names on the routing buttons, hide Solo/Mono (inputs) and Mono/EQ (outputs), show A4 and A5 (Potato), lock channel arrangement, **Show / hide all device names**, **Reset channel order**, **Reset the layout** |
+| | Mixer layout | **Focused mixer**, show output names on the routing buttons, hide Solo/Mono (inputs) and Mono/EQ (outputs), show A4 and A5 (Potato), lock channel arrangement, **Show / hide all device names**, **Reset channel order**, **Reset the layout**, when to show the **Game / Chat** button |
 | | Volume overlay | Show the overlay, which monitor, show level changes made while you're in another app |
-| **Mixer & devices** | Linked fader groups | Groups whose main faders move together (hold **Alt** to move one) |
+| **Mixing** | Linked fader groups | Groups whose main faders move together (hold **Alt** to move one) |
 | | Smooth fades | Fade instead of jumping; mute fade and scene fade times |
 | | Talk-over ducking | Trigger channels, Discord friends talking, how much and when to turn down, **Detect speech**, speech confidence, fade times |
-| | Audio devices | Restart the engine when a device comes back or after sleep (and how long to wait), **Keep Windows sound on Voicemeeter**, Bluetooth call-quality warning |
+| **Audio devices** | Audio devices | **Output profiles…**, **Device fallbacks…**, restart the engine when a device comes back or after sleep (and how long to wait), **Keep Windows sound on Voicemeeter**, Bluetooth call-quality warning |
 | **Microphone** | Your mic | Which channel is your mic (Discord's mute follows it; webhooks and MQTT report it) |
 | | Talking while muted | Show “You're muted” when you talk into a muted mic, which channel, how loud, also while push-to-talk is up |
+| | Clean-up and plugins (open by default) | Per mic: input format, **Noise removal engine** (NVIDIA or RNNoise on the CPU), strength, remove speaker bleed; **Automatic mic level riding**; VST3 plugins; **Export/Import chain…**; listen and compare |
 | | Mic Chain & levels | Clip warning (over 0 dB) for a channel, **Check my mic level…**, **Mic Chain…** |
-| | Clean-up and plugins | Per mic: input format, **Noise removal engine** (NVIDIA or RNNoise on the CPU), strength, remove speaker bleed; **Automatic mic level riding**; VST3 plugins; **Export/Import chain…**; listen and compare |
 | **Streaming** | Streamer mode | Show the Stream menu and pinned tools in the header |
 | | Stream mode: Be right back | What to mute, turn down and play, and the on-screen message |
 | | Going live | **Stream gets** (which output is the stream), silent/clipping stream warning, **Stream loudness** (LUFS target), **Go-live check** on stream start, **Music off stream** |
@@ -134,7 +134,9 @@ Open **Settings** with the gear button. Type in **Search settings…** to search
 | | Privacy | The optional anonymous user count |
 | | Updates | Check at start, **Check for updates**, **What's new**, test versions |
 | | Backups | **Save a backup…**, **Restore from a backup…**, **Export/Import complete setup…**, Voicemeeter backups |
+| | Performance | **Performance…**: Sleekmeeter's own CPU and memory, and anything that ran late |
 | | About | Version, **Check my setup**, **Open log file** |
+| **Tools** | Microphone tools, Mixing and routing, Set up and network, Troubleshooting | Every tool, what it does and a button to open it: Mic Chain, Mic coach, Hear yourself, Apps, Audio Flow, Output profiles, Device fallbacks, Scenes, Game / Chat, Personal / Stream mix, Listen to a mix, Setup guide, Setup templates, VBAN, Voicemeeter options, Check my setup, Crackle doctor, Audio Event History, Spectrum analyzer, Level history, Guided audio test, OBS audio tracks, Performance, Restart audio engine |
 
 Each channel has its own settings: click its icon.
 
@@ -215,7 +217,7 @@ On Banana and Standard, **Mix** opens **Your mix and your stream** instead: ways
 
 Use **Undo mixer change** in the toolbar or **Ctrl+Z** to reverse recent mixer fader, mute, and routing edits made in that window. A linked fader move or drag counts as one change. Undo skips an action if its affected controls have since changed.
 
-In **Settings → Mixer & devices → Linked fader groups**, add a group and choose its channels. Main faders in a group move by the same dB until one reaches its limit. Per-output input mixes are independent. Hold **Alt** when you start dragging or when using the wheel or fader keys to adjust just one member.
+In **Settings → Mixing → Linked fader groups**, add a group and choose its channels. Main faders in a group move by the same dB until one reaches its limit. Per-output input mixes are independent. Hold **Alt** when you start dragging or when using the wheel or fader keys to adjust just one member.
 
 Open **Game / Chat** beside the mixer inputs or in Potato's **Mix** window. Choose separate inputs and use **Set up game and chat apps** to assign the Windows apps and verify their playback paths. On Potato, send both inputs to the selected hardware listening output in Normal mode. The slider changes only that output's gain layers and shows the levels Voicemeeter reports. Standard and Banana use the main input faders, which affect all routes. The end stops put the opposite fader at minimum. **Restore centre** keeps independent fader edits and remembers the centre across restarts. On Potato, **Copy main levels to listening output** can recover levels left low by an older build. Save the assignments to use the optional pinned slider and shortcuts in **Controls & remote**.
 
@@ -229,13 +231,13 @@ Use **Cue in headphones** from the input’s **Sound** tab to hear the input bef
 
 **Settings → Connected apps → OBS Studio → Check audio tracks** reads the current OBS profile and shows which audio sources share the live, VOD and recording tracks. It flags overlapping capture paths for review.
 
-Mute fades out before it mutes, and unmute fades back in, so nothing clicks or jumps. Typed levels, double-click to 0 dB, volume shortcuts and scene changes glide too. Set the mute and scene fade times in **Settings → Mixer & devices → Smooth fades**, or turn fades off there. Dragging a fader is always direct.
+Mute fades out before it mutes, and unmute fades back in, so nothing clicks or jumps. Typed levels, double-click to 0 dB, volume shortcuts and scene changes glide too. Set the mute and scene fade times in **Settings → Mixing → Smooth fades**, or turn fades off there. Dragging a fader is always direct.
 
 A scene fades its levels first and then loads everything else (routing, devices, EQ). Scenes saved before 0.6 load straight away the first time; after that they fade as well.
 
 ### Talk-over ducking
 
-Turn other audio down while you talk, like a radio DJ. In **Settings → Mixer & devices → Talk-over ducking**, pick the channel that talks (usually your mic), the channels to turn down (music, game, desktop audio) and by how much. Under **Or when these talk** you can add more channels, such as Discord, so the game also turns down when a friend speaks. The **Starts at** slider lights up with your voice; put the knob just under your speaking level. When you stop talking, the channels fade back after the **Back after** time. Turn on **Detect speech before turning audio down** so only speech ducks, not a cough or your keyboard; set **Speech confidence**, and the attack, hold and release times. It needs Voicemeeter running at 48 kHz.
+Turn other audio down while you talk, like a radio DJ. In **Settings → Mixing → Talk-over ducking**, pick the channel that talks (usually your mic), the channels to turn down (music, game, desktop audio) and by how much. Under **Or when these talk** you can add more channels, such as Discord, so the game also turns down when a friend speaks. The **Starts at** slider lights up with your voice; put the knob just under your speaking level. When you stop talking, the channels fade back after the **Back after** time. Turn on **Detect speech before turning audio down** so only speech ducks, not a cough or your keyboard; set **Speech confidence**, and the attack, hold and release times. It needs Voicemeeter running at 48 kHz.
 
 A ducked channel shows **Ducking** on its meter. Its fader stays at your level, so you can still move it while ducked, and moving it anywhere else (Voicemeeter's own window, a MIDI controller) takes it out of ducking. You can also add a shortcut that turns ducking on or off.
 
@@ -245,11 +247,11 @@ On Banana and Potato, **Stream → Recorder** opens Voicemeeter's built-in recor
 
 ### Devices that come back
 
-Unplug USB headphones or let Bluetooth disconnect, and Voicemeeter often stays silent on that device after it comes back until you restart its audio engine. Sleekmeeter watches the devices Voicemeeter uses. When one of them comes back, it waits a couple of seconds for Windows to set it up, restarts the engine for you and shows a short message. Turn this off in **Settings → Mixer & devices → Audio devices**.
+Unplug USB headphones or let Bluetooth disconnect, and Voicemeeter often stays silent on that device after it comes back until you restart its audio engine. Sleekmeeter watches the devices Voicemeeter uses. When one of them comes back, it waits a couple of seconds for Windows to set it up, restarts the engine for you and shows a short message. Turn this off in **Settings → Audio devices**.
 
 ### Fix my audio
 
-Plug devices in, especially in a different order, and Windows may start playing sound straight to one of them instead of to Voicemeeter. Apps then skip the mixer and its channels go quiet. Sleekmeeter notices when Windows' sound output isn't one of Voicemeeter's inputs and shows a red **Fix my audio** button in the header and in **Check my setup**. One click switches Windows back to the Voicemeeter input it was using and restarts the audio engine. Turn on **Settings → Mixer & devices → Audio devices → Keep Windows sound on Voicemeeter** to have this happen by itself. Windows' device for calls is checked and switched too, so apps like Discord also go through the mixer.
+Plug devices in, especially in a different order, and Windows may start playing sound straight to one of them instead of to Voicemeeter. Apps then skip the mixer and its channels go quiet. Sleekmeeter notices when Windows' sound output isn't one of Voicemeeter's inputs and shows a red **Fix my audio** button in the header and in **Check my setup**. One click switches Windows back to the Voicemeeter input it was using and restarts the audio engine. Turn on **Settings → Audio devices → Keep Windows sound on Voicemeeter** to have this happen by itself. Windows' device for calls is checked and switched too, so apps like Discord also go through the mixer.
 
 ### Crackle doctor
 
@@ -265,7 +267,7 @@ Nothing changes until you press a button. **Check my setup** shows the crackle d
 
 ### Bluetooth headset warning
 
-A Bluetooth headset can't play stereo and use its mic at the same time. As soon as an app opens the headset's mic (Discord, a game's voice chat, a browser tab, even a Voicemeeter input), Windows switches the headset to its hands-free call mode, which sounds mono and muffled. Sleekmeeter notices, and says which app did it on the overlay, in the mixer and in **Audio Event History**. The crackle doctor then explains how to fix it: choose another mic in that app, or switch off the headset's Hands-Free service in Windows' Bluetooth settings. Sleekmeeter only watches; it never closes the app or changes the device. Turn the warning off in **Settings → Mixer & devices → Audio devices**. Headsets with their own USB dongle look like any USB headset to Windows, so they aren't covered.
+A Bluetooth headset can't play stereo and use its mic at the same time. As soon as an app opens the headset's mic (Discord, a game's voice chat, a browser tab, even a Voicemeeter input), Windows switches the headset to its hands-free call mode, which sounds mono and muffled. Sleekmeeter notices, and says which app did it on the overlay, in the mixer and in **Audio Event History**. The crackle doctor then explains how to fix it: choose another mic in that app, or switch off the headset's Hands-Free service in Windows' Bluetooth settings. Sleekmeeter only watches; it never closes the app or changes the device. Turn the warning off in **Settings → Audio devices**. Headsets with their own USB dongle look like any USB headset to Windows, so they aren't covered.
 
 ### Privacy and the user count
 

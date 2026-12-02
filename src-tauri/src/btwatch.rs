@@ -8,7 +8,7 @@
 //! Every few seconds Sleekmeeter looks at the mics of Windows' Bluetooth audio devices, and when
 //! an app starts using one it says which app did it, on the overlay and in Audio Event History,
 //! and the crackle doctor shows it with what to do. It only reads; it never closes the app or
-//! changes the device. Settings → Mixer & devices can switch the warning off ("btWarn").
+//! changes the device. Settings → Audio devices can switch the warning off ("btWarn").
 
 use crate::LockExt;
 
