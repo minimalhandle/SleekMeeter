@@ -1,5 +1,78 @@
 # Changelog
 
+## 0.22.0
+Everything since 0.21.3. Sleekmeeter is now much lighter on your GPU and CPU, and adds a spectrum analyzer, VBAN network audio, Discord, webhooks and MQTT, setup templates, CPU noise removal, six new themes and Stream Deck plugin 0.22.0.0.
+
+**New tools**
+- **Spectrum analyzer:** **⋯ → Spectrum analyzer…** shows live which frequencies make up a Voicemeeter output, a mic or anything a playback device plays, from 20 Hz to 20 kHz. It has peak hold, **Freeze**, and shows the frequency and level under the pointer. Use it to find hum, rumble, boom and harsh S sounds. It only listens while it's open, and nothing is recorded.
+- **VBAN network audio:** **⋯ → VBAN network audio…** lists Voicemeeter's incoming and outgoing VBAN streams. You can switch them on, rename them, and set their address, port, sample rate and which input or output they use. **Quick setup** sends an output to another PC (or receives one) in one step. **Control another PC** sends Voicemeeter commands to a second PC, and saved commands can run from a shortcut, MIDI, the Stream Deck or MQTT (action **Send a VBAN command**).
+- **Setup templates:** **⋯ → Setup templates…** has ready-made routing for Gaming + Discord, Streamer + Discord, a podcast with two mics, the gaming PC of a dual-PC stream, and a console with PC chat. You pick which of your channels plays each part and see every change before it's made. Your Voicemeeter setup is backed up first. **Save as a template…** saves your own routing, names, levels, icons and colours (never your devices) as a small file to share, and **Open a template file…** applies one someone shared.
+- **Back from sleep:** a few seconds after the PC wakes from sleep or hibernation, Sleekmeeter restarts Voicemeeter's audio engine, so audio doesn't come back silent or crackly. If **Keep Windows sound on Voicemeeter** is on, it also puts Windows' sound back on Voicemeeter. This is on by default. Change it or the wait time in **Settings → Mixer & devices → Audio devices**.
+- **My sound just cut out:** this button in **Audio Event History** (and in **Check my setup**) explains in plain words what changed in the last two minutes, for example an app moved, a device switched, Voicemeeter restarted or a Bluetooth headset dropped to call quality. If nothing changed, it says so and offers the Crackle doctor.
+- **Move your complete setup:** **Export complete setup…** in **Settings → System & backup → Backups** saves your settings, scenes, plugin state and presets, Voicemeeter's current setup and soundboard clips in one file. **Import complete setup…** shows what's compatible and lets you map devices before anything changes. It also keeps a backup to go back to. Shortcuts, automatic scene rules, plugins and remote controls stay off until you turn them on.
+- **Partial scenes:** when you save a scene, tick **Save selected controls only** to keep just some channels and some kinds of control: levels, mutes, routes or mic processing. Loading it changes only those, and the preview shows exactly what will change. Existing scenes still restore your whole setup.
+- **Languages:** **Settings → System & backup → Language** shows the main window, menus and Settings headings in Deutsch, Français, Español, Português (Brasil) or 日本語, or follows Windows. Anything not yet translated stays in English. A `lang\<code>.json` file next to your settings adds or corrects words.
+
+**Connected apps**
+- **Connected apps:** a new Settings category holds **OBS Studio**, **Twitch chat commands**, **Discord**, and **Webhooks and MQTT**.
+- **Discord:** **Settings → Connected apps → Discord** links to the Discord app on this PC. Discord requires a Discord application of your own, and the steps are in Settings. Once linked, Sleekmeeter sees your voice channel, who's talking, and whether you're muted or deafened. Talk-over ducking can turn the game down while a friend talks, your mic's Mute button can mute you in Discord too, and a header badge shows when Discord has you muted or deafened. Shortcuts, MIDI and the Stream Deck can switch Discord's mute and deafen.
+- **Webhooks and MQTT:** **Settings → Connected apps → Webhooks and MQTT** can tell other apps and devices when you go live or stop, start or stop recording, mute or unmute your mic, start or end Be right back, load a scene, join Discord voice, or when the PC wakes up. It sends these as webhooks (JSON, or a message for a Discord channel) and as retained MQTT topics. Home Assistant finds Sleekmeeter's sensors by itself. With **Accept commands** on, it can mute your mic, switch Be right back or run any shortcut action. This is handy for an on-air light.
+- **Your mic:** a single **Your mic** choice at the top of **Settings → Microphone** sets which channel Discord's mute follows and which one webhooks and MQTT report.
+- **OBS link waits quietly:** while OBS isn't open on this PC, Sleekmeeter waits for it instead of trying every 3 seconds. If OBS doesn't answer, it slows down to trying once a minute.
+- The Discord client secret and sign-in, webhook addresses and the MQTT password are never put in a settings backup or a complete setup export.
+
+**Mic and ducking**
+- **CPU noise removal:** **Settings → Microphone → Clean-up and plugins** now offers a **Noise removal engine**. **CPU · RNNoise** works on any PC, needs no NVIDIA card or download, uses very little, and is the better pick while you game. It's the default for new mics. **NVIDIA RTX** is still there. Strength works with both, and **Hold to hear it without** stays in sync. Needs Voicemeeter at 48 kHz.
+- **Automatic mic level riding:** in the same place, this keeps your speaking level steady as you lean in or away from the mic, without moving the fader. It only adjusts while you talk, stays within the target, maximum boost, maximum reduction and speed you set, and works before your plugins. Needs 48 kHz.
+- **Voice-aware ducking:** turn on **Detect speech before turning audio down** in **Settings → Mixer & devices → Talk-over ducking**, so a cough or your keyboard doesn't duck your music. You can set **Speech confidence** and the fade-down, hold and fade-back times. If speech detection isn't available, ducking lets go rather than guessing. Ducking can also start when a friend talks in your Discord voice channel.
+- **Less mic delay with NVIDIA's clean-up:** Sleekmeeter now holds back 2 ms instead of 6 ms for timing on mics without plugins. It still holds back more by itself if audio ever drops out, and mics with plugins keep 6 ms.
+- **Settings shows the real delay:** NVIDIA's AI holds the sound back about 70 ms by itself, which Settings didn't count before. It now includes that and suggests CPU noise removal, which adds much less.
+- When mic clean-up needs 48 kHz but your Main output (A1) isn't running, the message now says to check A1 instead of sending you to Voicemeeter's sample rate setting.
+
+**Apps and routing**
+- **Discord voice follows drag-and-drop:** dragging Discord onto a mixer input now moves its voice and call audio too, not just its other sounds, so friends come out of the channel you dropped it on. For this to work, leave Discord's own **Output Device** on **Windows Default**.
+- **The apps tray shows where a dropped app plays:** after you drop an app onto a channel, Sleekmeeter checks with Windows. It tells you whether the app is now playing through that channel, waiting for the app to play sound, or still playing on another device. An **Undo** button puts its previous assignment back. These messages now sit above the apps tray instead of behind it.
+- **Check audio route:** click or right-click an app in the apps tray and choose **Check audio route** to open **Apps → Audio Flow** with that app selected. It shows where the app is set to play next to where Windows is actually playing it.
+- **Saved assignments follow live playback:** **Audio Flow** and **Saved assignments** now go by the sound an app is playing right now, not by old sessions left on a device it used before. They tell you when Windows is still playing an app on another device, or playing it there as well. **Put it back** moves the app back to where you assigned it.
+- **Move assignments when a channel's device changes:** if an input you've assigned apps to gets a different device, **Saved assignments** says so, and **Move assignments to new device** moves all its apps across in one go. Until you do, their chips in the apps tray show **Device changed**.
+- **App routes apply the moment an app opens sound**, instead of up to 3 seconds later, and without starting PowerShell each time.
+- Fixed: routed apps (such as VLC sent to a cable) cutting out for a moment about a second after they started playing. Sleekmeeter now leaves an app alone when Windows already has it on the right device.
+- Fixed: a route Windows refused being retried every 3 seconds forever.
+- **Cleaner channel tops:** the app-list button no longer sits on the corner of every channel that has apps routed to it. Hovering a channel still shows its apps, and the button to keep the list open appears only while you hover over the channel or tab into it.
+
+**Settings and menus**
+- **Settings, reorganised:** **Your mic** and **Talking while muted** are now in **Microphone**. **Talking while muted** moved there from Going live because it helps in calls too. **Channel buttons**, **Extra outputs** and **Channel arrangement** are now one **Mixer layout** section in **Appearance & layout**, with **Focused mixer**, **Show / hide all device names**, **Reset channel order** and **Reset the layout** beside them. **Backup and layout** is now **Backups**, and **Language** is in **System & backup**. Nothing was removed, and search finds everything where it now lives.
+- **Tidier ⋯ menu:** **Set up** (Setup guide, Setup templates, VBAN) is now separate from **Audio troubleshooting**, which gains **Spectrum analyzer…**. Settings no longer repeats tools that live elsewhere (Game / Chat balance, Personal / Stream mix, Device fallbacks, Guided audio test). You'll find them, and many more tools, in **Quick Actions** (Ctrl+K).
+- **Clear all solos** is now a header button that appears only while an input is soloed. Level history's on/off switch is now at the top of the **Level history** window, and both Mic Chain buttons are called **Mic Chain…**.
+- Talk-over ducking settings now ask who talks first and put the speech check last. The two options that restart the audio engine sit together.
+- **Sleekmeeter Remote: Who can connect:** choose phones and tablets on this network, this PC only, or the network but only this PC while Windows calls the network Public. Connections from outside your own network are always refused, and Sleekmeeter warns you when Windows calls your network Public.
+- **The updater understands test versions**, so a test version moves on to the full release when it's out.
+
+**Themes**
+- **Six new themes:** **Graphite** (calm, modern charcoal, now the default), **Halo** (an eclipse ring over near-black, smoked-glass cards and fader caps that are rings of light), **Abyss** (the deep sea at night, with meters that glow in each channel's colour and marine snow drifting down), **Nordic** (sage wool-felt channels, linen keys and oak knobs), **Aero** (glossy glass over a bright sky and green hills) and **Riso** (a risograph-printed zine with halftone meters and sticker faders). Each comes with its own logo, mini mode, tray panel and volume overlay look.
+- **Remade themes:** **OLED black** is pure black with a single hairline around each channel that lights up in the channel's colour. **Glass** is brighter and more colourful. **Overclock** has carbon fibre and RGB light pipes. **Neon** is now neon signs on a brick wall with warm sign-coloured meters, and its signs dim to bare tubes while Sleekmeeter isn't the window in front.
+- **Retired themes:** Console, Peaches & Cream, Greenhouse, Cassette, Darkroom and Groovy are gone, and anyone using one moves to the closest theme. Console goes to Graphite, Peaches & Cream to Bubblegum, Greenhouse, Cassette and Groovy to Nordic, and Darkroom to Riso. There are 15 themes in all.
+- **Easier-to-read themes:** a channel name a little too long for its strip now shrinks slightly before it's cut short. Arcade's B1 no longer looks like D1, and Block has a clear 0 dB mark. Fixed text you couldn't read: the Sleekmeeter Remote addresses and bus tags in Block, "Connected to OBS" on light themes, and white text on pale pressed keys in Transit.
+
+**Lighter on the GPU and CPU**
+- **Theme motion is Off by default.** If you had already picked Subtle or Full, you keep it. Subtle now only uses cheap effects, and effects that redraw every frame (Glass's spinning rim, Transit's trains, OLED's sweep, Neon's floor, Terminal's scanline) are Full only.
+- **Theme effects pause while Sleekmeeter isn't the window in front**, so a game or stream gets the GPU. The meters keep moving.
+- **Meters draw at most about 60–80 times a second**, even on 144 Hz and faster screens, and stop drawing while the window is hidden. The "online" light only pulses with Full motion, and the tray volume panel is only see-through when its Opacity is below 100%.
+- **Hidden windows free their memory:** the mixer and the tray panel close 20 seconds after you hide them and open again in about a second.
+- **Quieter in the background:** with every window hidden, Sleekmeeter checks Voicemeeter 10 times a second instead of 30. Device changes now come from Windows instead of Sleekmeeter re-reading every device every couple of seconds.
+
+**Stream Deck (plugin 0.22.0.0)**
+- **New keys:** **Discord mute** (or deafen), the **Go-live check** (shows ALL GOOD, what to check, or ON AIR while OBS streams), **Stream loudness** in LUFS against your target, **Theme**, and **Fix my audio** or a plain engine restart.
+- **Load scene** can go to the **Next** or **Previous** scene, and lights up while its scene is loaded. The **Mute mic** key flashes while you talk into a muted mic.
+- **Ducking dial:** a new dial sets how far talk-over ducking turns things down. Press it to switch ducking on or off.
+- Hold a channel dial down while you turn it for fine 0.1 dB steps. Its press now happens when you let go, and only if you didn't turn it.
+- To get these, install the plugin again from **Settings → Controls & remote → Stream Deck**.
+
+**Reliability**
+- **Settings can no longer be wiped by a crash or power cut during a save.** The previous good copy is kept as `settings.last-good.json`. A damaged `settings.json` is kept under a new name, and the last good settings are used instead of the defaults.
+- A crash in one background job no longer takes the whole app down with it.
+- The Windows folder picker and the default-output fix no longer start PowerShell.
+
 ## 0.22.0-beta.6
 - **Discord voice follows drag-and-drop:** dragging Discord onto a mixer input now moves its voice and call audio too (Windows' communications route), not just its other sound, so friends come out of the channel you dropped it on. Leave Discord's own **Output Device** on **Windows Default** for this to work.
 - **Apps tray shows where a dropped app plays:** after you drop an app onto a channel, Sleekmeeter checks with Windows and tells you whether it's now playing through that channel, waiting for the app to play sound, or still playing on another device. An **Undo** button puts its previous assignment back. These messages now appear above the apps tray instead of behind it.
