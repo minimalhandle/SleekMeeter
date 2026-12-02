@@ -82,7 +82,14 @@ pub struct Api {
     layer_state: std::sync::Mutex<
         std::collections::HashMap<usize, (crate::layers::Strip, std::time::Instant)>,
     >,
+    /// Every channel's name and device name, as the snapshot last read them. Reading them is
+    /// text from Voicemeeter, about twenty calls, and they rarely change, so the snapshot
+    /// reuses them for up to NAMES_FOR. A name or device Sleekmeeter writes clears this at
+    /// once (set_string, script); one changed in Voicemeeter's own window shows within a second.
+    names: std::sync::Mutex<Option<(std::time::Instant, i32, Vec<(String, String)>)>>,
 }
+
+const NAMES_FOR: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// Strip/bus counts for each Voicemeeter edition (from VoicemeeterRemote.h).
 #[derive(Clone, Copy, Debug)]
@@ -238,6 +245,7 @@ impl Api {
                 set_string_w,
                 set_script,
                 layer_state: Default::default(),
+                names: Default::default(),
             })
         }
     }
@@ -434,6 +442,7 @@ impl Api {
     }
 
     pub fn set_string(&self, name: &str, value: &str) -> Result<(), String> {
+        self.forget_names();
         let n = cstr(name)?;
         let w = wide(value);
         match unsafe { (self.set_string_w)(n.as_ptr(), w.as_ptr()) } {
@@ -449,6 +458,9 @@ impl Api {
             return Ok(());
         }
         let lines = self.with_layers(lines);
+        if lines.iter().any(|l| l.contains("Label") || l.contains("device") || l.contains("Command")) {
+            self.forget_names();
+        }
         let text = cstr(&lines.join("\n"))?;
         match unsafe { (self.set_script)(text.as_ptr()) } {
             0 => Ok(()),
@@ -598,9 +610,41 @@ impl Api {
     }
 
     /// Full mixer snapshot in the shape the UI expects.
+    /// Names and device names may be read again on the next snapshot.
+    pub fn forget_names(&self) {
+        *self.names.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+
+    /// (label, device name) for every strip, then every bus: reused for up to NAMES_FOR.
+    fn names(&self, edition: i32, l: &Layout) -> Vec<(String, String)> {
+        let mut cache = self.names.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((at, ed, names)) = cache.as_ref() {
+            if *ed == edition && at.elapsed() < NAMES_FOR {
+                return names.clone();
+            }
+        }
+        let read = |prefix: &str, i: usize, hw: bool| {
+            (
+                self.get_string(&format!("{prefix}[{i}].Label")).unwrap_or_default(),
+                if hw {
+                    self.get_string(&format!("{prefix}[{i}].device.name")).unwrap_or_default()
+                } else {
+                    String::new()
+                },
+            )
+        };
+        let names: Vec<(String, String)> = (0..l.strips())
+            .map(|i| read("Strip", i, i < l.hw_strips))
+            .chain((0..l.buses()).map(|j| read("Bus", j, j < l.hw_buses)))
+            .collect();
+        *cache = Some((std::time::Instant::now(), edition, names.clone()));
+        names
+    }
+
     pub fn snapshot(&self, edition: i32) -> Value {
         let l = Layout::for_edition(edition);
         let round = |v: Option<f32>| (v.unwrap_or(0.0) * 100.0).round() / 100.0;
+        let names = self.names(edition, &l);
 
         let strips: Vec<Value> = (0..l.strips())
             .map(|i| {
@@ -614,8 +658,8 @@ impl Api {
                     (1..=3).map(|k| round(self.get_float(&p(&format!("EQGain{k}"))))).collect()
                 };
                 json!({
-                    "label": self.get_string(&p("Label")).unwrap_or_default(),
-                    "device": if hw { self.get_string(&p("device.name")).unwrap_or_default() } else { String::new() },
+                    "label": names[i].0,
+                    "device": names[i].1,
                     "gain": round(self.get_float(&p("Gain"))),
                     "mute": self.get_bool(&p("Mute")),
                     "solo": self.get_bool(&p("Solo")),
@@ -640,10 +684,9 @@ impl Api {
         let buses: Vec<Value> = (0..l.buses())
             .map(|j| {
                 let p = |k: &str| format!("Bus[{j}].{k}");
-                let hw = j < l.hw_buses;
                 json!({
-                    "label": self.get_string(&p("Label")).unwrap_or_default(),
-                    "device": if hw { self.get_string(&p("device.name")).unwrap_or_default() } else { String::new() },
+                    "label": names[l.strips() + j].0,
+                    "device": names[l.strips() + j].1,
                     "gain": round(self.get_float(&p("Gain"))),
                     "mute": self.get_bool(&p("Mute")),
                     "mono": self.get_bool(&p("Mono")),

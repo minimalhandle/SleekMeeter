@@ -389,7 +389,10 @@ body.hide-solo-mono .strip .modes .tog:not([aria-pressed="true"]) { visibility: 
 }
 .meter .pk { position: absolute; inset: 0; transform: translateY(100%); opacity: 0; will-change: transform; }
 .meter .pk i { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: #fff; }
-.muted .meter .lit { filter: saturate(0) brightness(.75); }
+/* Muted meters are greyed on the lit LEDs themselves (.lit b), which never change, so the
+   graphics card can reuse the result. On .lit, whose child slides every frame, it had to be
+   worked out again on every frame. Themes below grey theirs the same way. */
+.muted .meter .lit b { filter: saturate(0) brightness(.75); }
 /* A soft glow just past the lit edge, for themes that switch it on (themes.css sets --glow-c and
    --glow-r). It moves with the lit window, transform only, so it is drawn once. A drop-shadow
    filter on .lit had the GPU blur every meter again on every frame. */

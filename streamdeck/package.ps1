@@ -2,18 +2,35 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 
 # Zip entries use forward slashes and keep the source folder as the top level.
+# The package is reproducible: entries in a fixed (ordinal) order, each with the same fixed
+# date, so the same files always make the same bytes. If nothing changed, the existing package
+# is left alone, so building a release doesn't leave it showing as changed in git.
 function New-Package($source, $destination) {
     # Use a unique intermediate filename so a failed build keeps the previous installer.
     $temporary = Join-Path $PSScriptRoot ('package-' + [guid]::NewGuid().ToString('N') + '.zip')
     $parent = Split-Path -Parent $source
+    $stamp = [DateTimeOffset]::new(2026, 1, 1, 0, 0, 0, [TimeSpan]::Zero)
+    $sorted = [Collections.Generic.List[object]]::new()
+    foreach ($file in Get-ChildItem -LiteralPath $source -Recurse -File) {
+        $sorted.Add([pscustomobject]@{ Path = $file.FullName; Entry = $file.FullName.Substring($parent.Length + 1).Replace('\', '/') })
+    }
+    $sorted.Sort([Comparison[object]] { param($a, $b) [string]::CompareOrdinal($a.Entry, $b.Entry) })
     $zip = [IO.Compression.ZipFile]::Open($temporary, 'Create')
     try {
-        foreach ($file in Get-ChildItem -LiteralPath $source -Recurse -File) {
-            $entry = $file.FullName.Substring($parent.Length + 1).Replace('\', '/')
-            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, $entry)
+        foreach ($file in $sorted) {
+            $entry = $zip.CreateEntry($file.Entry, [IO.Compression.CompressionLevel]::Optimal)
+            $entry.LastWriteTime = $stamp
+            $out = $entry.Open()
+            $in = [IO.File]::OpenRead($file.Path)
+            try { $in.CopyTo($out) } finally { $in.Dispose(); $out.Dispose() }
         }
     } finally {
         $zip.Dispose()
+    }
+    if ((Test-Path -LiteralPath $destination) -and
+        (Get-FileHash -LiteralPath $temporary).Hash -eq (Get-FileHash -LiteralPath $destination).Hash) {
+        Remove-Item -LiteralPath $temporary -Force
+        return
     }
     Move-Item -LiteralPath $temporary -Destination $destination -Force
 }

@@ -1379,6 +1379,13 @@ fn on_screen(h: isize) -> bool {
     h != 0 && unsafe { IsWindowVisible(h as _) != 0 && IsIconic(h as _) == 0 }
 }
 
+/// Shown, even if minimised. A closed window's handle counts as not shown.
+#[cfg(windows)]
+fn shown_at_all(h: isize) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::IsWindowVisible;
+    h != 0 && unsafe { IsWindowVisible(h as _) != 0 }
+}
+
 /// The window the person is using right now.
 #[cfg(windows)]
 fn is_foreground(h: isize) -> bool {
@@ -1394,6 +1401,11 @@ fn on_screen(h: isize) -> bool {
 #[cfg(not(windows))]
 fn is_foreground(_h: isize) -> bool {
     false
+}
+
+#[cfg(not(windows))]
+fn shown_at_all(h: isize) -> bool {
+    h != 0
 }
 
 /// The volume overlay stays loaded so it can appear at once. While it's hidden, WebView2 is
@@ -1480,7 +1492,11 @@ static MICFX_SENT: Mutex<Value> = Mutex::new(Value::Null);
 /// ducking. Each is guarded: a crash in one is logged and the others carry on.
 fn spawn_background_jobs(app: AppHandle, api: Arc<Api>) {
     std::thread::spawn(move || {
-        let tick = Duration::from_millis(50);
+        // Every 100 ms while Voicemeeter is connected: the setup watch works in 100 ms steps
+        // and nothing here needs more. Without Voicemeeter only upkeep is left, so every
+        // 500 ms, unless the overlay or Voicemeeter's window is waiting to be hidden.
+        let busy_tick = Duration::from_millis(100);
+        let idle_tick = Duration::from_millis(500);
         let mut apps_seen = (routing::session_changes(), devnotify::now());
         let mut apps_sent = Instant::now();
         let mut micfx_at = Instant::now();
@@ -1529,6 +1545,12 @@ fn spawn_background_jobs(app: AppHandle, api: Arc<Api>) {
             }
 
             laps.finish("Background jobs", Duration::from_millis(100));
+            let timed = {
+                let vm = app.state::<Vm>();
+                let osd = vm.osd_until.locked().is_some();
+                osd || vm.hide_vm_until.locked().is_some()
+            };
+            let tick = if connected || timed { busy_tick } else { idle_tick };
             if let Some(rest) = tick.checked_sub(started.elapsed()) {
                 std::thread::sleep(rest);
             }
@@ -1654,13 +1676,18 @@ fn spawn_window_janitor(app: AppHandle) {
         loop {
             std::thread::sleep(FREE_CHECK_EVERY);
             reconcile_osd(&app);
+            // Asked of Windows directly (window_handles), so the janitor doesn't wait on the UI
+            // thread either.
+            let handles = window_handles(&app);
             for (k, label) in ["main", FLYOUT].into_iter().enumerate() {
                 let Some(w) = app.get_webview_window(label) else {
                     hidden_since[k] = None;
                     continue;
                 };
-                // Minimized windows are left alone: they're expected back at once.
-                let hidden = !w.is_visible().unwrap_or(true);
+                // Minimized windows are left alone: they're expected back at once. A window
+                // whose handle isn't known yet counts as shown until it is.
+                let h = handles[k];
+                let hidden = h != 0 && !shown_at_all(h);
                 let keep = label == "main" && main_needed_hidden(&app);
                 if !hidden || keep {
                     hidden_since[k] = None;
