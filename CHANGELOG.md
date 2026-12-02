@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.0-beta.3
+This test version makes the mixer lighter on your graphics card and CPU while it sits on screen behind a game or another window.
+
+- **Meters while Sleekmeeter isn't in front:** when another window is in front, for example a game with the mixer on a second screen, the meters draw about 30 times a second instead of 60. Levels arrive 30 times a second, so you still see every one. As soon as you click back into Sleekmeeter, they draw 60 times a second again.
+- **Glowing meters cost much less:** in Halo, Glass, Neon, OLED, Overclock and Abyss, the soft glow above each meter is now drawn once and moved with the meter. Before, the graphics card worked out the glow again for every meter about 60 times a second. It looks the same as before.
+
 ## 0.23.0-beta.2
 This test version moves NVIDIA's mic clean-up into a helper of its own, so its memory is freed when you stop using it. Animated themes and the meters on fast screens also use less CPU.
 

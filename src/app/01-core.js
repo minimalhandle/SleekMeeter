@@ -346,7 +346,7 @@ function makeFader(el, ch) {
   ch.faders.push(el);
   ch.carriers.push({ el: $(".carrier", el), h: horizontal });
   const meters = [$(".meter.l", el), $(".meter.r", el)];
-  ch.meterEls.push({ lit: meters.map((m) => $(".lit", m)), led: meters.map((m) => $(".lit b", m)), pk: meters.map((m) => $(".pk", m)), h: horizontal, mini: !!el.closest(".mini-row") });
+  ch.meterEls.push({ lit: meters.map((m) => $(".lit", m)), led: meters.map((m) => $(".lit b", m)), pk: meters.map((m) => $(".pk", m)), glow: meters.map((m) => $(".glow", m)), h: horizontal, mini: !!el.closest(".mini-row") });
 
   let start = 0, startPos = 0, span = 1;
   const posAt = (e, r) => horizontal ? (e.clientX - r.left) / span : (r.bottom - e.clientY) / span;
@@ -1081,9 +1081,17 @@ let lastMeterView = "";
 const writeMeter = (ch, c, p, pk, mini) => {
   const off = ((1 - p) * 100).toFixed(2);
   const opacity = pk > 0.01 ? "1" : "0";
+  const lit = p > 0.005 ? "1" : "0";
   for (const v of ch.meterEls) {
     if (v.mini !== mini) continue;
-    v.lit[c].style.transform = v.h ? `translateX(-${off}%)` : `translateY(${off}%)`;
+    const slide = v.h ? `translateX(-${off}%)` : `translateY(${off}%)`;
+    v.lit[c].style.transform = slide;
+    // The glow (glowing themes only) rides on the lit edge; nothing lit, no glow.
+    const g = v.glow[c];
+    if (g) {
+      g.style.transform = slide;
+      if (g.style.opacity !== lit) g.style.opacity = lit;
+    }
     v.led[c].style.transform = v.h ? `translateX(${off}%)` : `translateY(-${off}%)`;
     v.pk[c].style.transform = v.h ? `translateX(${(pk * 100).toFixed(2)}%)` : `translateY(${((1 - pk) * 100).toFixed(2)}%)`;
     if (v.pk[c].style.opacity !== opacity) v.pk[c].style.opacity = opacity;
@@ -1098,14 +1106,17 @@ function wakeMeters() {
 // next frame is asked for only once it's nearly due: every frame asked for makes the browser do
 // its whole frame work (style, layers) even when nothing is drawn, 240 times a second on a
 // 240 Hz screen.
-const DRAW_EVERY_MS = 16;
+// While Sleekmeeter isn't the window in front (body.is-idle, 15-start.js), for example on a second
+// screen during a game, about 30 draws a second: one per levels update, at half the GPU and CPU.
+const DRAW_EVERY_MS = 16, IDLE_DRAW_EVERY_MS = 33;
+const drawEvery = () => (document.body.classList.contains("is-idle") ? IDLE_DRAW_EVERY_MS : DRAW_EVERY_MS);
 function nextFrame() {
-  const wait = DRAW_EVERY_MS - (performance.now() - lastT) - 3;
+  const wait = drawEvery() - (performance.now() - lastT) - 3;
   if (wait > 1) setTimeout(() => requestAnimationFrame(frame), wait);
   else requestAnimationFrame(frame);
 }
 function frame(t) {
-  if (t - lastT < 12) { nextFrame(); return; }
+  if (t - lastT < drawEvery() - 4) { nextFrame(); return; }
   // Hidden in the tray: nothing to draw. The next levels to arrive wake the loop again.
   if (document.hidden) { running = false; return; }
   const dt = Math.min(0.1, (t - lastT) / 1000); lastT = t;

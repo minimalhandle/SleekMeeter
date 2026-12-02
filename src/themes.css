@@ -224,7 +224,6 @@ body[data-theme="neon"] {
 [data-theme="neon"] .fader { grid-template-columns: 34px 20px 44px; }
 [data-theme="neon"] .well { background: #05030b; border-radius: 2px; box-shadow: 0 0 0 1px #2a1f55; gap: 4px; padding: calc(var(--cap-h) / 2) 4px; }
 [data-theme="neon"] .meter { border-radius: 0; -webkit-mask: repeating-linear-gradient(to top, #000 0 5px, transparent 5px 7px); mask: repeating-linear-gradient(to top, #000 0 5px, transparent 5px 7px); }
-[data-theme="neon"] .meter .lit { filter: drop-shadow(0 0 3px currentColor); }
 [data-theme="neon"] .groove {
   width: 3px; margin-left: -1.5px; border-radius: 0; top: 0; bottom: 0;
   background: linear-gradient(to top, var(--acc) calc(var(--cap-h) / 2 + (100% - var(--cap-h)) * var(--p, .8)), #2a1f55 0);
@@ -901,7 +900,6 @@ body:not([data-theme-motion="off"]) :is(.btn, .route, .tog):active { transform: 
 /* Meters and faders. */
 :root body[data-theme="glass"] .strip .well { background: var(--well); border-radius: 999px; box-shadow: inset 0 1px 2px #0004, inset 0 -1px 0 #ffffff26; }
 :root body[data-theme="glass"] .strip .meter { -webkit-mask: none; mask: none; border-radius: 999px; }
-:root body[data-theme="glass"] .meter .lit { filter: drop-shadow(0 0 4px #3dffb088); }
 :root body[data-theme="glass"] .fader .groove { width: 8px; margin-left: -4px; border-radius: 999px; border: 0;
   background: linear-gradient(to top, var(--acc), color-mix(in srgb, var(--acc) 45%, #fff) calc(var(--p, 0) * 100%), var(--track) 0);
   box-shadow: inset 0 1px 2px #0006, inset 0 -1px 0 #ffffff30, 0 0 12px color-mix(in srgb, var(--acc) 45%, transparent); }
@@ -1582,7 +1580,6 @@ body:not([data-theme="arcade"], [data-theme="bubblegum"], [data-theme="abyss"], 
 :root body[data-theme="halo"] .meter .unlit { background: #ffffff0a; }
 :root body[data-theme="halo"] .meter .lit b { background: linear-gradient(to top, #2fa6ff, #7c5cff var(--p-zero), #ff4fd8); }
 :root body[data-theme="halo"] .fader.h .meter .lit b { background: linear-gradient(to right, #2fa6ff, #7c5cff var(--p-zero), #ff4fd8); }
-:root body[data-theme="halo"] .meter .lit { filter: drop-shadow(0 0 5px #7c5cffaa); }
 :root body[data-theme="halo"] .meter .pk i { background: #fff; box-shadow: 0 0 8px #fff; height: 2px; border-radius: 1px; }
 /* Fader: a glowing line in the channel's colour, and a bright bead with a halo. */
 :root body[data-theme="halo"] .fader .groove {
@@ -1818,7 +1815,7 @@ body:not([data-theme="arcade"], [data-theme="bubblegum"], [data-theme="abyss"], 
   --led-g-off: color-mix(in srgb, var(--acc) 9%, #000); --led-y-off: color-mix(in srgb, var(--acc) 6%, #0c0c0c); --led-r-off: #14040a;
 }
 :root body[data-theme="oled"] .strip .meter { -webkit-mask: repeating-linear-gradient(to top, #000 0 2px, transparent 2px 3px); mask: repeating-linear-gradient(to top, #000 0 2px, transparent 2px 3px); border-radius: 1px; }
-:root body[data-theme="oled"] .strip .meter .lit { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--acc) 70%, transparent)); }
+:root body[data-theme="oled"] .strip .meter .glow { display: block; --glow-c: color-mix(in srgb, var(--acc) 70%, transparent); --glow-r: 3px; }
 :root body[data-theme="oled"] .strip.muted { --led-g: #5a5a63; --led-y: #8a8a93; --led-g-off: #0a0a0c; --led-y-off: #0d0d0f; }
 :root body[data-theme="oled"] .muted .meter .lit { filter: none; }
 /* Fader: a hairline track that lights up in the channel's colour below the cap. */
@@ -1918,7 +1915,7 @@ body:not([data-theme="arcade"], [data-theme="bubblegum"], [data-theme="abyss"], 
 /* Every channel's meter is the eclipse's light (blue, violet, white at the rim, pink over 0 dB), unlike Abyss, where each channel glows its own colour. */
 :root body[data-theme="halo"] .meter .lit b { background: linear-gradient(to top, #2c6fd6, #2fa6ff 30%, #8c7dff var(--p-yellow), #ece8ff var(--p-zero), #ff4fd8 var(--p-zero)); }
 :root body[data-theme="halo"] .fader.h .meter .lit b { background: linear-gradient(to right, #2c6fd6, #2fa6ff 30%, #8c7dff var(--p-yellow), #ece8ff var(--p-zero), #ff4fd8 var(--p-zero)); }
-:root body[data-theme="halo"] .meter .lit { filter: drop-shadow(0 0 4px #6f8cff80); }
+:root body[data-theme="halo"] .meter .glow { display: block; --glow-c: #6f8cff80; --glow-r: 4px; }
 :root body[data-theme="halo"] .muted .meter .lit { filter: saturate(0) brightness(.7); }
 /* Fader: a fine line lit softly in the channel's colour, and a cap that is a ring of light. */
 :root body[data-theme="halo"] .fader:not(.h) .groove {
@@ -1995,7 +1992,7 @@ body:not([data-theme="arcade"], [data-theme="bubblegum"], [data-theme="abyss"], 
 :root body[data-theme="glass"] .strip .tog.mute[aria-pressed="true"] { background: linear-gradient(135deg, #f2407a, #d01848); color: #fff; box-shadow: inset 0 1px 0 #ffffffc0, 0 0 0 1px #ffffff80, 0 0 20px #ff4f7acc; }
 /* Meters: the spectrum, from mint through cyan and violet to pink past 0 dB. */
 :root body[data-theme="glass"] .meter .lit b { background: linear-gradient(to top, #3dffb0, #7cf3ff var(--p-yellow), #a98bff calc(var(--p-zero) - 6%), #ff7ad9 var(--p-zero), #ff3d6a var(--p-zero)); }
-:root body[data-theme="glass"] .meter .lit { filter: drop-shadow(0 0 5px #7cf3ff99); }
+:root body[data-theme="glass"] .meter .glow { display: block; --glow-c: #7cf3ff99; --glow-r: 5px; }
 :root body[data-theme="glass"] .meter .unlit { background: #ffffff1a; }
 :root body[data-theme="glass"] .meter .pk i { background: #fff; box-shadow: 0 0 6px #fff; }
 /* Fader: the lit part of the track meets the cap exactly. */
@@ -2054,7 +2051,7 @@ body:not([data-theme="arcade"], [data-theme="bubblegum"], [data-theme="abyss"], 
 :root body[data-theme="overclock"] .strip .meter { -webkit-mask: repeating-linear-gradient(to top, #000 0 2px, transparent 2px 3px); mask: repeating-linear-gradient(to top, #000 0 2px, transparent 2px 3px); }
 :root body[data-theme="overclock"] .meter .lit b { background: linear-gradient(to top, #00e5ff, #3d7bff calc(var(--p-yellow) - 10%), #9b6cff var(--p-yellow), #ff2bd6 var(--p-zero), #ff2b6a var(--p-zero)); }
 :root body[data-theme="overclock"] .fader.h .meter .lit b { background: linear-gradient(to right, #00e5ff, #3d7bff calc(var(--p-yellow) - 10%), #9b6cff var(--p-yellow), #ff2bd6 var(--p-zero), #ff2b6a var(--p-zero)); }
-:root body[data-theme="overclock"] .meter .lit { filter: drop-shadow(0 0 3px #7b5cffaa); }
+:root body[data-theme="overclock"] .meter .glow { display: block; --glow-c: #7b5cffaa; --glow-r: 3px; }
 :root body[data-theme="overclock"] .strip .well { background: linear-gradient(90deg, transparent 0 calc(50% - .5px), #1a1d26 0 calc(50% + .5px), transparent 0), #07080c; }
 /* Fader: the lit hairline now meets the cap exactly; the cap has a soft glow under it. */
 :root body[data-theme="overclock"] .fader:not(.h) .groove { background: linear-gradient(to top, var(--acc) calc(var(--cap-h) / 2 - 4px + var(--p, 0) * (100% + 8px - var(--cap-h))), #2a2f3c 0); }
@@ -2149,7 +2146,7 @@ body:not([data-theme="arcade"], [data-theme="bubblegum"], [data-theme="abyss"], 
 :root body[data-theme="neon"] .meter :is(.lit b, .unlit) { background: linear-gradient(to top, #d4147a, #ff2e97 calc(var(--p-yellow) - 14%), #ff7a3d var(--p-yellow), #ffd23f var(--p-zero), #ff2b2b var(--p-zero)); }
 :root body[data-theme="neon"] .fader.h .meter :is(.lit b, .unlit) { background: linear-gradient(to right, #d4147a, #ff2e97 calc(var(--p-yellow) - 14%), #ff7a3d var(--p-yellow), #ffd23f var(--p-zero), #ff2b2b var(--p-zero)); }
 :root body[data-theme="neon"] .meter .unlit { opacity: .14; }
-:root body[data-theme="neon"] .meter .lit { filter: drop-shadow(0 0 3px #ff2e97); }
+:root body[data-theme="neon"] .meter .glow { display: block; --glow-c: #ff2e97; --glow-r: 3px; }
 :root body[data-theme="neon"] .meter .pk i { background: #fff; box-shadow: 0 0 4px #fff; }
 /* The track is a glass tube lit from the bottom up to the cap, with a pale core. */
 :root body[data-theme="neon"] .fader:not(.h) .groove {
@@ -2201,6 +2198,7 @@ body:not([data-theme="arcade"], [data-theme="bubblegum"], [data-theme="abyss"], 
 :root body[data-theme="neon"].is-idle :is(.group-head h2, .group-head .linkish) { text-shadow: none; opacity: .75; }
 :root body[data-theme="neon"].is-idle :is(.strip .head .chip, .mini-row .chip) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc) 50%, transparent); }
 :root body[data-theme="neon"].is-idle :is(.chip svg, .meter .lit, .fader:not(.h) .groove) { filter: none; }
+:root body[data-theme="neon"].is-idle .meter .glow { display: none; }
 :root body[data-theme="neon"].is-idle .fader:not(.h) .groove { opacity: .55; }
 :root body[data-theme="neon"].is-idle .strip:not(.muted) .fader:not(.h) .thumb { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--acc) 70%, transparent), 0 4px 8px #000c; }
 :root body[data-theme="neon"].is-idle .fader:not(.h) .thumb::after { box-shadow: none; opacity: .7; }
@@ -2313,7 +2311,7 @@ body:not([data-theme="arcade"], [data-theme="bubblegum"], [data-theme="abyss"], 
 /* Bioluminescence: each channel's meter glows in its own colour (Halo's are all one light). */
 :root body[data-theme="abyss"] .meter .lit b { background: linear-gradient(to top, color-mix(in srgb, var(--acc, #3ff2d6) 35%, #04202c), color-mix(in srgb, var(--acc, #3ff2d6) 80%, #04202c) 30%, var(--acc, #3ff2d6) var(--p-yellow), color-mix(in srgb, var(--acc, #3ff2d6) 30%, #e6fffb) var(--p-zero), #ff6a7d var(--p-zero)); }
 :root body[data-theme="abyss"] .fader.h .meter .lit b { background: linear-gradient(to right, color-mix(in srgb, var(--acc, #3ff2d6) 35%, #04202c), color-mix(in srgb, var(--acc, #3ff2d6) 80%, #04202c) 30%, var(--acc, #3ff2d6) var(--p-yellow), color-mix(in srgb, var(--acc, #3ff2d6) 30%, #e6fffb) var(--p-zero), #ff6a7d var(--p-zero)); }
-:root body[data-theme="abyss"] .meter .lit { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--acc, #3ff2d6) 60%, transparent)); }
+:root body[data-theme="abyss"] .meter .glow { display: block; --glow-c: color-mix(in srgb, var(--acc, #3ff2d6) 60%, transparent); --glow-r: 4px; }
 :root body[data-theme="abyss"] .muted .meter .lit { filter: saturate(.15) brightness(.6); }
 :root body[data-theme="abyss"] .fader:not(.h) .meter .pk i { background: #e6fffb; box-shadow: 0 0 6px #7df9e3; height: 2px; border-radius: 1px; }
 /* Fader: a fine stalk lit in the channel's colour up to the cap, and a cap that is a glowing lure. */
@@ -2761,3 +2759,6 @@ body.is-idle :not(.drawer, .dlg), body.is-idle ::before, body.is-idle ::after { 
   :root body[data-theme="glass"][data-theme-motion="full"] .strip.muted .tog.mute[aria-pressed="true"] { animation: fx-breathe 1.8s ease-in-out infinite; }
   :root body[data-theme="abyss"][data-theme-motion="full"] :is(.strip, .mini-row) .tog.mute[aria-pressed="true"] { animation: fx-breathe 2.4s ease-in-out infinite; }
 }
+
+/* Muted channels never glow, as before (their meters get a muted filter instead). Last, so it wins. */
+:root body[data-theme] .muted .meter .glow { display: none; }

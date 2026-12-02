@@ -390,6 +390,20 @@ body.hide-solo-mono .strip .modes .tog:not([aria-pressed="true"]) { visibility: 
 .meter .pk { position: absolute; inset: 0; transform: translateY(100%); opacity: 0; will-change: transform; }
 .meter .pk i { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: #fff; }
 .muted .meter .lit { filter: saturate(0) brightness(.75); }
+/* A soft glow just past the lit edge, for themes that switch it on (themes.css sets --glow-c and
+   --glow-r). It moves with the lit window, transform only, so it is drawn once. A drop-shadow
+   filter on .lit had the GPU blur every meter again on every frame. */
+.meter .glow { position: absolute; inset: 0; display: none; transform: translateY(100%); opacity: 0; will-change: transform; pointer-events: none; }
+.meter .glow::before {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: calc(var(--glow-r, 4px) * 1.5); opacity: .5;
+  /* the falloff of the drop-shadow it replaces: strong at the edge, gone about a radius out */
+  background: linear-gradient(to top, var(--glow-c, transparent), color-mix(in srgb, var(--glow-c, transparent) 50%, transparent) 15%, color-mix(in srgb, var(--glow-c, transparent) 20%, transparent) 50%, transparent);
+}
+.fader.h .meter .glow { transform: translateX(-100%); }
+.fader.h .meter .glow::before {
+  left: 100%; right: auto; top: 0; bottom: 0; width: calc(var(--glow-r, 4px) * 1.5); height: auto; opacity: .5;
+  background: linear-gradient(to right, var(--glow-c, transparent), color-mix(in srgb, var(--glow-c, transparent) 50%, transparent) 15%, color-mix(in srgb, var(--glow-c, transparent) 20%, transparent) 50%, transparent);
+}
 [data-theme="oled"] .groove, [data-theme="oled"] .well, [data-theme="oled"] .fader.h .track { box-shadow: inset 0 0 0 1px #1d1d22; }
 [data-theme="oled"] .check input:not(:checked), [data-theme="oled"] .gain-row input, [data-theme="oled"] .scene-save input, [data-theme="oled"] .rule input { box-shadow: inset 0 0 0 1px #2c2c33; }
 [data-theme="oled"] input[type="range"]::-webkit-slider-runnable-track { box-shadow: inset 0 0 0 1px #2c2c33; }
