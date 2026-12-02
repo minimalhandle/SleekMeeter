@@ -1791,8 +1791,14 @@ pub fn spawn(app: AppHandle) {
         // Another app holds Voicemeeter's output insert: no speaker echo removal for a while.
         let mut out_blocked: Option<(String, Instant)> = None;
         let mut seen = (0u64, Instant::now());
+        // The first look is straight away, so a mic's clean-up starts half a second sooner after
+        // Sleekmeeter starts; after that, every 500 ms.
+        let mut first = true;
         loop {
-            std::thread::sleep(Duration::from_millis(500));
+            if !first {
+                std::thread::sleep(Duration::from_millis(500));
+            }
+            first = false;
             let c = cfg(&app);
             let edition = api.edition();
             let layout = crate::vm::Layout::for_edition(edition.unwrap_or(2));
