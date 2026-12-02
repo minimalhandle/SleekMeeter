@@ -256,7 +256,10 @@ async function init() {
   engine.onThemeAuto((e) => { autoTheme = (e && e.theme) || ""; applyTheme(); }).catch(() => {});
   if (!SIDE) {
     pollInputEffects();
-    setInterval(pollInputEffects, 2500);
+    // Sleekmeeter sends mic clean-up changes as they happen (micfx-status); asking now and then
+    // only catches anything missed while the window was being made.
+    engine.onMicFxStatus(applyMicFxStatus).catch(() => {});
+    setInterval(pollInputEffects, 15000);
     engine.obsStatus().then(applyObs).catch(() => {});
     engine.onObsStatus(applyObs).catch(() => {});
     engine.twitchStatus().then(applyTwitch).catch(() => {});

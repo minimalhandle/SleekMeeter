@@ -1092,6 +1092,21 @@ body:has(#appTray:not([hidden])) .toast { bottom: 58px; }
 .health-list span.detail { color: var(--ink-2); }
 .health-list .busy { grid-template-columns: 1fr; color: var(--ink-2); background: none; padding-left: 0; }
 
+/* ---------- performance ---------- */
+.perf-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
+.perf-summary div { padding: 8px 10px; border-radius: 8px; background: var(--key); }
+.perf-summary dt { font-size: 11px; color: var(--ink-2); }
+.perf-summary dd { margin: 2px 0 0; font-size: 16px; font-variant-numeric: tabular-nums; }
+.perf-loop { margin: 0 0 12px; }
+.perf-loop h3 { margin: 0 0 4px; font-size: 13px; }
+.perf-loop h3 span { font-weight: 400; color: var(--ink-2); }
+.perf-loop table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.perf-loop th, .perf-loop td { padding: 3px 6px; text-align: right; }
+.perf-loop th:first-child, .perf-loop td:first-child { text-align: left; }
+.perf-loop th { font-weight: 500; color: var(--ink-2); }
+.perf-loop tr.total td { border-top: 1px solid var(--line, rgba(127, 127, 127, .3)); font-weight: 600; }
+.perf-loop td.slow { color: var(--red); }
+
 /* ---------- mic level check ---------- */
 .mic-meter { position: relative; height: 22px; margin: 6px 0 2px; border-radius: 6px; background: var(--well); box-shadow: inset 0 2px 5px rgba(0, 0, 0, .6); overflow: hidden; }
 #crackleList .btn, #coachTips .btn { display: flex; width: fit-content; }

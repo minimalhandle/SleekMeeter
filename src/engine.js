@@ -43,6 +43,8 @@
  *   musicGuardToggle() -> bool   Music off stream on or off by hand (state.musicGuard tells which)
  *   replaySave() -> path / replayStatus() -> {running, message, device} / replayDevices() -> [names] / replayOpenFolder()   instant replay
  *   micFxStatus() -> {available, message, chains: {id: {running, off, message, latencyMs, underruns}}, plugins: {id: {loaded, error, editor}}, soundFx: {target: {running, message}}}   clean-up, plugins, listening EQ and leveller
+ *   onMicFxStatus(cb)   the same, sent when it changes / onAppsChanged(cb)   an app opened sound or a device came or went
+ *   perfStats() -> {uptimeSecs, cpuPercent, memoryMb, loops: [{name, budgetMs, perSecond, total, slow, parts}], saves}   Settings → About → Performance
  *   vstScan() / vstBrowse() -> [{name, vendor, path, cid}] / vstEditor(id)   VST3 plugins on the mic
  *   micFxToggle(target) -> on / micFxCompare(id, on) / micFxListen(id, on) -> on   switch, compare, hear a mic
  *   vstPresetSave(id, name) / vstPresetDelete(cid, name) -> presets / vstPresetApply(id, name)   plugin presets
@@ -207,6 +209,9 @@
     mixMonitorStop() { return this.invoke("mix_monitor_stop"); }
     onMixMonitorEnded(cb) { return this.listen("mix-monitor-ended", (e) => cb(e.payload)); }
     onAppRouteReset(cb) { return this.listen("app-route-reset", (e) => cb(e.payload)); }
+    onAppsChanged(cb) { return this.listen("apps-changed", cb); }
+    onMicFxStatus(cb) { return this.listen("micfx-status", (e) => cb(e.payload)); }
+    perfStats() { return this.invoke("perf_stats"); }
     fallbackStatus(bus) { return this.invoke("output_fallback_status", { bus }); }
     mixPreferenceSet(key, value) { return this.invoke("mix_preference_set", { key, value }); }
     guidedTest(source, stream, monitor, kind) { return this.invoke("guided_audio_test", { source, stream, monitor, kind }); }
@@ -730,6 +735,19 @@
       return this.balance;
     }
     onAppRouteReset() { return Promise.resolve(); }
+    onAppsChanged() { return Promise.resolve(); }
+    onMicFxStatus() { return Promise.resolve(); }
+    perfStats() {
+      const part = (name, avg) => ({ name, now: { count: 300, avgMs: avg, maxMs: avg * 4 }, all: { count: 9000, avgMs: avg, maxMs: avg * 9 } });
+      return Promise.resolve({ version: 'preview', uptimeSecs: Math.round(performance.now() / 1000), cpuPercent: null, memoryMb: null,
+        loops: [
+          { name: 'Meter loop', budgetMs: 33, perSecond: 30, total: { now: { count: 300, avgMs: 0.9, maxMs: 3.1 }, all: { count: 9000, avgMs: 0.9, maxMs: 12.4 } }, slow: { now: 0, all: 0 },
+            parts: [part('Voicemeeter check', 0.02), part('Fades and ducking', 0.05), part('Read and send mixer state', 2.4), part('Window check', 0.01), part('Meters', 0.6)] },
+          { name: 'Background jobs', budgetMs: 100, perSecond: 20, total: { now: { count: 200, avgMs: 0.1, maxMs: 0.6 }, all: { count: 6000, avgMs: 0.1, maxMs: 2 } }, slow: { now: 0, all: 0 },
+            parts: [part('Setup watch', 0.05), part('Overlay and window upkeep', 0.01), part('Mic clean-up status', 0.03)] },
+        ],
+        saves: { written: 3, unchanged: 5, failed: 0, time: { count: 3, avgMs: 4.2, maxMs: 6 } } });
+    }
     fallbackStatus(bus) {
       const key = this.settings.outputFallbackLinks?.[bus] ?? bus;
       const chain = this.settings.outputFallbacks?.[key] || [];

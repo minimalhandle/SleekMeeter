@@ -59,6 +59,72 @@ $("#healthAgain").addEventListener("click", runHealth);
 $("#offlineHealth").addEventListener("click", openHealth);
 healthDlg.addEventListener("click", (e) => { if (e.target === healthDlg) healthDlg.close(); });
 
+/* ---------- performance ---------- */
+const perfDlg = $("#perfDlg");
+let perfTimer = null, perfLast = null;
+const perfMs = (x) => (x == null ? "–" : x < 10 ? x.toFixed(2) : x.toFixed(1)) + " ms";
+const perfEl = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+function perfUptime(secs) {
+  const h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60);
+  return h ? `${h} h ${m} min` : m ? `${m} min` : `${secs} s`;
+}
+function paintPerf(p) {
+  perfLast = p;
+  const summary = $("#perfSummary");
+  summary.textContent = "";
+  const meter = (p.loops || []).find((l) => l.name === "Meter loop");
+  const cell = (label, value) => summary.append(perfEl("div", {}, perfEl("dt", { textContent: label }), perfEl("dd", { textContent: value })));
+  cell("Sleekmeeter's CPU", p.cpuPercent == null ? "–" : `${p.cpuPercent.toFixed(1)} %`);
+  cell("Memory", p.memoryMb == null ? "–" : `${Math.round(p.memoryMb)} MB`);
+  cell("Meter updates", meter ? `${Math.round(meter.perSecond)} a second` : "–");
+  cell("Running for", perfUptime(p.uptimeSecs || 0));
+  const host = $("#perfLoops");
+  host.textContent = "";
+  for (const l of p.loops || []) {
+    const head = perfEl("tr", {}, ...["", "Now, average", "Now, slowest", "Since start, slowest"].map((t) => perfEl("th", { textContent: t })));
+    const rows = (l.parts || []).map((part) => perfEl("tr", {},
+      perfEl("td", { textContent: part.name }), perfEl("td", { textContent: perfMs(part.now.avgMs) }),
+      perfEl("td", { textContent: perfMs(part.now.maxMs), className: part.now.maxMs > l.budgetMs ? "slow" : "" }),
+      perfEl("td", { textContent: perfMs(part.all.maxMs), className: part.all.maxMs > l.budgetMs ? "slow" : "" })));
+    const total = perfEl("tr", { className: "total" },
+      perfEl("td", { textContent: "Whole pass" }), perfEl("td", { textContent: perfMs(l.total.now.avgMs) }),
+      perfEl("td", { textContent: perfMs(l.total.now.maxMs), className: l.total.now.maxMs > l.budgetMs ? "slow" : "" }),
+      perfEl("td", { textContent: perfMs(l.total.all.maxMs), className: l.total.all.maxMs > l.budgetMs ? "slow" : "" }));
+    const slow = `${l.slow.now} slow now, ${l.slow.all} since start`;
+    host.append(perfEl("section", { className: "perf-loop" },
+      perfEl("h3", {}, `${l.name} `, perfEl("span", { textContent: `· ${Math.round(l.perSecond)} passes a second, ${l.budgetMs} ms each · ${slow}` })),
+      perfEl("table", {}, perfEl("thead", {}, head), perfEl("tbody", {}, ...rows, total))));
+  }
+  const s = p.saves || {};
+  host.append(perfEl("p", { className: "hint", textContent: `Settings saved ${s.written || 0} times (${perfMs(s.time && s.time.avgMs)} on average), ${s.unchanged || 0} saves skipped because nothing changed${s.failed ? `, ${s.failed} failed` : ""}.` }));
+}
+function perfReport(p) {
+  const lines = [`Sleekmeeter ${p.version || ""} performance, running for ${perfUptime(p.uptimeSecs || 0)}`,
+    `CPU ${p.cpuPercent == null ? "?" : p.cpuPercent.toFixed(1) + " %"}, memory ${p.memoryMb == null ? "?" : Math.round(p.memoryMb) + " MB"}`];
+  for (const l of p.loops || []) {
+    lines.push(`${l.name}: ${Math.round(l.perSecond)}/s, budget ${l.budgetMs} ms, slow ${l.slow.now} now / ${l.slow.all} total, avg ${perfMs(l.total.now.avgMs)}, max ${perfMs(l.total.all.maxMs)}`);
+    for (const part of l.parts || []) lines.push(`  ${part.name}: avg ${perfMs(part.now.avgMs)}, max now ${perfMs(part.now.maxMs)}, max ever ${perfMs(part.all.maxMs)}`);
+  }
+  const s = p.saves || {};
+  lines.push(`Settings saves: ${s.written || 0} written, ${s.unchanged || 0} unchanged, ${s.failed || 0} failed, avg ${perfMs(s.time && s.time.avgMs)}`);
+  return lines.join("\n");
+}
+const refreshPerf = () => engine.perfStats().then(paintPerf).catch(() => {});
+function openPerf() {
+  if (!perfDlg.open) perfDlg.showModal();
+  refreshPerf();
+  clearInterval(perfTimer);
+  perfTimer = setInterval(refreshPerf, 1000);
+}
+perfDlg.addEventListener("close", () => { clearInterval(perfTimer); perfTimer = null; });
+perfDlg.addEventListener("click", (e) => { if (e.target === perfDlg) perfDlg.close(); });
+$("#openPerf").addEventListener("click", openPerf);
+$("#perfCopy").addEventListener("click", async () => {
+  if (!perfLast) return;
+  try { await navigator.clipboard.writeText(perfReport(perfLast)); toast("Performance report copied"); }
+  catch (e) { fail(e); }
+});
+
 /* ---------- crackle doctor ---------- */
 const crackleDlg = $("#crackleDlg");
 async function runCrackle() {
@@ -382,6 +448,7 @@ function quickActions() {
     ["VBAN network audio", "Tools", "network stream another pc dual pc lan remote voicemeeter", () => openVban()],
     ["Spectrum analyzer", "Tools", "frequency fft eq hum rumble sibilance analyser", openSpectrum],
     ["Level history", "Tools", "graph clipping loudness over time remember record", openHistory],
+    ["Performance", "Tools", "cpu memory speed slow stutter lag diagnostics report", openPerf],
     ["Clear all solos", "Tools", "solo unsolo silence", () => menuAction("unsolo")],
     ["Hear yourself", "Tools", "record playback stream mix test", openHear],
     ["Device fallbacks", "Tools", "outputs backup device priority headphones unplugged", openOutputFallback],

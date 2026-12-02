@@ -1,6 +1,6 @@
 [package]
 name = "sleekmeeter"
-version = "0.22.0"
+version = "0.23.0-beta.1"
 description = "A modern face for Voicemeeter Banana"
 edition = "2021"
 license = "MIT"
@@ -33,10 +33,31 @@ rodio = "0.19"
 # Per-app volume talks to Windows' audio sessions (COM), which windows-sys has no types for.
 windows = { version = "0.58", features = ["implement", "Win32_Foundation", "Win32_Media_Audio", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_Networking_NetworkListManager", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_Shell_PropertiesSystem"] }
 windows-core = "0.58"
-windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_Diagnostics_ToolHelp", "Win32_Media_Audio", "Win32_UI_Controls_Dialogs", "Win32_System_Com", "Win32_System_SystemInformation", "Win32_Graphics_Gdi", "Win32_System_Threading", "Win32_Security", "Win32_System_LibraryLoader", "Win32_System_Memory"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_Diagnostics_ToolHelp", "Win32_Media_Audio", "Win32_UI_Controls_Dialogs", "Win32_System_Com", "Win32_System_SystemInformation", "Win32_Graphics_Gdi", "Win32_System_Threading", "Win32_Security", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_ProcessStatus"] }
 
 [profile.release]
 opt-level = "s"
 lto = true
 codegen-units = 1
 strip = true
+
+# Most of the app is optimised for size, but the code that runs on every block of audio is
+# optimised for speed: Sleekmeeter's own DSP (mic clean-up, level riding, ducking's speech check,
+# loudness, the spectrum analyzer) and CPU noise removal with the FFT it uses.
+[profile.release.package.sleekmeeter]
+opt-level = 3
+
+[profile.release.package.nnnoiseless]
+opt-level = 3
+
+[profile.release.package.rustfft]
+opt-level = 3
+
+[profile.release.package.realfft]
+opt-level = 3
+
+[profile.release.package.easyfft]
+opt-level = 3
+
+[profile.release.package.transpose]
+opt-level = 3

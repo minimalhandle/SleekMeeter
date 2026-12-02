@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.23.0-beta.1
+This test version is about speed and staying steady. Most of the changes work in the background. You can see the effect yourself in the new **Performance** window.
+
+- **Performance window:** **Settings → System & backup → About → Performance…** (or **Performance** in Quick Actions, Ctrl+K) shows live how long Sleekmeeter's background work takes: the meter loop part by part, the background jobs, settings saves, and Sleekmeeter's own CPU and memory use. It shows what's happening now and the slowest moment since Sleekmeeter started, and counts any pass that ran late. **Copy report** puts it all on the clipboard for a bug report. If passes run late, a short summary also goes in the log every 10 minutes.
+- **CPU noise removal uses about half the CPU:** the code that handles every block of audio is now built for speed instead of size. RNNoise takes about 26 µs per 10 ms of audio instead of 55 µs. Sleekmeeter's own mic processing, level riding, the speech check for ducking, loudness and the spectrum analyzer get the same treatment.
+- **Smoother meters while the PC is busy:** the meter loop used to ask Windows whether each window was showing, four or five times on every pass. Each answer had to wait for the window thread. It now checks at most four times a second, and again straight away whenever a window opens, closes, hides or is minimised.
+- **Slow jobs no longer hold up the meters and ducking:** the "talking while muted" check, the stream output check, Music off stream, finishing a mic level audition, and hiding the volume overlay and Voicemeeter's window now run in a background loop of their own. If any part of either loop crashes, it is logged and the next pass carries on, so meters and ducking don't stop until you restart.
+- **The apps tray reacts instead of asking:** Sleekmeeter now tells the mixer as soon as an app opens sound or a device comes or goes, so new apps appear in the tray straight away. The tray only checks for apps starting or stopping playback every 3 seconds instead of every 1.5. Mic clean-up warnings work the same way, instead of being asked for every 2.5 seconds.
+- **Fewer, safer settings saves:** most changes (shortcuts, Stream Deck dials, the Discord sign-in, Music off stream and more) are now saved together within a second, by one saver thread. Before, each change wrote settings.json right away, sometimes from the meter loop while other jobs waited. Saves that change nothing are skipped, and two saves can no longer write the file at the same moment.
+
 ## 0.22.0
 Everything since 0.21.3. Sleekmeeter is now much lighter on your GPU and CPU, and adds a spectrum analyzer, VBAN network audio, Discord, webhooks and MQTT, setup templates, CPU noise removal, six new themes and Stream Deck plugin 0.22.0.0.
 

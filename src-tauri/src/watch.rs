@@ -10,7 +10,7 @@
 use crate::LockExt;
 
 use crate::vm::{Api, Layout};
-use crate::{brb, fades, obs, settings, show_osd_alert, show_osd_text, Settings, Vm};
+use crate::{brb, fades, obs, show_osd_alert, show_osd_text, Settings, Vm};
 use serde_json::{json, Value};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -295,7 +295,7 @@ fn set_engaged(app: &AppHandle, routes: &[String]) {
     let state = app.state::<Settings>();
     let mut s = state.0.locked();
     s["musicGuardEngaged"] = json!(routes);
-    let _ = settings::save(&s);
+    crate::save_soon(app);
 }
 
 /// Whether Music off stream has the music off the stream right now.

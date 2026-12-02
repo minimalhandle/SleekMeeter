@@ -54,6 +54,7 @@ mod obs;
 mod outputs;
 mod partial_scene;
 mod partmute;
+mod perf;
 mod pluginhost;
 mod policy;
 mod power;
@@ -82,7 +83,7 @@ mod winout;
 
 use serde_json::{json, Value};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::menu::{Menu, MenuItem};
@@ -138,8 +139,16 @@ fn whats_new(state: State<'_, WhatsNew>, all: bool) -> Value {
     let sections = std::mem::take(&mut *state.0.locked());
     json!({ "version": update::CURRENT, "sections": sections })
 }
-/// Window size/position changed and settings.json needs saving (written at most once a second).
+/// The settings changed and settings.json needs saving (written at most once a second).
 struct SettingsDirty(std::sync::atomic::AtomicBool);
+
+/// Save the settings within a second, from the saver thread. Changes made one after another
+/// (a dial turned on the Stream Deck, a window dragged) become one write, and the thread that
+/// made the change, often holding the settings lock, never waits for the disk.
+/// Quitting writes anything still waiting.
+pub fn save_soon(app: &AppHandle) {
+    app.state::<SettingsDirty>().0.store(true, Ordering::SeqCst);
+}
 /// No window size was saved when Sleekmeeter started: fit the window to the mixer once.
 struct FirstLaunch(std::sync::atomic::AtomicBool);
 /// Tells a single tray click apart from a double-click.
@@ -1129,102 +1138,120 @@ fn spawn_poller(app: AppHandle, api: Arc<Api>) {
 
         loop {
             let started = Instant::now();
-            // Set below while connected. Voicemeeter not running is checked 10 times a second.
-            let mut fast = false;
-            let dirty = api.is_dirty();
+            let mut laps = perf::Laps::start();
+            // A crash in one pass is logged and the next pass carries on, so the meters and
+            // ducking don't stop for good. Set below while connected; Voicemeeter not running
+            // is checked 10 times a second.
+            let fast = perf::guarded("The meter loop", || {
+                let mut fast = false;
+                let dirty = api.is_dirty();
+                laps.mark("Voicemeeter check");
 
-            if dirty < 0 {
-                if connected {
-                    connected = false;
-                    log_info!("Voicemeeter disconnected (code {dirty})");
-                    prev = None;
-                    arm_pending = false;
-                    fades::release(&app, None);
-                    publish(&app, offline_state(true));
-                }
-            } else {
-                if !connected {
-                    connected = true;
-                    edition = api.edition().unwrap_or(2);
-                    log_info!(
-                        "Connected to Voicemeeter {} (edition {edition})",
-                        api.version().unwrap_or_default()
-                    );
-                    remember_edition(&app, edition);
-                    // Right after Voicemeeter starts its parameters settle over a second or two.
-                    reread_until = Instant::now() + Duration::from_secs(3);
-                    arm_pending = true;
-                    hold::forget_armed(&app);
-                    let s = app.state::<Settings>().0.locked().clone();
-                    if settings::flag(&s, "hideVoicemeeter") {
-                        *app.state::<Vm>().hide_vm_until.locked() =
-                            Some(Instant::now() + Duration::from_secs(10));
+                if dirty < 0 {
+                    VM_CONNECTED.store(false, Ordering::Relaxed);
+                    if connected {
+                        connected = false;
+                        log_info!("Voicemeeter disconnected (code {dirty})");
+                        prev = None;
+                        arm_pending = false;
+                        fades::release(&app, None);
+                        publish(&app, offline_state(true));
+                        laps.mark("Read and send mixer state");
+                    }
+                } else {
+                    if !connected {
+                        connected = true;
+                        edition = api.edition().unwrap_or(2);
+                        VM_EDITION.store(edition, Ordering::Relaxed);
+                        log_info!(
+                            "Connected to Voicemeeter {} (edition {edition})",
+                            api.version().unwrap_or_default()
+                        );
+                        remember_edition(&app, edition);
+                        // Right after Voicemeeter starts its parameters settle over a second or two.
+                        reread_until = Instant::now() + Duration::from_secs(3);
+                        arm_pending = true;
+                        hold::forget_armed(&app);
+                        let s = app.state::<Settings>().0.locked().clone();
+                        if settings::flag(&s, "hideVoicemeeter") {
+                            *app.state::<Vm>().hide_vm_until.locked() =
+                                Some(Instant::now() + Duration::from_secs(10));
+                        }
+                    }
+                    VM_CONNECTED.store(true, Ordering::Relaxed);
+                    let layout = Layout::for_edition(edition);
+                    laps.skip();
+                    fades::tick(&app, &api, &layout);
+                    laps.mark("Fades and ducking");
+                    // The setup watch and a mic level audition run in the background jobs loop
+                    // (spawn_background_jobs), so a slow one can't hold up the meters.
+                    let settling = Instant::now() < reread_until;
+                    VM_SETTLING.store(settling, Ordering::Relaxed);
+                    let periodic = last_full.elapsed() > Duration::from_secs(1);
+                    if dirty == 1 || periodic || settling {
+                        last_full = Instant::now();
+                        let mut snap = api.snapshot(edition);
+                        fades::dress(&app, &mut snap);
+                        outputs::dress(&app, &mut snap);
+                        brb::dress(&app, &mut snap);
+                        watch::dress(&app, &mut snap);
+                        partmute::dress(&app, &mut snap);
+                        if edition >= 2 {
+                            recorder::dress(&app, &mut snap, api.recorder(&layout));
+                        }
+                        if let Some(p) = &prev {
+                            maybe_osd(&app, p, &snap, settling);
+                        }
+                        prev = Some(snap.clone());
+                        publish(&app, snap);
+                        laps.mark("Read and send mixer state");
+                    }
+                    if arm_pending && !settling {
+                        arm_pending = false;
+                        let hotkeys = app.state::<Settings>().0.locked()["hotkeys"].clone();
+                        hold::arm(&app, &hotkeys);
+                    }
+                    laps.skip();
+                    let shown = visible_windows(&app);
+                    let (main_shown, flyout_shown, mix_shown) =
+                        (shown.main, shown.flyout, shown.mixwin);
+                    laps.mark("Window check");
+                    fast = main_shown
+                        || flyout_shown
+                        || remote::meters_wanted()
+                        || settling
+                        || fades::wants_fast(&app)
+                        || mic_tune::auditioning()
+                        || mix_shown;
+                    if main_shown || flyout_shown || remote::meters_wanted() {
+                        let mut levels = api.levels(&layout);
+                        remote::set_levels(&levels);
+                        if keep_history(&app) {
+                            levels_log.feed(&levels);
+                        }
+                        mic_tune::sample(&api, &layout, &mut levels);
+                        // 30 times a second, so only to the windows that use them: not the overlay,
+                        // and not the flyout or output mix window while they're hidden.
+                        let _ = app.emit_to("main", "vm-levels", &levels);
+                        if flyout_shown {
+                            let _ = app.emit_to(FLYOUT, "vm-levels", &levels);
+                        }
+                        if mix_shown {
+                            let _ = app.emit_to(MIXWIN, "vm-levels", &levels);
+                        }
+                        laps.mark("Meters");
+                    } else if levels_log.due() && keep_history(&app) {
+                        // Hidden in the tray: read the meters once a second, just for the history.
+                        levels_log.feed(&api.levels(&layout));
+                        laps.mark("Level history");
                     }
                 }
-                let layout = Layout::for_edition(edition);
-                fades::tick(&app, &api, &layout);
-                mic_tune::tick(&app, &api);
-                let settling = Instant::now() < reread_until;
-                if !settling {
-                    watch::tick(&app, &api, &layout);
-                }
-                let periodic = last_full.elapsed() > Duration::from_secs(1);
-                if dirty == 1 || periodic || settling {
-                    last_full = Instant::now();
-                    let mut snap = api.snapshot(edition);
-                    fades::dress(&app, &mut snap);
-                    outputs::dress(&app, &mut snap);
-                    brb::dress(&app, &mut snap);
-                    watch::dress(&app, &mut snap);
-                    partmute::dress(&app, &mut snap);
-                    if edition >= 2 {
-                        recorder::dress(&app, &mut snap, api.recorder(&layout));
-                    }
-                    if let Some(p) = &prev {
-                        maybe_osd(&app, p, &snap, settling);
-                    }
-                    prev = Some(snap.clone());
-                    publish(&app, snap);
-                }
-                if arm_pending && !settling {
-                    arm_pending = false;
-                    let hotkeys = app.state::<Settings>().0.locked()["hotkeys"].clone();
-                    hold::arm(&app, &hotkeys);
-                }
-                let flyout_shown = window_visible(&app, FLYOUT);
-                let main_shown = window_visible(&app, "main");
-                fast = main_shown
-                    || flyout_shown
-                    || remote::meters_wanted()
-                    || settling
-                    || fades::wants_fast(&app)
-                    || mic_tune::auditioning()
-                    || window_visible(&app, MIXWIN);
-                if main_shown || flyout_shown || remote::meters_wanted() {
-                    let mut levels = api.levels(&layout);
-                    remote::set_levels(&levels);
-                    if keep_history(&app) {
-                        levels_log.feed(&levels);
-                    }
-                    mic_tune::sample(&api, &layout, &mut levels);
-                    // 30 times a second, so only to the windows that use them: not the overlay,
-                    // and not the flyout or output mix window while they're hidden.
-                    let _ = app.emit_to("main", "vm-levels", &levels);
-                    if flyout_shown {
-                        let _ = app.emit_to(FLYOUT, "vm-levels", &levels);
-                    }
-                    if window_visible(&app, MIXWIN) {
-                        let _ = app.emit_to(MIXWIN, "vm-levels", &levels);
-                    }
-                } else if levels_log.due() && keep_history(&app) {
-                    // Hidden in the tray: read the meters once a second, just for the history.
-                    levels_log.feed(&api.levels(&layout));
-                }
-            }
-
-            housekeeping(&app);
+                fast
+            })
+            .unwrap_or(false);
 
             let tick = if fast { fast_tick } else { idle_tick };
+            laps.finish("Meter loop", tick);
             if let Some(rest) = tick.checked_sub(started.elapsed()) {
                 std::thread::sleep(rest);
             }
@@ -1275,6 +1302,7 @@ fn housekeeping(app: &AppHandle) {
         *osd = None;
         if let Some(w) = app.get_webview_window("osd") {
             let _ = w.hide();
+            window_shown_or_hidden();
         }
     }
     drop(osd);
@@ -1305,10 +1333,126 @@ fn window_visible(app: &AppHandle, label: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// Which windows are on screen, as the meter loop last saw them.
+#[derive(Clone, Copy, Default)]
+struct Shown {
+    main: bool,
+    flyout: bool,
+    mixwin: bool,
+}
+
+/// Asking a window whether it's visible waits for the UI thread to answer. The meter loop used
+/// to ask four or five times per pass (150 times a second), and stalled whenever the UI thread
+/// was busy. Now it asks at most 4 times a second, and again straight after anything shows,
+/// hides, minimises or closes a window (window_shown_or_hidden).
+static SHOWN: Mutex<Option<(Instant, u64, Shown)>> = Mutex::new(None);
+static SHOWN_GEN: AtomicU64 = AtomicU64::new(0);
+const SHOWN_FOR: Duration = Duration::from_millis(250);
+
+/// A window was shown, hidden, minimised, restored or closed: look again on the next pass.
+fn window_shown_or_hidden() {
+    SHOWN_GEN.fetch_add(1, Ordering::Relaxed);
+}
+
+fn visible_windows(app: &AppHandle) -> Shown {
+    let gen = SHOWN_GEN.load(Ordering::Relaxed);
+    if let Some((at, seen, shown)) = *SHOWN.locked() {
+        if seen == gen && at.elapsed() < SHOWN_FOR {
+            return shown;
+        }
+    }
+    let shown = Shown {
+        main: window_visible(app, "main"),
+        flyout: window_visible(app, FLYOUT),
+        mixwin: window_visible(app, MIXWIN),
+    };
+    *SHOWN.locked() = Some((Instant::now(), gen, shown));
+    shown
+}
+
+/// Shared by the meter loop (which sets them) and the background jobs loop.
+static VM_CONNECTED: AtomicBool = AtomicBool::new(false);
+static VM_SETTLING: AtomicBool = AtomicBool::new(false);
+static VM_EDITION: AtomicI32 = AtomicI32::new(2);
+/// Last mic clean-up status sent to the windows (micfx-status), so only changes are sent.
+static MICFX_SENT: Mutex<Value> = Mutex::new(Value::Null);
+
+/// Jobs that don't have to keep pace with the meters: the setup watch (talking while muted,
+/// the stream output check, Music off stream), finishing a mic level audition, hiding the
+/// volume overlay and Voicemeeter's window, and telling the mixer when apps or mic clean-up
+/// changed. They used to run inside the meter loop, where a slow one held up the meters and
+/// ducking. Each is guarded: a crash in one is logged and the others carry on.
+fn spawn_background_jobs(app: AppHandle, api: Arc<Api>) {
+    std::thread::spawn(move || {
+        let tick = Duration::from_millis(50);
+        let mut apps_seen = (routing::session_changes(), devnotify::now());
+        let mut apps_sent = Instant::now();
+        let mut micfx_at = Instant::now();
+        loop {
+            let started = Instant::now();
+            let mut laps = perf::Laps::start();
+            let connected = VM_CONNECTED.load(Ordering::Relaxed);
+            if connected && !VM_SETTLING.load(Ordering::Relaxed) {
+                let layout = Layout::for_edition(VM_EDITION.load(Ordering::Relaxed));
+                perf::guarded("The setup watch", || watch::tick(&app, &api, &layout));
+                laps.mark("Setup watch");
+            }
+            if connected {
+                perf::guarded("Mic level audition", || mic_tune::tick(&app, &api));
+                laps.mark("Mic level audition");
+            }
+            perf::guarded("Overlay and Voicemeeter window upkeep", || {
+                housekeeping(&app)
+            });
+            laps.mark("Overlay and window upkeep");
+
+            // An app opened sound, or a device came or went: the apps tray looks again now
+            // instead of asking every second and a half.
+            let seen = (routing::session_changes(), devnotify::now());
+            if seen != apps_seen && apps_sent.elapsed() >= Duration::from_millis(150) {
+                apps_seen = seen;
+                apps_sent = Instant::now();
+                appvol::invalidate_snapshot();
+                let _ = app.emit_to("main", "apps-changed", ());
+                laps.mark("Apps changed notice");
+            }
+
+            // Mic clean-up warnings in the mixer follow this instead of asking every 2.5 s.
+            if micfx_at.elapsed() >= Duration::from_secs(1) {
+                micfx_at = Instant::now();
+                laps.skip();
+                if let Some(st) = perf::guarded("Mic clean-up status", micfx::status) {
+                    let mut sent = MICFX_SENT.locked();
+                    if *sent != st {
+                        *sent = st.clone();
+                        drop(sent);
+                        let _ = app.emit_to("main", "micfx-status", st);
+                    }
+                }
+                laps.mark("Mic clean-up status");
+            }
+
+            laps.finish("Background jobs", Duration::from_millis(100));
+            if let Some(rest) = tick.checked_sub(started.elapsed()) {
+                std::thread::sleep(rest);
+            }
+        }
+    });
+}
+
+/// Settings → About → Performance…: how long Sleekmeeter's own work takes.
+#[tauri::command]
+fn perf_stats() -> Value {
+    let mut s = perf::snapshot();
+    s["version"] = json!(update::CURRENT);
+    s
+}
+
 fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
         let _ = w.unminimize();
+        window_shown_or_hidden();
         let _ = w.set_focus();
         recover::check_main_draws(app);
     } else {
@@ -1320,6 +1464,7 @@ fn toggle_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         if w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false) {
             let _ = w.hide();
+            window_shown_or_hidden();
         } else {
             show_main(app);
         }
@@ -1387,6 +1532,7 @@ fn rebuild_main(app: &AppHandle) {
         if app.state::<ShowOnReady>().0.swap(false, Ordering::SeqCst) {
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.show();
+                window_shown_or_hidden();
                 let _ = w.set_focus();
             }
         }
@@ -1425,6 +1571,7 @@ fn spawn_window_janitor(app: AppHandle) {
                     hidden_since[k] = None;
                     log_info!("Freed the hidden {label} window to save memory");
                     let _ = w.destroy();
+                    window_shown_or_hidden();
                 }
             }
         }
@@ -1522,6 +1669,7 @@ fn flyout_match_opacity(app: &AppHandle) {
             && !w.is_visible().unwrap_or(true)
         {
             let _ = w.destroy();
+            window_shown_or_hidden();
         }
     }
 }
@@ -1603,11 +1751,13 @@ fn toggle_flyout(app: &AppHandle, anchor: Option<PhysicalPosition<f64>>) {
     if let Some(w) = app.get_webview_window(FLYOUT) {
         if w.is_visible().unwrap_or(false) {
             let _ = w.hide();
+            window_shown_or_hidden();
             return;
         }
         place_flyout(app, &w, anchor);
         let _ = app.emit_to(FLYOUT, "flyout-shown", ());
         let _ = w.show();
+        window_shown_or_hidden();
         let _ = w.set_focus();
         return;
     }
@@ -1633,6 +1783,7 @@ fn toggle_flyout(app: &AppHandle, anchor: Option<PhysicalPosition<f64>>) {
         recover::watch(&w);
         place_flyout(app, &w, anchor);
         let _ = w.show();
+        window_shown_or_hidden();
         let _ = w.set_focus();
     }
 }
@@ -1644,7 +1795,7 @@ fn panel_dock(app: AppHandle, docked: bool) {
         let st = app.state::<Settings>();
         let mut s = st.0.locked();
         s["panelDocked"] = json!(docked);
-        let _ = settings::save(&s);
+        save_soon(&app);
         s.clone()
     };
     log_info!("Tray panel {}", if docked { "docked" } else { "undocked" });
@@ -1667,6 +1818,7 @@ fn open_mix_window(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(MIXWIN) {
         let _ = w.unminimize();
         let _ = w.show();
+        window_shown_or_hidden();
         let _ = w.set_focus();
         return;
     }
@@ -1685,6 +1837,7 @@ fn open_mix_window(app: &AppHandle) {
             recover::watch(&w);
             restore_geometry(&w, &saved, MIXWIN_MIN);
             let _ = w.show();
+            window_shown_or_hidden();
             let _ = w.set_focus();
             set_mix_window_open(app, true);
             log_info!("Opened the output mix window");
@@ -1699,7 +1852,7 @@ fn set_mix_window_open(app: &AppHandle, open: bool) {
     let mut s = st.0.locked();
     if s["mixWinOpen"].as_bool() != Some(open) {
         s["mixWinOpen"] = json!(open);
-        let _ = settings::save(&s);
+        save_soon(app);
         // The mixer's Mix button brings the window forward while it's open.
         let _ = app.emit_to("main", "settings-changed", &*s);
     }
@@ -1714,6 +1867,7 @@ async fn mix_window(app: AppHandle, open: bool) {
     } else if let Some(w) = app.get_webview_window(MIXWIN) {
         set_mix_window_open(&app, false);
         let _ = w.destroy();
+        window_shown_or_hidden();
     }
 }
 
@@ -1721,6 +1875,7 @@ async fn mix_window(app: AppHandle, open: bool) {
 fn open_mixer(app: AppHandle) {
     if let Some(w) = app.get_webview_window(FLYOUT) {
         let _ = w.hide();
+        window_shown_or_hidden();
     }
     show_main(&app);
 }
@@ -1729,6 +1884,7 @@ fn open_mixer(app: AppHandle) {
 fn flyout_close(app: AppHandle) {
     if let Some(w) = app.get_webview_window(FLYOUT) {
         let _ = w.hide();
+        window_shown_or_hidden();
     }
 }
 
@@ -1800,6 +1956,7 @@ fn ui_ready(window: WebviewWindow, show: State<'_, ShowOnReady>) {
     }
     if window.label() == "main" && show.0.swap(false, Ordering::SeqCst) {
         let _ = window.show();
+        window_shown_or_hidden();
         let _ = window.set_focus();
     }
     if window.label() == "main" {
@@ -1815,7 +1972,7 @@ fn remember_edition(app: &AppHandle, edition: i32) {
     let mut s = state.0.locked();
     if s["edition"].as_i64() != Some(edition as i64) {
         s["edition"] = json!(edition);
-        let _ = settings::save(&s);
+        save_soon(app);
     }
 }
 
@@ -2877,7 +3034,7 @@ fn discord_sign_out(app: AppHandle) {
     if let Value::Object(m) = &mut *s {
         m.remove("discordToken");
     }
-    let _ = settings::save(&s);
+    save_soon(&app);
     log_info!("Discord: signed out");
 }
 
@@ -3163,6 +3320,7 @@ fn main() {
             midi_status,
             midi_learn,
             micfx_status,
+            perf_stats,
             vst_recover,
             vst_scan,
             vst_browse,
@@ -3293,6 +3451,7 @@ fn main() {
                         if late.state::<ShowOnReady>().0.swap(false, Ordering::SeqCst) {
                             if let Some(w) = late.get_webview_window("main") {
                                 let _ = w.show();
+                                window_shown_or_hidden();
                                 recover::check_main_draws(&late);
                             }
                         }
@@ -3320,7 +3479,8 @@ fn main() {
             }
 
             if let Some(api) = api_for_setup.clone() {
-                spawn_poller(handle.clone(), api);
+                spawn_poller(handle.clone(), api.clone());
+                spawn_background_jobs(handle.clone(), api);
                 spawn_scene_rules(handle.clone());
                 obs::spawn(handle.clone());
                 twitch::spawn(handle.clone());
@@ -3344,46 +3504,53 @@ fn main() {
             }
             Ok(())
         })
-        .on_window_event(|window, event| match event {
-            // Closing the window keeps Sleekmeeter in the tray; quit from the tray menu.
-            // The output mix window really closes (Alt+F4 too), and stays closed next time.
-            WindowEvent::CloseRequested { .. } if window.label() == MIXWIN => {
-                selftest::live_stop(Some(MIXWIN));
-                set_mix_window_open(window.app_handle(), false);
+        .on_window_event(|window, event| {
+            // Minimised, restored, focused or closed from Windows itself: look again (see SHOWN).
+            if !matches!(event, WindowEvent::Moved(_)) {
+                window_shown_or_hidden();
             }
-            WindowEvent::Resized(_) | WindowEvent::Moved(_) if window.label() == MIXWIN => {
-                remember_geometry(window, "mixWin");
-            }
-            WindowEvent::CloseRequested { api, .. } => {
-                api.prevent_close();
-                if window.label() == "main" {
-                    mic_tune::stop_meter();
-                    let _ = mic_tune::finish(window.app_handle(), false, true);
-                    selftest::live_stop(Some("main"));
-                    let _ = window.emit(
-                        "mix-monitor-ended",
-                        "Monitoring stopped when the window closed.",
-                    );
+            match event {
+                // Closing the window keeps Sleekmeeter in the tray; quit from the tray menu.
+                // The output mix window really closes (Alt+F4 too), and stays closed next time.
+                WindowEvent::CloseRequested { .. } if window.label() == MIXWIN => {
+                    selftest::live_stop(Some(MIXWIN));
+                    set_mix_window_open(window.app_handle(), false);
+                }
+                WindowEvent::Resized(_) | WindowEvent::Moved(_) if window.label() == MIXWIN => {
+                    remember_geometry(window, "mixWin");
+                }
+                WindowEvent::CloseRequested { api, .. } => {
+                    api.prevent_close();
+                    if window.label() == "main" {
+                        mic_tune::stop_meter();
+                        let _ = mic_tune::finish(window.app_handle(), false, true);
+                        selftest::live_stop(Some("main"));
+                        let _ = window.emit(
+                            "mix-monitor-ended",
+                            "Monitoring stopped when the window closed.",
+                        );
+                        remember_window(window);
+                    }
+                    let _ = window.hide();
+                    window_shown_or_hidden();
+                }
+                WindowEvent::Resized(_) | WindowEvent::Moved(_) if window.label() == "main" => {
                     remember_window(window);
                 }
-                let _ = window.hide();
-            }
-            WindowEvent::Resized(_) | WindowEvent::Moved(_) if window.label() == "main" => {
-                remember_window(window);
-            }
-            // An undocked tray panel remembers where you put it.
-            WindowEvent::Moved(pos) if window.label() == FLYOUT => {
-                let app = window.app_handle();
-                let st = app.state::<Settings>();
-                let mut s = st.0.locked();
-                if !settings::flag_or(&s, "panelDocked", true)
-                    && window.is_visible().unwrap_or(false)
-                {
-                    s["panelPos"] = json!({ "x": pos.x, "y": pos.y });
-                    app.state::<SettingsDirty>().0.store(true, Ordering::SeqCst);
+                // An undocked tray panel remembers where you put it.
+                WindowEvent::Moved(pos) if window.label() == FLYOUT => {
+                    let app = window.app_handle();
+                    let st = app.state::<Settings>();
+                    let mut s = st.0.locked();
+                    if !settings::flag_or(&s, "panelDocked", true)
+                        && window.is_visible().unwrap_or(false)
+                    {
+                        s["panelPos"] = json!({ "x": pos.x, "y": pos.y });
+                        app.state::<SettingsDirty>().0.store(true, Ordering::SeqCst);
+                    }
                 }
+                _ => {}
             }
-            _ => {}
         })
         .build(tauri::generate_context!())
         .expect("failed to start Sleekmeeter");

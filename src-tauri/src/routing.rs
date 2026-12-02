@@ -130,6 +130,14 @@ pub fn set(pids: &[u32], device: &str) -> Result<usize, String> {
 static WAKE: (std::sync::Mutex<bool>, std::sync::Condvar) =
     (std::sync::Mutex::new(false), std::sync::Condvar::new());
 
+/// Counts programs opening sound on any playback device (watch_sessions), so the mixer's apps
+/// tray can look again when one does instead of asking on a timer.
+static SESSION_CHANGES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+pub fn session_changes() -> u64 {
+    SESSION_CHANGES.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 pub fn wake() {
     *WAKE.0.locked() = true;
     WAKE.1.notify_all();
@@ -285,6 +293,7 @@ pub fn watch_sessions() {
 
     impl IAudioSessionNotification_Impl for Opened_Impl {
         fn OnSessionCreated(&self, _: Option<&IAudioSessionControl>) -> windows::core::Result<()> {
+            SESSION_CHANGES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             wake();
             Ok(())
         }

@@ -276,7 +276,7 @@ appsDlg.addEventListener("click", (e) => { if (e.target === appsDlg) appsDlg.clo
 // name and put back when the program starts again.
 const trayEl = $("#appTray"), trayAppsEl = $("#trayApps"), trayEmpty = $("#trayEmpty");
 let trayRunning = []; // from the last poll: [{exe, name, pids, active}]
-let trayTimer = null, trayBusy = false, trayPolls = 0;
+let trayTimer = null, trayBusy = false, trayPolls = 0, trayListening = false;
 
 const virtualStrips = () => chans.filter((c) => c.kind === "strip" && !isHw(c));
 // Which Windows playback device feeds a channel?
@@ -955,7 +955,17 @@ async function pollTray() {
 function startTray() {
   if (SIDE || trayTimer) return;
   pollTray();
-  trayTimer = setInterval(() => { if (settings.appTray || Object.keys(settings.appRoutes || {}).length) pollTray(); }, settings.appTray ? 1500 : 3000);
+  // Sleekmeeter says when an app opens sound or a device comes or goes (apps-changed), so the
+  // timer only catches apps starting and stopping playback: every 3 s with the tray shown.
+  trayTimer = setInterval(() => { if (settings.appTray || Object.keys(settings.appRoutes || {}).length) pollTray(); }, settings.appTray ? 3000 : 10000);
+  if (!trayListening) {
+    trayListening = true;
+    engine.onAppsChanged(() => {
+      if (settings.appTray || Object.keys(settings.appRoutes || {}).length) pollTray();
+      if (appsDlg.open) refreshApps();
+    }).catch(() => {});
+    window.addEventListener("focus", () => { if (settings.appTray) pollTray(); });
+  }
 }
 function applyTray() {
   const on = !SIDE && !!settings.appTray;

@@ -91,6 +91,14 @@ function paintInputWarnings(st) {
     el.setAttribute("aria-label", `${displayName(ch)} effects warning. ${warning.text} Open input effects`);
   }
 }
+function applyMicFxStatus(st) {
+  if (!st) return micFxLast;
+  micFxLast = st;
+  paintInputWarnings(st);
+  paintDuckSpeechStatus(st);
+  if (drawerCh) paintSoundFx();
+  return st;
+}
 function fetchMicFxStatus() {
   if (!micFxRequest) micFxRequest = engine.micFxStatus().then((st) => {
     micFxLast = st;

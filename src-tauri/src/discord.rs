@@ -206,7 +206,7 @@ fn store_token(app: &AppHandle, t: &Value) {
     let st = app.state::<Settings>();
     let mut s = st.0.locked();
     s["discordToken"] = json!({ "access": t["access_token"], "refresh": t["refresh_token"], "expires": expires });
-    let _ = crate::settings::save(&s);
+    crate::save_soon(app);
 }
 
 fn clear_token(app: &AppHandle) {
@@ -215,7 +215,7 @@ fn clear_token(app: &AppHandle) {
     if let Value::Object(m) = &mut *s {
         m.remove("discordToken");
     }
-    let _ = crate::settings::save(&s);
+    crate::save_soon(app);
 }
 
 /// A usable access token, refreshed when it's about to run out.

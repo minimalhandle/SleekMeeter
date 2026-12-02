@@ -9,7 +9,7 @@
 use crate::LockExt;
 
 use crate::vm::Api;
-use crate::{fades, settings, Settings};
+use crate::{fades, Settings};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -78,7 +78,7 @@ fn store(app: &AppHandle, i: usize, outs: &[String]) {
         } else {
             s["partMute"][key] = json!(outs);
         }
-        let _ = settings::save(&s);
+        crate::save_soon(&app);
         s["partMute"].clone()
     };
     let _ = app.emit("part-mute", map);

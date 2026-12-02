@@ -289,16 +289,39 @@ pub fn load() -> Value {
     s
 }
 
+/// One save at a time: two threads saving at once would both write settings.json.tmp.
+/// Holds what this run last wrote, so a save that changes nothing is skipped.
+static SAVING: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Write the settings now. Most changes call `crate::save_soon` instead, which batches them and
+/// writes off the thread that made the change; this is for when the caller needs to know it
+/// worked (Settings' own Save, imports).
 pub fn save(s: &Value) -> Result<(), String> {
     let text = serde_json::to_string_pretty(s).map_err(|e| e.to_string())?;
-    // The current file becomes the fallback, but only when it's a good one.
-    if matches!(read_object(&path()), Ok(Some(_))) {
+    let mut last = SAVING.lock().unwrap_or_else(|e| e.into_inner());
+    let on_disk = std::fs::read_to_string(path()).ok();
+    if on_disk.as_deref() == Some(text.as_str()) {
+        crate::perf::record_save(None, true);
+        return Ok(());
+    }
+    let started = std::time::Instant::now();
+    // The current file becomes the fallback, but only when it's a good one. What this run wrote
+    // itself is known to be good, so it isn't parsed again.
+    let good = match &on_disk {
+        Some(t) if last.as_deref() == Some(t.as_str()) => true,
+        Some(t) => matches!(serde_json::from_str::<Value>(t), Ok(Value::Object(_))),
+        None => false,
+    };
+    if good {
         let _ = std::fs::copy(path(), last_good());
     }
-    write_atomic(&path(), text.as_bytes()).map_err(|e| {
+    let result = write_atomic(&path(), text.as_bytes()).map_err(|e| {
         log_error!("Couldn't save settings to {}: {e}", path().display());
         format!("Couldn't save settings: {e}")
-    })
+    });
+    crate::perf::record_save(Some(started.elapsed()), result.is_ok());
+    *last = result.is_ok().then_some(text);
+    result
 }
 
 /// The chosen theme. Before themes there was only "Pure black for OLED" (`oled`).

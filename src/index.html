@@ -490,6 +490,19 @@
     <div class="btn-row"><button class="btn" id="healthAgain" type="button">Check again</button><button class="btn" id="healthEvents" type="button">Audio Event History…</button><button class="btn" id="healthCutOut" type="button">My sound just cut out…</button></div>
   </dialog>
 
+  <dialog class="dlg health-dlg perf-dlg" id="perfDlg" aria-labelledby="perfTitle">
+    <form method="dialog" class="dlg-head">
+      <h2 id="perfTitle">Performance</h2>
+      <button class="btn icon" value="close" aria-label="Close">
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </form>
+    <p class="hint">How much work Sleekmeeter does in the background, live. <b>Now</b> is the last 10 to 20 seconds; <b>slowest</b> is since Sleekmeeter started. A slow pass is one that took longer than the time it has. If you report a problem with stutters or delays, press <b>Copy report</b> and paste it in.</p>
+    <dl class="perf-summary" id="perfSummary"></dl>
+    <div id="perfLoops"></div>
+    <div class="btn-row"><button class="btn" id="perfCopy" type="button">Copy report</button></div>
+  </dialog>
+
   <dialog class="dlg health-dlg" id="crackleDlg" aria-labelledby="crackleTitle">
     <form method="dialog" class="dlg-head">
       <h2 id="crackleTitle">Crackle doctor</h2>
@@ -1518,7 +1531,7 @@
             <span class="about-version" id="aboutVersion">Sleekmeeter</span>
             <span class="about-vm" id="aboutVm"></span>
           </div>
-          <div class="btn-row"><button class="btn" id="openHealth" type="button">Check my setup</button><button class="btn" id="openLogs" type="button">Open log file</button></div>
+          <div class="btn-row"><button class="btn" id="openHealth" type="button">Check my setup</button><button class="btn" id="openPerf" type="button">Performance…</button><button class="btn" id="openLogs" type="button">Open log file</button></div>
         </div>
         <p class="hint" id="logsHint">Sleekmeeter keeps a log of what it does and anything that goes wrong (no audio, just events). If you report a problem, attach <b>sleekmeeter.log</b> from the logs folder.</p>
       </section>
