@@ -57,7 +57,7 @@
  *   resetLayout()   default window size and position, panel docked
  *   spectrumSources() -> [{id, name, kind}] / spectrumStart(id) / spectrumKeepalive() / spectrumStop() / onSpectrum(cb) cb({bands, rate, peakHz, peakDb})
  *   vbanGet() -> {available, enabled, instreams, outstreams} / vbanSet(key, value) / vbanSendText(ip, port, stream, text)
- *   discordStatus() / onDiscordStatus(cb) {on, connected, ready, message, user, channel, mute, deaf, speaking} / discordVoice("mute"|"deaf", value|null) / discordSignOut()
+ *   discordStatus() / onDiscordStatus(cb) {on, connected, ready, message, user, channel, mute, deaf, selfSpeaking, speaking} / discordVoice("mute"|"deaf", value|null) / discordSignOut()
  *   hooksStatus() -> {mqtt: {connected, message}, webhook} / hooksTest()   webhooks and MQTT
  *   templateSave(template) -> path | null / templateOpen() -> template | null   setup templates
  *   langFiles() -> {code: {english: translated}}   translations in the lang folder
@@ -98,12 +98,13 @@
       { keys: "Ctrl+Alt+S", action: "window", target: "" },
     ],
     startWithWindows: false, startInTray: false, launchVoicemeeter: false, hideVoicemeeter: false,
-    osdOn: true, overlay: true, alwaysOnTop: false, mini: false, hideSoloMono: true, streamerMode: true, lockArrangement: false,
+    osdOn: true, osdDiscord: false, overlay: true, alwaysOnTop: false, mini: false, hideSoloMono: true, streamerMode: true, lockArrangement: false,
     sceneRules: [], checkUpdates: false, betaUpdates: false, skippedVersion: "", streamDeckOffered: "", usagePing: null, oled: false,
     fades: { on: true, muteMs: 250, sceneMs: 1200 },
     ducking: { on: false, trigger: "Strip[0]", also: [], targets: [], amount: 12, threshold: -40, attackMs: 150, releaseMs: 800, holdMs: 700, voiceAware: false, speechThreshold: 0.6 },
     autoRestart: true, btWarn: true, keepWindowsOutput: false, overlayScreen: "",
     panelLayout: "rows", panelScale: 100, panelOpacity: 100, panelIcons: true, panelMute: true, panelMeters: true,
+    panelRestore: false, panelDiscord: false,
     outputProfiles: [],
     outputFallbacks: {}, outputFallbackLinks: {}, themeMotion: "off",
     faderGroups: [],
@@ -178,6 +179,7 @@
     fitWindow(width) { return this.invoke("window_fit", { width }); }
     checkUpdate() { return this.invoke("check_update"); }
     openRelease(url) { return this.invoke("open_release", { url }); }
+    openSetupPage(page) { return this.invoke("open_setup_page", { page }); }
     streamDeckStatus() { return this.invoke("streamdeck_status"); }
     streamDeckInstall() { return this.invoke("streamdeck_install"); }
     streamDeckProfileSave() { return this.invoke("streamdeck_profile_save"); }

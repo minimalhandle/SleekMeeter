@@ -10,6 +10,12 @@ fn item(state: &str, label: &str, detail: &str) -> Value {
     json!({ "state": state, "label": label, "detail": detail })
 }
 
+fn voicemeeter_download(label: &str, detail: &str) -> Value {
+    let mut check = item("bad", label, detail);
+    check["action"] = json!("downloadVoicemeeter");
+    check
+}
+
 /// Run every check. `ok`, `warn` or `bad` for each.
 pub fn run(app: &AppHandle) -> Vec<Value> {
     let mut out = Vec::new();
@@ -19,18 +25,16 @@ pub fn run(app: &AppHandle) -> Vec<Value> {
 
     // Voicemeeter's remote library and the program itself
     if vm.api.is_none() {
-        out.push(item(
-            "bad",
+        out.push(voicemeeter_download(
             "Voicemeeter's remote library",
             "Sleekmeeter couldn't load Voicemeeter's remote library (VoicemeeterRemote64.dll). Voicemeeter Banana or Potato needs to be installed, then restart Sleekmeeter.",
         ));
     } else if snap["connected"].as_bool().unwrap_or(false) {
         out.push(item("ok", "Voicemeeter", "Running and connected."));
     } else if snap["installed"].as_bool() == Some(false) {
-        out.push(item(
-            "bad",
+        out.push(voicemeeter_download(
             "Voicemeeter",
-            "Voicemeeter doesn't seem to be installed. Install Voicemeeter Banana or Potato from vb-audio.com.",
+            "Voicemeeter doesn't seem to be installed. Install Voicemeeter Banana or Potato.",
         ));
     } else {
         out.push(item(

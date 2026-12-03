@@ -92,6 +92,51 @@ try {
   assert.deepEqual(categories.orphans, [], 'every Settings section belongs to a category');
   console.log(`ok - ${Object.keys(categories.shown).length} Settings categories, each with sections`);
 
+  const setupLinks = await run(`(async () => {
+    openSettings('connections');
+    document.querySelector('#discordFold').open = true;
+    const discord = document.querySelector('#discordFold a[data-setup-page="discord"]');
+    const opened = [];
+    const previousOpen = engine.openSetupPage;
+    const previousTauri = window.__TAURI__;
+    engine.openSetupPage = async page => opened.push(page);
+    window.__TAURI__ = {};
+    try { discord.click(); }
+    finally { engine.openSetupPage = previousOpen; window.__TAURI__ = previousTauri; }
+
+    let copied;
+    const writeText = navigator.clipboard.writeText;
+    navigator.clipboard.writeText = async text => { copied = text; };
+    try { document.querySelector('#discordCopyRedirect').click(); await Promise.resolve(); }
+    finally { navigator.clipboard.writeText = writeText; }
+
+    const status = engine.remoteStatus;
+    const address = 'http://192.168.1.23:8787/?k=test-key';
+    let remote, overlay, cleared;
+    try {
+      engine.remoteStatus = async () => ({
+        running: true, urls: [address], pcOnly: false, publicNetwork: false
+      });
+      await refreshRemote();
+      remote = document.querySelector('#remoteUrlText').href;
+      overlay = document.querySelector('#overlayUrlText').href;
+      engine.remoteStatus = async () => ({ running: false });
+      await refreshRemote();
+      cleared = ['remote', 'overlay'].every(id => document.querySelector('#' + id + 'Url').hidden
+        && !document.querySelector('#' + id + 'UrlText').hasAttribute('href'));
+    } finally {
+      engine.remoteStatus = status;
+      settingsDlg.close();
+    }
+    return { discord: discord.href, target: discord.target, opened, copied, remote, overlay, cleared };
+  })()`);
+  assert.deepEqual(setupLinks, {
+    discord: 'https://discord.com/developers/applications', target: '_blank', opened: ['discord'],
+    copied: 'http://localhost', remote: 'http://192.168.1.23:8787/?k=test-key',
+    overlay: 'http://localhost:8787/overlay?k=test-key', cleared: true
+  }, 'Setup links use the browser, and the Discord redirect copies exactly');
+  console.log('ok - Discord setup and redirect copy, Remote and OBS overlay links');
+
   // Every Tools button opens its own window; Settings search finds each tool.
   const tools = await run(`(async () => {
     const result = {};
@@ -143,6 +188,104 @@ try {
   })()`);
   assert.deepEqual(balance, { always: false, never: true, setupWithout: true, setupWith: false }, 'Game / Chat button follows its setting');
   console.log('ok - Game / Chat button option');
+
+  const panelSettings = await run(`(async () => {
+    openSettings('appearance');
+    const restore = document.querySelector('#setPanelRestore');
+    const discord = document.querySelector('#setPanelDiscord');
+    const initiallyOff = !restore.checked && !discord.checked;
+    restore.click();
+    discord.click();
+    await saveNow();
+    const saved = JSON.parse(localStorage.getItem('sleekmeeter-preview-settings'));
+    settingsDlg.close();
+    return { initiallyOff, restore: saved.panelRestore, discord: saved.panelDiscord };
+  })()`);
+  assert.deepEqual(panelSettings, { initiallyOff: true, restore: true, discord: true });
+  console.log('ok - tray startup restore and Discord speakers are opt-in settings');
+
+  const discordOsd = await run(`(async () => {
+    openSettings('appearance');
+    const option = document.querySelector('#setOsdDiscord');
+    const master = document.querySelector('#setOsdOn');
+    const initiallyOff = !option.checked;
+    option.click();
+    master.click();
+    const disabledWithOsd = option.disabled;
+    master.click();
+    await saveNow();
+    settingsDlg.close();
+    return { initiallyOff, disabledWithOsd, saved: JSON.parse(localStorage.getItem('sleekmeeter-preview-settings')).osdDiscord };
+  })()`);
+  assert.deepEqual(discordOsd, { initiallyOff: true, disabledWithOsd: true, saved: true });
+  console.log('ok - Discord speakers in the volume overlay is an opt-in setting');
+
+  // Use only four Potato channels, including two from each group, at 60% scale.
+  await run(`(() => {
+    const panel = JSON.parse(localStorage.getItem('sleekmeeter-preview-settings'));
+    panel.panelLayout = 'columns';
+    panel.panelScale = 60;
+    panel.discord = { on: true };
+    panel.appearance = Object.fromEntries(chans.map(ch => [ch.key, { panel: ch.i < 2 }]));
+    localStorage.setItem('sleekmeeter-preview-settings', JSON.stringify(panel));
+  })()`);
+  await send('Page.navigate', { url: `http://127.0.0.1:${port}/index.html?panel&edition=3` });
+  await sleep(1500);
+  const measurePanel = `(() => {
+    let size;
+    const original = engine.fitPanel;
+    engine.fitPanel = async (height, width) => { size = { width, height }; };
+    try { fitPanel(); return size; } finally { engine.fitPanel = original; }
+  })()`;
+  assert.equal(await run(`document.querySelectorAll('#miniView .mini-row:not([hidden])').length`), 4);
+  assert.equal(await run(`document.querySelector('#panelDiscordText').textContent`), 'Alex');
+  const panelSize = await run(measurePanel);
+  assert(panelSize.width >= 260 && panelSize.width <= 300, `four columns at 60% fit a compact width (got ${panelSize.width})`);
+  await send('Emulation.setDeviceMetricsOverride', { width: panelSize.width, height: panelSize.height, deviceScaleFactor: 1, mobile: false });
+  assert.deepEqual(await run(measurePanel), panelSize, 'the requested dimensions do not depend on the existing window size');
+  assert(await run(`document.querySelector('#closePanelBtn').getBoundingClientRect().right <= innerWidth`), 'panel controls fit the requested width');
+  console.log('ok - four-column panel fits at 60% from both a large and compact window');
+
+  const speakers = await run(`(() => {
+    const text = document.querySelector('#panelDiscordText');
+    paintDiscord({ ready: true, channel: 'Squad', selfSpeaking: true, speaking: ['Alex', 'Sam'] });
+    const talking = text.textContent;
+    paintDiscord({ ready: true, channel: 'Squad', selfSpeaking: false, speaking: ['Alex', 'Sam'] });
+    const others = text.textContent;
+    paintDiscord({ ready: true, channel: 'Squad', speaking: [] });
+    const quiet = text.textContent;
+    paintDiscord({ ready: true, channel: '', speaking: ['Stale speaker'] });
+    const left = text.textContent;
+    return { talking, others, quiet, left };
+  })()`);
+  assert.deepEqual(speakers, { talking: 'You, Alex, Sam', others: 'Alex, Sam', quiet: 'Nobody talking', left: 'Not in a voice channel' });
+  assert.deepEqual(await run(measurePanel), panelSize, 'Discord speaking changes do not resize the panel');
+  await run(`settings.panelDiscord = false; applyPanelOptions()`);
+  assert(await run(`document.querySelector('#panelDiscord').hidden`));
+  assert((await run(measurePanel)).height < panelSize.height);
+  console.log('ok - the panel shows live Discord speakers and clears them on leaving voice');
+
+  await send('Emulation.setDeviceMetricsOverride', { width: 340, height: 120, deviceScaleFactor: 1, mobile: false });
+  await send('Page.navigate', { url: `http://127.0.0.1:${port}/osd.html` });
+  await sleep(500);
+  const overlay = await run(`(() => {
+    const notice = { name: 'Music', gain: -8 };
+    const card = document.querySelector('#card'), badge = document.querySelector('#discordSpeakers');
+    const visible = el => !el.hidden && el.getBoundingClientRect().height > 0;
+    showOsd({ speakers: ['You', 'Alex'], notice });
+    const together = visible(badge) && visible(card)
+      && badge.getBoundingClientRect().bottom < card.getBoundingClientRect().top
+      && document.querySelector('#discordNames').textContent === 'You, Alex'
+      && document.querySelector('#value').textContent === '−8.0 dB';
+    showOsd({ speakers: ['Alex'] });
+    const speakersOnly = visible(badge) && card.hidden && document.querySelector('#discordNames').textContent === 'Alex';
+    showOsd({ notice });
+    const noticeOnly = visible(card) && badge.hidden;
+    showOsd({});
+    return { together, speakersOnly, noticeOnly, cleared: card.hidden && badge.hidden };
+  })()`);
+  assert.deepEqual(overlay, { together: true, speakersOnly: true, noticeOnly: true, cleared: true });
+  console.log('ok - Discord speakers and volume notices display together and clear independently');
 
   assert.deepEqual(errors, [], 'no errors while using Settings and Tools');
   console.log('ok - no errors while using Settings and Tools');

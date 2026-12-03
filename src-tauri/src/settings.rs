@@ -129,6 +129,7 @@ pub fn defaults() -> Value {
         "hideVoicemeeter": false,
         // The volume overlay at all: off hides levels, messages and warnings alike.
         "osdOn": true,
+        "osdDiscord": false,
         // Levels on the overlay when they change while you're in another app.
         "overlay": true,
         "alwaysOnTop": false,
@@ -169,6 +170,10 @@ pub fn defaults() -> Value {
         "panelIcons": true,
         "panelMute": true,
         "panelMeters": true,
+        "panelRestore": false,
+        "panelDiscord": false,
+        "panelWasOpen": false,
+        "panelSize": null,
         // Saved sets of output devices: [{ "name": "Headphones", "auto": false,
         //   "buses": [{ "bus": 0, "type": "wdm", "name": "Headphones (Arctis)" }] }]
         "outputProfiles": [],

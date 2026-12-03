@@ -246,6 +246,8 @@ const CHECKS = {
   setCheckUpdates: "checkUpdates", setBetaUpdates: "betaUpdates", setAutoRestart: "autoRestart", setBtWarn: "btWarn", setKeepWindowsOutput: "keepWindowsOutput", setUsagePing: "usagePing", setPanelDocked: "panelDocked", setPanelIcons: "panelIcons", setPanelMeters: "panelMeters", setPanelMute: "panelMute", setExtraBuses: "showExtraBuses",
   setHideSoloMono: "hideSoloMono", setStreamerMode: "streamerMode", setLockArrangement: "lockArrangement",
   setRouteNames: "routeNames",
+  setPanelRestore: "panelRestore", setPanelDiscord: "panelDiscord",
+  setOsdDiscord: "osdDiscord",
 };
 for (const [id, key] of Object.entries(CHECKS)) {
   $("#" + id).addEventListener("change", (e) => {
@@ -271,6 +273,8 @@ function syncChecks() {
   $("#setOverlayScreen").disabled = osdOff;
   $("#setOverlay").disabled = osdOff;
   $("#setOverlay").closest(".check").classList.toggle("disabled", osdOff);
+  $("#setOsdDiscord").disabled = osdOff;
+  $("#setOsdDiscord").closest(".check").classList.toggle("disabled", osdOff);
   // Only Potato has the extra hardware buses (A4, A5) to show.
   $("#extraBusesRow").hidden = !hasExtraBuses();
   $("#setFocused").checked = !!settings.simpleMode;

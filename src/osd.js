@@ -1,4 +1,4 @@
-/* Volume overlay: shows which channel changed and its level. */
+/* Volume notices and live Discord speakers can share the same overlay. */
 (function () {
   "use strict";
   // Same taper as the mixer faders so the bar matches fader position.
@@ -13,8 +13,16 @@
     return 1;
   }
   const fmt = (db) => (db <= -60 ? "−∞ dB" : (db > 0.04 ? "+" : db < -0.04 ? "−" : "") + Math.abs(db).toFixed(1) + " dB");
-  function show(p) {
+  document.getElementById("discordIcon").innerHTML = window.SleekIcons.svg("chat", 16);
+  function show({ theme = "graphite", notice: p, freshNotice, speakers = [] }) {
+    document.body.dataset.theme = theme;
+    const names = document.getElementById("discordNames");
+    const text = speakers.join(", ");
+    if (names.textContent !== text) names.textContent = text;
+    document.getElementById("discordSpeakers").hidden = !text;
     const card = document.getElementById("card");
+    card.hidden = !p;
+    if (!p) return;
     card.dataset.color = p.color || "slate";
     document.getElementById("chip").innerHTML = window.SleekIcons.svg(p.icon || "wave", 22);
     document.getElementById("name").textContent = p.name || "";
@@ -24,11 +32,12 @@
     document.getElementById("value").textContent = words ? p.text : p.mute ? "Muted" : fmt(+p.gain || 0);
     const pos = words ? (p.on ? 1 : 0) : dbToPos(+p.gain || 0);
     document.getElementById("fill").style.transform = `scaleX(${pos.toFixed(3)})`;
-    document.body.dataset.theme = p.theme || (p.oled ? "oled" : "graphite");
     // Fade in only when the overlay appears; while it stays up, just update it (no flicker).
-    if (p.fresh !== false) { card.style.animation = "none"; void card.offsetWidth; card.style.animation = ""; }
+    if (freshNotice) { card.style.animation = "none"; void card.offsetWidth; card.style.animation = ""; }
   }
   window.showOsd = show;
-  if (window.__TAURI__) window.__TAURI__.event.listen("osd", (e) => show(e.payload));
-  else show({ name: "Mic", gain: -4.5, mute: false, color: "amber", icon: "mic" });
+  if (window.__TAURI__) {
+    window.__TAURI__.event.listen("osd", (e) => show(e.payload))
+      .then(() => window.__TAURI__.core.invoke("osd_ready")).catch(() => {});
+  } else show({ notice: { name: "Mic", gain: -4.5, color: "amber", icon: "mic" } });
 })();

@@ -102,8 +102,7 @@ struct Vm {
     last: Mutex<Value>,
     /// Keep hiding Voicemeeter's window until this moment (it reappears while starting up).
     hide_vm_until: Mutex<Option<Instant>>,
-    /// Hide the volume overlay at this moment.
-    osd_until: Mutex<Option<Instant>>,
+    osd: Mutex<OsdState>,
     /// Fades, fading mute and ducking (see gain.rs and fades.rs).
     smooth: Mutex<gain::Smooth>,
     /// The channels ducking lowered last time.
@@ -123,8 +122,6 @@ static AUTO_THEME: Mutex<String> = Mutex::new(String::new());
 static SETTINGS_WRITE_LOCK: Mutex<()> = Mutex::new(());
 struct Hotkeys(Mutex<Vec<(Shortcut, Value)>>);
 struct NormalSize(Mutex<Option<LogicalSize<f64>>>);
-/// Last size the tray panel asked for (logical px), so it reopens at the right size.
-struct PanelSize(Mutex<Option<(f64, f64)>>);
 /// Show the main window once the page has drawn (avoids a blank or see-through flash).
 struct ShowOnReady(std::sync::atomic::AtomicBool);
 /// Release notes waiting to be shown once, after an update.
@@ -797,6 +794,7 @@ fn settings_set(app: AppHandle, value: Value) -> Result<Value, String> {
     // outputs only (partmute.rs), which a Stream Deck key can change while the window is open.
     for k in [
         "panelPos",
+        "panelWasOpen",
         "mixWin",
         "mixWinOpen",
         "seenVersion",
@@ -811,6 +809,12 @@ fn settings_set(app: AppHandle, value: Value) -> Result<Value, String> {
     ] {
         value[k] = current[k].clone();
     }
+    // A fit from the old layout is no longer useful on the next open.
+    value["panelSize"] = if same_flyout_layout(&current, &value) {
+        current["panelSize"].clone()
+    } else {
+        Value::Null
+    };
     if value["discordToken"].is_null() {
         if let Value::Object(m) = &mut value {
             m.remove("discordToken");
@@ -822,6 +826,7 @@ fn settings_set(app: AppHandle, value: Value) -> Result<Value, String> {
     settings::save(&value)?;
     let _ = app.emit_to(FLYOUT, "settings-changed", &value);
     let _ = app.emit_to(MIXWIN, "settings-changed", &value);
+    sync_discord_osd(&app, true);
     if let Some(w) = app.get_webview_window(FLYOUT) {
         flyout_shadow(&app, &w);
     }
@@ -1014,7 +1019,7 @@ fn place_osd(app: &AppHandle, osd: &WebviewWindow) {
     };
     if let Some(m) = monitor {
         let s = m.scale_factor();
-        let (w, h) = (340.0 * s, 76.0 * s);
+        let (w, h) = (340.0 * s, 120.0 * s);
         let x = m.position().x as f64 + (m.size().width as f64 - w) / 2.0;
         let y = m.position().y as f64 + m.size().height as f64 - h - 110.0 * s;
         let _ = osd.set_position(PhysicalPosition::new(x as i32, y as i32));
@@ -1038,25 +1043,167 @@ fn osd_on(app: &AppHandle) -> bool {
     settings::flag_or(&app.state::<Settings>().0.locked(), "osdOn", true)
 }
 
+#[derive(Default)]
+struct OsdState {
+    notice: Option<(Instant, Value)>,
+    speakers: Vec<String>,
+}
+
+impl OsdState {
+    fn expire_notice(&mut self, now: Instant) -> bool {
+        if self.notice.as_ref().is_some_and(|(until, _)| now >= *until) {
+            self.notice = None;
+            true
+        } else {
+            false
+        }
+    }
+}
+
+fn on_osd_thread(app: &AppHandle, update: impl FnOnce(&AppHandle) + Send + 'static) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || update(&handle));
+}
+
+fn render_osd(app: &AppHandle, state: &OsdState, fresh_notice: bool) {
+    let Some(window) = app.get_webview_window("osd") else {
+        return;
+    };
+    let visible = window.is_visible().unwrap_or(false);
+    if state.notice.is_none() && state.speakers.is_empty() {
+        if visible {
+            let _ = window.hide();
+            osd_memory(&window, true);
+            window_shown_or_hidden();
+        }
+        return;
+    }
+    place_osd(app, &window);
+    let theme = settings::theme(&app.state::<Settings>().0.locked());
+    let notice = state.notice.as_ref().map(|(_, payload)| payload);
+    let _ = app.emit_to(
+        "osd",
+        "osd",
+        json!({ "theme": theme, "notice": notice, "freshNotice": fresh_notice, "speakers": state.speakers }),
+    );
+    if !visible {
+        osd_memory(&window, false);
+        let _ = window.show();
+    }
+}
+
+fn discord_osd_enabled(s: &Value) -> bool {
+    settings::flag_or(s, "osdOn", true)
+        && settings::flag(s, "osdDiscord")
+        && settings::flag(&s["discord"], "on")
+}
+
+fn discord_osd_speakers(settings: &Value, status: &Value) -> Vec<String> {
+    if !discord_osd_enabled(settings)
+        || status["ready"] != true
+        || status["channel"].as_str().is_none_or(str::is_empty)
+    {
+        return Vec::new();
+    }
+    let own = (status["selfSpeaking"] == true).then_some("You");
+    own.into_iter()
+        .chain(
+            status["speaking"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str),
+        )
+        .map(str::to_owned)
+        .collect()
+}
+
+pub(crate) fn sync_discord_osd(app: &AppHandle, refresh: bool) {
+    if !refresh && !discord_osd_enabled(&app.state::<Settings>().0.locked()) {
+        return;
+    }
+    on_osd_thread(app, move |app| {
+        let vm = app.state::<Vm>();
+        let mut state = vm.osd.locked();
+        let speakers = discord_osd_speakers(&app.state::<Settings>().0.locked(), &discord::status());
+        let cleared = if osd_on(app) {
+            state.expire_notice(Instant::now())
+        } else {
+            state.notice.take().is_some()
+        };
+        if refresh || cleared || speakers != state.speakers {
+            state.speakers = speakers;
+            render_osd(app, &state, false);
+        }
+    });
+}
+
+#[cfg(test)]
+mod osd_tests {
+    use super::*;
+
+    #[test]
+    fn discord_osd_displays_own_and_other_speakers_only_when_enabled_and_in_voice() {
+        let mut settings = json!({ "osdOn": true, "osdDiscord": true, "discord": { "on": true } });
+        let mut status = json!({
+            "ready": true, "channel": "Squad", "selfSpeaking": true, "speaking": ["Alex", "Sam"]
+        });
+        assert_eq!(discord_osd_speakers(&settings, &status), ["You", "Alex", "Sam"]);
+        status["selfSpeaking"] = json!(false);
+        assert_eq!(discord_osd_speakers(&settings, &status), ["Alex", "Sam"]);
+        settings["osdOn"] = json!(false);
+        assert!(discord_osd_speakers(&settings, &status).is_empty());
+        settings["osdOn"] = json!(true);
+        status["channel"] = json!("");
+        assert!(discord_osd_speakers(&settings, &status).is_empty());
+    }
+
+    #[test]
+    fn a_volume_notice_expires_independently_of_discord_speech() {
+        let now = Instant::now();
+        let until = now + Duration::from_secs(1);
+        let mut state = OsdState {
+            notice: Some((until, json!({ "name": "Music", "gain": -8 }))),
+            speakers: vec!["Alex".into()],
+        };
+        assert!(!state.expire_notice(now));
+        assert!(state.expire_notice(until));
+        assert!(state.notice.is_none());
+        assert_eq!(state.speakers, ["Alex"]);
+    }
+}
+
+#[tauri::command]
+fn osd_ready(app: AppHandle, window: WebviewWindow) {
+    if window.label() == "osd" {
+        sync_discord_osd(&app, true);
+    }
+}
+
+fn show_osd_notice(app: &AppHandle, payload: Value, duration: Duration) {
+    on_osd_thread(app, move |app| {
+        if !osd_on(app) {
+            return;
+        }
+        let vm = app.state::<Vm>();
+        let mut state = vm.osd.locked();
+        let now = Instant::now();
+        state.expire_notice(now);
+        let fresh = state.notice.is_none();
+        state.notice = Some((now + duration, payload));
+        render_osd(app, &state, fresh);
+    });
+}
+
 fn osd_words(app: &AppHandle, name: &str, text: &str, on: bool, icon: &str, color: &str, ms: u64) {
     if !osd_on(app) {
         return;
     }
-    let Some(osd) = app.get_webview_window("osd") else {
-        return;
-    };
-    place_osd(app, &osd);
-    let theme = settings::theme(&app.state::<Settings>().0.locked());
-    let fresh = app.state::<Vm>().osd_until.locked().is_none();
-    let _ = app.emit_to(
-        "osd",
-        "osd",
-        json!({ "theme": theme, "name": name, "text": text, "on": on, "icon": icon, "fresh": fresh,
-                "color": color }),
+    show_osd_notice(
+        app,
+        json!({ "name": name, "text": text, "on": on, "icon": icon, "color": color }),
+        Duration::from_millis(ms),
     );
-    osd_memory(&osd, false);
-    let _ = osd.show();
-    *app.state::<Vm>().osd_until.locked() = Some(Instant::now() + Duration::from_millis(ms));
 }
 
 /// What changed between two snapshots: ("strip" | "bus", index) for gain or mute changes.
@@ -1079,9 +1226,6 @@ fn changed_channels(prev: &Value, next: &Value) -> Vec<(&'static str, usize)> {
 }
 
 fn show_osd(app: &AppHandle, snap: &Value, kind: &str, i: usize) {
-    let Some(osd) = app.get_webview_window("osd") else {
-        return;
-    };
     let ch = if kind == "strip" {
         &snap["strips"][i]
     } else {
@@ -1115,27 +1259,17 @@ fn show_osd(app: &AppHandle, snap: &Value, kind: &str, i: usize) {
         fallback
     };
 
-    place_osd(app, &osd);
-    let theme = settings::theme(&app.state::<Settings>().0.locked());
-    // Only a newly shown overlay fades in; updates while it's up don't replay the fade.
-    let fresh = app.state::<Vm>().osd_until.locked().is_none();
-    let _ = app.emit_to(
-        "osd",
-        "osd",
+    show_osd_notice(
+        app,
         json!({
-            "theme": theme,
-            "fresh": fresh,
             "name": name,
             "gain": ch["gain"],
             "mute": ch["mute"],
             "color": look["color"],
             "icon": look["icon"],
         }),
+        Duration::from_millis(1600),
     );
-    osd_memory(&osd, false);
-    let _ = osd.show();
-    *app.state::<Vm>().osd_until.locked() =
-        Some(Instant::now() + Duration::from_millis(1600));
 }
 
 /* ---------------- poll thread ---------------- */
@@ -1323,16 +1457,21 @@ fn maybe_osd(app: &AppHandle, prev: &Value, next: &Value, settling: bool) {
 fn housekeeping(app: &AppHandle) {
     let vm = app.state::<Vm>();
     let now = Instant::now();
-    let mut osd = vm.osd_until.locked();
-    if osd.map(|t| now >= t).unwrap_or(false) {
-        *osd = None;
-        if let Some(w) = app.get_webview_window("osd") {
-            let _ = w.hide();
-            osd_memory(&w, true);
-            window_shown_or_hidden();
-        }
+    if vm
+        .osd
+        .locked()
+        .notice
+        .as_ref()
+        .is_some_and(|(until, _)| now >= *until)
+    {
+        on_osd_thread(app, |app| {
+            let vm = app.state::<Vm>();
+            let mut state = vm.osd.locked();
+            if state.expire_notice(Instant::now()) {
+                render_osd(app, &state, false);
+            }
+        });
     }
-    drop(osd);
     let mut hide = vm.hide_vm_until.locked();
     if let Some(t) = *hide {
         if now >= t {
@@ -1463,7 +1602,7 @@ fn osd_memory(w: &WebviewWindow, low: bool) {
 fn reconcile_osd(app: &AppHandle) {
     let want = osd_on(app);
     match app.get_webview_window("osd") {
-        Some(w) if !want && app.state::<Vm>().osd_until.locked().is_none() => {
+        Some(w) if !want => {
             let _ = w.destroy();
             log_info!("Closed the volume overlay's window: the overlay is switched off");
         }
@@ -1484,6 +1623,7 @@ fn reconcile_osd(app: &AppHandle) {
             match built {
                 Ok(w) => {
                     recover::watch(&w);
+                    let _ = w.set_ignore_cursor_events(true);
                     osd_memory(&w, true);
                     log_info!("Opened the volume overlay's window: the overlay is switched on");
                 }
@@ -1572,7 +1712,7 @@ fn spawn_background_jobs(app: AppHandle, api: Arc<Api>) {
             laps.finish("Background jobs", Duration::from_millis(100));
             let timed = {
                 let vm = app.state::<Vm>();
-                let osd = vm.osd_until.locked().is_some();
+                let osd = vm.osd.locked().notice.is_some();
                 osd || vm.hide_vm_until.locked().is_some()
             };
             let tick = if connected || timed { busy_tick } else { idle_tick };
@@ -1732,29 +1872,113 @@ fn spawn_window_janitor(app: AppHandle) {
 
 /* ---------------- tray volume panel ("flyout") ---------------- */
 
-/// Panel height in logical pixels, matching the mini-row layout in styles.css.
+/// Last measured width and height, or an estimate for the first open of a new layout.
 fn flyout_size(app: &AppHandle) -> (f64, f64) {
-    if let Some(size) = *app.state::<PanelSize>().0.locked() {
-        return size;
+    let state = app.state::<Settings>();
+    let settings = state.0.locked();
+    panel_size_for_settings(&settings)
+}
+
+fn same_flyout_layout(a: &Value, b: &Value) -> bool {
+    [
+        "theme",
+        "language",
+        "edition",
+        "appearance",
+        "panelLayout",
+        "panelScale",
+        "panelIcons",
+        "panelMute",
+        "panelMeters",
+        "panelDiscord",
+    ]
+    .into_iter()
+    .all(|key| a[key] == b[key])
+        && a["discord"]["on"] == b["discord"]["on"]
+}
+
+fn restore_flyout_on_start(s: &Value) -> bool {
+    settings::flag(s, "panelRestore") && settings::flag(s, "panelWasOpen")
+}
+
+fn panel_size_for_settings(s: &Value) -> (f64, f64) {
+    if let (Some(width), Some(height)) = (
+        s["panelSize"]["width"].as_f64(),
+        s["panelSize"]["height"].as_f64(),
+    ) {
+        if (200.0..=1800.0).contains(&width) && (36.0..=2000.0).contains(&height) {
+            return (width, height);
+        }
     }
-    let s = app.state::<Settings>().0.locked().clone();
     let shown = |key: &str, n: usize| {
         (0..n)
             .filter(|i| {
-                !s["appearance"][format!("{key}-{i}")]["hidden"]
-                    .as_bool()
-                    .unwrap_or(false)
+                let look = &s["appearance"][format!("{key}-{i}")];
+                !settings::flag(look, "hidden") && settings::flag_or(look, "panel", true)
             })
             .count() as f64
     };
-    let edition = app.state::<Vm>().last.locked()["edition"]
-        .as_i64()
-        .unwrap_or(2) as i32;
+    let edition = s["edition"].as_i64().unwrap_or(2) as i32;
     let l = Layout::for_edition(edition);
     let (ins, outs) = (shown("strip", l.strips()), shown("bus", l.buses()));
     let list = |n: f64| if n == 0.0 { 0.0 } else { 10.0 + 42.0 * n - 2.0 };
     let gap = if ins > 0.0 && outs > 0.0 { 8.0 } else { 0.0 };
-    (400.0, 50.0 + list(ins) + gap + list(outs) + 14.0)
+    let footer = if settings::flag(s, "panelDiscord") && settings::flag(&s["discord"], "on") {
+        36.0
+    } else {
+        0.0
+    };
+    let zoom = s["panelScale"].as_f64().unwrap_or(100.0).clamp(60.0, 100.0) / 100.0;
+    let (width, content) = if s["panelLayout"] == "columns" {
+        let columns = |n: f64| if n == 0.0 { 0.0 } else { 12.0 + n * 104.0 + (n - 1.0) * 4.0 };
+        let content = if ins + outs > 0.0 { 284.0 } else { 0.0 };
+        (24.0 + columns(ins) + gap + columns(outs), content)
+    } else {
+        (430.0, list(ins) + gap + list(outs))
+    };
+    (
+        (width * zoom).ceil().clamp(200.0, 1800.0),
+        ((50.0 + content + 14.0 + footer) * zoom).ceil().clamp(36.0, 2000.0),
+    )
+}
+
+#[cfg(test)]
+mod tray_panel_tests {
+    use super::{panel_size_for_settings, restore_flyout_on_start, same_flyout_layout};
+    use serde_json::json;
+
+    #[test]
+    fn startup_requires_the_opt_in_and_a_previously_open_panel() {
+        assert!(!restore_flyout_on_start(&json!({})));
+        assert!(!restore_flyout_on_start(&json!({"panelWasOpen": true})));
+        assert!(!restore_flyout_on_start(&json!({"panelRestore": true, "panelWasOpen": false})));
+        assert!(restore_flyout_on_start(&json!({"panelRestore": true, "panelWasOpen": true})));
+    }
+
+    #[test]
+    fn startup_uses_measured_size_or_estimates_the_visible_columns() {
+        let mut settings = json!({
+            "edition": 1,
+            "panelLayout": "columns",
+            "panelScale": 60,
+            "appearance": { "strip-0": { "panel": false } }
+        });
+        assert_eq!(panel_size_for_settings(&settings), (288.0, 209.0));
+        settings["panelSize"] = json!({ "width": 219.0, "height": 207.0 });
+        assert_eq!(panel_size_for_settings(&settings), (219.0, 207.0));
+        settings["panelSize"]["width"] = json!(9000);
+        assert_eq!(panel_size_for_settings(&settings), (288.0, 209.0));
+    }
+
+    #[test]
+    fn saved_geometry_is_only_reused_for_the_same_layout() {
+        let old = json!({"panelScale": 60, "panelLayout": "columns", "panelWasOpen": false});
+        let mut next = old.clone();
+        next["panelWasOpen"] = json!(true);
+        assert!(same_flyout_layout(&old, &next));
+        next["panelScale"] = json!(100);
+        assert!(!same_flyout_layout(&old, &next));
+    }
 }
 
 /// (left, top, right, bottom) in physical pixels.
@@ -1903,17 +2127,39 @@ fn place_flyout(app: &AppHandle, w: &WebviewWindow, anchor: Option<PhysicalPosit
 
 /// Open the panel, or close it when it is already open. Must run on the main thread.
 fn toggle_flyout(app: &AppHandle, anchor: Option<PhysicalPosition<f64>>) {
+    if app
+        .get_webview_window(FLYOUT)
+        .is_some_and(|w| w.is_visible().unwrap_or(false))
+    {
+        hide_flyout(app);
+    } else {
+        show_flyout(app, anchor, true);
+    }
+}
+
+fn remember_flyout_visibility(app: &AppHandle, visible: bool) {
+    let state = app.state::<Settings>();
+    let mut s = state.0.locked();
+    if s["panelWasOpen"].as_bool() != Some(visible) {
+        s["panelWasOpen"] = json!(visible);
+        save_soon(app);
+    }
+}
+
+fn hide_flyout(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(FLYOUT) {
-        if w.is_visible().unwrap_or(false) {
-            let _ = w.hide();
-            window_shown_or_hidden();
-            return;
+        if w.hide().is_ok() {
+            remember_flyout_visibility(app, false);
         }
+        window_shown_or_hidden();
+    }
+}
+
+fn show_flyout(app: &AppHandle, anchor: Option<PhysicalPosition<f64>>, focus: bool) {
+    if let Some(w) = app.get_webview_window(FLYOUT) {
         place_flyout(app, &w, anchor);
         let _ = app.emit_to(FLYOUT, "flyout-shown", ());
-        let _ = w.show();
-        window_shown_or_hidden();
-        let _ = w.set_focus();
+        present_flyout(app, &w, focus);
         return;
     }
     let (lw, lh) = flyout_size(app);
@@ -1932,14 +2178,23 @@ fn toggle_flyout(app: &AppHandle, anchor: Option<PhysicalPosition<f64>>) {
         .background_color(tauri::window::Color(17, 17, 20, if see_through { 0 } else { 255 }))
         .always_on_top(true)
         .skip_taskbar(true)
+        .focused(focus)
         .visible(false)
         .build();
     if let Ok(w) = built {
         recover::watch(&w);
         place_flyout(app, &w, anchor);
-        let _ = w.show();
+        present_flyout(app, &w, focus);
+    }
+}
+
+fn present_flyout(app: &AppHandle, w: &WebviewWindow, focus: bool) {
+    if w.show().is_ok() {
+        remember_flyout_visibility(app, true);
         window_shown_or_hidden();
-        let _ = w.set_focus();
+        if focus {
+            let _ = w.set_focus();
+        }
     }
 }
 
@@ -2028,19 +2283,13 @@ async fn mix_window(app: AppHandle, open: bool) {
 
 #[tauri::command]
 fn open_mixer(app: AppHandle) {
-    if let Some(w) = app.get_webview_window(FLYOUT) {
-        let _ = w.hide();
-        window_shown_or_hidden();
-    }
+    hide_flyout(&app);
     show_main(&app);
 }
 
 #[tauri::command]
 fn flyout_close(app: AppHandle) {
-    if let Some(w) = app.get_webview_window(FLYOUT) {
-        let _ = w.hide();
-        window_shown_or_hidden();
-    }
+    hide_flyout(&app);
 }
 
 /// The panel measures its own content and asks to be exactly that tall.
@@ -2052,30 +2301,43 @@ fn panel_fit(
     height: f64,
     width: Option<f64>,
 ) -> Result<(), String> {
-    if window.label() != FLYOUT || !(60.0..=2000.0).contains(&height) {
+    if window.label() != FLYOUT || !height.is_finite() || width.is_some_and(|w| !w.is_finite()) {
         return Ok(());
     }
+    let height = height.clamp(36.0, 2000.0);
     let scale = window.scale_factor().map_err(|e| e.to_string())?;
     let inner = window.inner_size().map_err(|e| e.to_string())?;
     let pos = window.outer_position().map_err(|e| e.to_string())?;
     let width = width
         .unwrap_or(inner.width as f64 / scale)
         .clamp(200.0, 1800.0);
-    *app.state::<PanelSize>().0.locked() = Some((width, height));
     let dh = (height * scale).round() as i32 - inner.height as i32;
     let dw = (width * scale).round() as i32 - inner.width as i32;
-    if dh.abs() <= 1 && dw.abs() <= 1 {
+    let resized = dh.abs() > 1 || dw.abs() > 1;
+    let opens_upward = resized
+        && window
+            .current_monitor()
+            .ok()
+            .flatten()
+            .map(|m| (pos.y as f64) > m.position().y as f64 + m.size().height as f64 / 3.0)
+            .unwrap_or(true);
+    if resized {
+        window
+            .set_size(LogicalSize::new(width, height))
+            .map_err(|e| e.to_string())?;
+    }
+    {
+        let state = app.state::<Settings>();
+        let mut s = state.0.locked();
+        let size = json!({ "width": width, "height": height });
+        if s["panelSize"] != size {
+            s["panelSize"] = size;
+            save_soon(&app);
+        }
+    }
+    if !resized {
         return Ok(());
     }
-    let opens_upward = window
-        .current_monitor()
-        .ok()
-        .flatten()
-        .map(|m| (pos.y as f64) > m.position().y as f64 + m.size().height as f64 / 3.0)
-        .unwrap_or(true);
-    window
-        .set_size(LogicalSize::new(width, height))
-        .map_err(|e| e.to_string())?;
     // Docked: stay snug in the corner at the new size.
     let docked = settings::flag_or(
         &app.state::<Settings>().0.locked(),
@@ -2127,6 +2389,7 @@ fn remember_edition(app: &AppHandle, edition: i32) {
     let mut s = state.0.locked();
     if s["edition"].as_i64() != Some(edition as i64) {
         s["edition"] = json!(edition);
+        s["panelSize"] = Value::Null;
         save_soon(app);
     }
 }
@@ -2362,6 +2625,49 @@ fn twitch_status() -> Value {
 #[tauri::command]
 fn open_release(url: String) -> Result<(), String> {
     update::open(&url)
+}
+
+/// Open setup destinations in the system browser without navigating the mixer window.
+#[tauri::command]
+fn open_setup_page(page: String) -> Result<(), String> {
+    let url = match page.as_str() {
+        "discord" => "https://discord.com/developers/applications",
+        "voicemeeter" => "https://voicemeeter.com/",
+        "vb-audio" => "https://vb-audio.com/",
+        "sleekmeeter" => "https://sleekmeeter.app/",
+        "remote" | "overlay" => {
+            let status = remote::status();
+            let address = status["urls"][0]
+                .as_str()
+                .ok_or("Sleekmeeter Remote isn't running")?;
+            let mut url =
+                tauri::Url::parse(address).map_err(|_| "Invalid Sleekmeeter Remote address")?;
+            if page == "overlay" {
+                url.set_host(Some("localhost"))
+                    .map_err(|_| "Invalid OBS overlay address")?;
+                url.set_path("/overlay");
+            }
+            return open_browser(url.as_str());
+        }
+        _ => return Err("Unknown Sleekmeeter setup page".into()),
+    };
+    open_browser(url)
+}
+
+fn open_browser(url: &str) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        std::process::Command::new("explorer")
+            .arg(url)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("Couldn't open the browser: {e}"))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = url;
+        Err("Only available on Windows".into())
+    }
 }
 
 /* ---------------- Stream Deck plugin ---------------- */
@@ -2721,6 +3027,8 @@ async fn settings_export(app: AppHandle) -> Result<Option<String>, String> {
         for k in [
             "window",
             "panelPos",
+            "panelSize",
+            "panelWasOpen",
             "mixWin",
             "mixWinOpen",
             "seenVersion",
@@ -2857,6 +3165,7 @@ fn reset_layout(app: AppHandle) -> Result<(), String> {
         let mut s = st.0.locked();
         s["window"] = Value::Null;
         s["panelPos"] = Value::Null;
+        s["panelSize"] = Value::Null;
         s["mixWin"] = Value::Null;
         s["panelDocked"] = json!(true);
         s["mini"] = json!(false);
@@ -3362,7 +3671,7 @@ fn main() {
             api: api.clone(),
             last: Mutex::new(initial),
             hide_vm_until: Mutex::new(None),
-            osd_until: Mutex::new(None),
+            osd: Mutex::new(OsdState::default()),
             smooth: Mutex::new(gain::Smooth::new()),
             duck_targets: Mutex::new(Vec::new()),
             rec: Mutex::new(recorder::RecState::default()),
@@ -3373,7 +3682,6 @@ fn main() {
         .manage(WhatsNew(Mutex::new(pending_notes)))
         .manage(Hotkeys(Mutex::new(Vec::new())))
         .manage(NormalSize(Mutex::new(None)))
-        .manage(PanelSize(Mutex::new(None)))
         .manage(ShowOnReady(std::sync::atomic::AtomicBool::new(false)))
         .manage(SettingsDirty(std::sync::atomic::AtomicBool::new(false)))
         .manage(FirstLaunch(std::sync::atomic::AtomicBool::new(
@@ -3459,8 +3767,10 @@ fn main() {
             history_get,
             history_clear,
             ui_ready,
+            osd_ready,
             window_fit,
             open_release,
+            open_setup_page,
             running_apps,
             brb_toggle,
             obs_status,
@@ -3593,6 +3903,7 @@ fn main() {
             }
             if let Some(w) = app.get_webview_window("osd") {
                 recover::watch(&w);
+                let _ = w.set_ignore_cursor_events(true);
                 osd_memory(&w, true);
             }
             if let Some(w) = app.get_webview_window("main") {
@@ -3640,6 +3951,9 @@ fn main() {
             if settings::flag(&settings, "mixWinOpen") {
                 open_mix_window(&handle);
             }
+            if restore_flyout_on_start(&settings) {
+                show_flyout(&handle, None, false);
+            }
 
             if let Some(api) = api_for_setup.clone() {
                 spawn_poller(handle.clone(), api.clone());
@@ -3678,6 +3992,10 @@ fn main() {
                 WindowEvent::CloseRequested { .. } if window.label() == MIXWIN => {
                     selftest::live_stop(Some(MIXWIN));
                     set_mix_window_open(window.app_handle(), false);
+                }
+                WindowEvent::CloseRequested { api, .. } if window.label() == FLYOUT => {
+                    api.prevent_close();
+                    hide_flyout(window.app_handle());
                 }
                 WindowEvent::Resized(_) | WindowEvent::Moved(_) if window.label() == MIXWIN => {
                     remember_geometry(window, "mixWin");
@@ -3720,9 +4038,15 @@ fn main() {
 
     app.run(move |_handle, event| {
         // Freeing hidden windows must never quit the app. Quit from the tray (app.exit) has a code.
-        if let RunEvent::ExitRequested { code: None, api, .. } = &event {
-            api.prevent_exit();
-            return;
+        if let RunEvent::ExitRequested { code, api, .. } = &event {
+            if code.is_none() {
+                api.prevent_exit();
+                return;
+            }
+            let panel_open = _handle
+                .get_webview_window(FLYOUT)
+                .is_some_and(|panel| panel.is_visible().unwrap_or(false));
+            remember_flyout_visibility(_handle, panel_open);
         }
         if let RunEvent::Exit = event {
             log_info!("Sleekmeeter quitting");

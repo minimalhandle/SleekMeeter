@@ -93,10 +93,7 @@ pub type MoveResults = Vec<(u32, Result<policy::Moved, String>)>;
 /// the Windows default when `device` is empty. Each process is handled on its own: one that
 /// Windows already has on that device is left alone (moving it anyway cuts its sound for a
 /// moment), and one with no sound open is skipped. Returns the outcome for each process.
-pub fn set_each(
-    pids: &[u32],
-    device: &str,
-) -> Result<MoveResults, String> {
+pub fn set_each(pids: &[u32], device: &str) -> Result<MoveResults, String> {
     static ROUTING: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _guard = ROUTING.locked();
     if pids.is_empty() {
@@ -139,10 +136,15 @@ pub fn nudge_default() -> Result<bool, String> {
     static NUDGE: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _guard = NUDGE.locked();
     let console = policy::default_device(0).ok_or("Couldn't read Windows' sound output")?;
-    let media = policy::default_device(1).unwrap_or_else(|| console.clone());
+    let media = policy::default_device(1).ok_or("Couldn't read Windows' media output")?;
     let others: Vec<(String, String)> = devices()
         .into_iter()
-        .filter_map(|d| Some((d["id"].as_str()?.to_string(), d["name"].as_str()?.to_string())))
+        .filter_map(|d| {
+            Some((
+                d["id"].as_str()?.to_string(),
+                d["name"].as_str()?.to_string(),
+            ))
+        })
         .filter(|(id, _)| !id.eq_ignore_ascii_case(&console) && !id.eq_ignore_ascii_case(&media))
         .collect();
     let has = |n: &str, what: &str| n.to_lowercase().contains(what);
@@ -156,23 +158,111 @@ pub fn nudge_default() -> Result<bool, String> {
     };
     // Sleekmeeter's own watcher shouldn't report the round trip as the output changing.
     crate::winout::quiet(std::time::Duration::from_millis(1500));
-    policy::set_default_roles(via, &[0, 1])?;
-    // Long enough for apps to notice, short enough to be a blip.
-    std::thread::sleep(std::time::Duration::from_millis(300));
-    let restore = || {
-        policy::set_default_roles(&console, &[0])?;
-        policy::set_default_roles(&media, &[1])
-    };
-    if let Err(first) = restore() {
-        std::thread::sleep(std::time::Duration::from_millis(200));
-        restore().map_err(|e| {
-            log_error!("Couldn't put Windows' sound output back after moving apps ({first}; {e})");
-            format!("Couldn't put Windows' sound output back: {e}")
-        })?;
-    }
+    let result = switch_default_temporarily(
+        via,
+        [&console, &media],
+        policy::default_device,
+        policy::set_default_roles,
+        std::thread::sleep,
+    );
     crate::winout::quiet(std::time::Duration::from_millis(500));
+    result?;
     log_info!("Moved apps onto their routes by switching Windows' output through {name} and back");
     Ok(true)
+}
+
+fn switch_default_temporarily(
+    via: &str,
+    originals: [&str; 2],
+    current: impl Fn(i32) -> Option<String>,
+    mut set: impl FnMut(&str, &[i32]) -> Result<(), String>,
+    sleep: impl Fn(std::time::Duration),
+) -> Result<(), String> {
+    use std::time::Duration;
+
+    let switched = set(via, &[0, 1]);
+    if switched.is_ok() {
+        sleep(Duration::from_millis(300));
+    }
+    let mut restore = |role, original| {
+        // Windows or the user may have already selected a different device.
+        if current(role).is_some_and(|id| !id.eq_ignore_ascii_case(via)) {
+            return Ok(());
+        }
+        set(original, &[role])
+    };
+    // The switch can fail after changing the first role. Always check both roles, and
+    // retry failed restores independently so a missing device can't strand the other.
+    let mut console = restore(0, originals[0]);
+    let mut media = restore(1, originals[1]);
+    if console.is_err() || media.is_err() {
+        sleep(Duration::from_millis(200));
+        console = console.or_else(|_| restore(0, originals[0]));
+        media = media.or_else(|_| restore(1, originals[1]));
+    }
+    let errors: Vec<_> = [("default", console), ("media", media)]
+        .into_iter()
+        .filter_map(|(role, result)| result.err().map(|error| format!("{role}: {error}")))
+        .collect();
+    if !errors.is_empty() {
+        return Err(format!(
+            "Couldn't put Windows' sound output back ({})",
+            errors.join(", ")
+        ));
+    }
+    switched.map_err(|e| format!("Couldn't switch Windows' sound output to move the app: {e}"))
+}
+
+#[cfg(test)]
+mod nudge_tests {
+    use super::switch_default_temporarily;
+    use std::cell::RefCell;
+
+    #[test]
+    fn restores_console_when_the_temporary_media_switch_fails() {
+        let defaults = RefCell::new(["console".to_string(), "media".to_string()]);
+        let result = switch_default_temporarily(
+            "temporary",
+            ["console", "media"],
+            |role| Some(defaults.borrow()[role as usize].clone()),
+            |device, roles| {
+                defaults.borrow_mut()[roles[0] as usize] = device.into();
+                if roles.len() == 2 {
+                    Err("media switch rejected".into())
+                } else {
+                    Ok(())
+                }
+            },
+            |_| {},
+        );
+        assert!(result.unwrap_err().contains("media switch rejected"));
+        assert_eq!(*defaults.borrow(), ["console", "media"]);
+    }
+
+    #[test]
+    fn restores_media_even_when_console_cannot_be_restored() {
+        let defaults = RefCell::new(["console".to_string(), "media".to_string()]);
+        let mut console_attempts = 0;
+        let result = switch_default_temporarily(
+            "temporary",
+            ["console", "media"],
+            |role| Some(defaults.borrow()[role as usize].clone()),
+            |device, roles| {
+                if device == "console" {
+                    console_attempts += 1;
+                    return Err("device disconnected".into());
+                }
+                for &role in roles {
+                    defaults.borrow_mut()[role as usize] = device.into();
+                }
+                Ok(())
+            },
+            |_| {},
+        );
+        assert!(result.unwrap_err().contains("default: device disconnected"));
+        assert_eq!(console_attempts, 2);
+        assert_eq!(*defaults.borrow(), ["temporary", "media"]);
+    }
 }
 
 /// Wakes the routing loop early: a program just opened sound (see [`watch_sessions`]).

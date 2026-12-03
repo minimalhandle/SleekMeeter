@@ -181,6 +181,9 @@
     <div class="mini-list" id="miniInputs" aria-label="Inputs"></div>
     <div class="mini-list" id="miniOutputs" aria-label="Outputs"></div>
   </main>
+  <div class="panel-only panel-discord" id="panelDiscord" role="status" hidden>
+    <b>Discord</b><span id="panelDiscordText"></span>
+  </div>
 
   <aside class="drawer" id="drawer" aria-labelledby="drawerTitle" hidden>
     <div class="drawer-head">
@@ -211,6 +214,7 @@
     <div class="offline-card">
       <h1 id="offlineTitle">Voicemeeter isn't running</h1>
       <p id="offlineBody">Sleekmeeter controls Voicemeeter. Start it and your mixer appears here.</p>
+      <a id="offlineVmDownload" data-setup-page="voicemeeter" href="https://voicemeeter.com/" target="_blank" rel="noopener noreferrer" hidden>voicemeeter.com</a>
       <button class="btn primary" id="launchBtn" type="button">Start Voicemeeter</button>
       <button class="linkish" id="offlineHealth" type="button">Check my setup</button>
     </div>
@@ -359,7 +363,7 @@
         <li><b>Turn the whole stream down</b> with your stream output's own fader, without changing what you hear.</li>
         <li><b>Balance game against chat</b> for yourself with <b>Game / Chat</b>.</li>
       </ul>
-      <p>For a different level for every input on every output, use <b>Voicemeeter Potato</b> from VB-Audio (vb-audio.com). Sleekmeeter's Output mix then appears here, with Personal and Stream views.</p>
+      <p>For a different level for every input on every output, use <b>Voicemeeter Potato</b> from VB-Audio (<a data-setup-page="vb-audio" href="https://vb-audio.com/" target="_blank" rel="noopener noreferrer">vb-audio.com</a>). Sleekmeeter's Output mix then appears here, with Personal and Stream views.</p>
       <div class="btn-row">
         <button class="btn" type="button" id="mixHelpMute">Set an input's Mute destination…</button>
         <button class="btn" type="button" id="mixHelpMusic">Set up Music off stream…</button>
@@ -574,6 +578,7 @@
     <section class="setup-page" data-page="0">
       <p class="setup-lead">Let's get your sound working. It takes about a minute, and nothing changes until you press <b>Apply</b> on the last step.</p>
       <p class="hint" id="setupVmState" role="status"></p>
+      <p class="hint" id="setupVmDownload" hidden>Download from <a data-setup-page="vb-audio" href="https://vb-audio.com/" target="_blank" rel="noopener noreferrer">vb-audio.com</a>.</p>
       <div class="btn-row" id="setupVmRow" hidden><button class="btn" id="setupLaunchVm" type="button">Start Voicemeeter</button></div>
     </section>
     <section class="setup-page" data-page="1" hidden>
@@ -929,7 +934,7 @@
         <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       </button>
     </form>
-    <p class="hint">Once a day, Sleekmeeter would send sleekmeeter.app a random ID, its version number and your Voicemeeter edition. Nothing else: no names, devices, settings or audio. It only tells us how many people use Sleekmeeter, so we know where to spend time. You can change this any time in Settings → Privacy.</p>
+    <p class="hint">Once a day, Sleekmeeter would send <a data-setup-page="sleekmeeter" href="https://sleekmeeter.app/" target="_blank" rel="noopener noreferrer">sleekmeeter.app</a> a random ID, its version number and your Voicemeeter edition. Nothing else: no names, devices, settings or audio. It only tells us how many people use Sleekmeeter, so we know where to spend time. You can change this any time in Settings → Privacy.</p>
     <div class="btn-row">
       <button class="btn primary" id="usageYes" type="button">Yes, count me</button>
       <button class="btn" id="usageNo" type="button">No thanks</button>
@@ -1365,6 +1370,8 @@
         <label class="check"><input type="checkbox" id="setPanelIcons"><span>Show channel icons in the panel</span></label>
         <label class="check"><input type="checkbox" id="setPanelMeters"><span>Show level meters in the panel</span></label>
         <label class="check"><input type="checkbox" id="setPanelMute"><span>Show mute buttons in the panel</span></label>
+        <label class="check"><input type="checkbox" id="setPanelRestore"><span>Reopen the panel on startup if it was open when Sleekmeeter quit</span></label>
+        <label class="check"><input type="checkbox" id="setPanelDiscord"><span>Show who’s talking in Discord in the panel</span></label>
         <p class="hint">Choose which channels the panel shows in each channel's settings (click its icon).</p>
         <label class="check"><input type="checkbox" id="setPanelDocked"><span>Snap the panel to the corner next to the clock, flush with the taskbar. Turn this off to drag it wherever you like; it remembers where you leave it</span></label>
       </section>
@@ -1387,10 +1394,11 @@
         <label class="check"><input type="checkbox" id="setOsdOn"><span>Show the volume overlay. Off hides it completely: levels, messages like Be right back or Recording, and warnings like "You're muted"</span></label>
         <div class="field wide"><label for="setOverlayScreen">Show it on</label><select id="setOverlayScreen"></select></div>
         <label class="check"><input type="checkbox" id="setOverlay"><span>Show the level on screen when it changes while you're in another app, for example from a shortcut, a MIDI controller or a Stream Deck</span></label>
+        <label class="check"><input type="checkbox" id="setOsdDiscord"><span>Show who’s talking in Discord on screen</span></label>
       </section>
       <section data-settings-category="system">
         <h3>Privacy</h3>
-        <label class="check"><input type="checkbox" id="setUsagePing"><span>Count me as a Sleekmeeter user. Once a day, Sleekmeeter would send sleekmeeter.app a random ID, its version number and your Voicemeeter edition. Nothing else: no names, devices, settings or audio. Turning this off deletes the ID.</span></label>
+        <label class="check"><input type="checkbox" id="setUsagePing"><span>Count me as a Sleekmeeter user. Once a day, Sleekmeeter would send <a data-setup-page="sleekmeeter" href="https://sleekmeeter.app/" target="_blank" rel="noopener noreferrer">sleekmeeter.app</a> a random ID, its version number and your Voicemeeter edition. Nothing else: no names, devices, settings or audio. Turning this off deletes the ID.</span></label>
       </section>
       <section data-settings-category="system">
         <h3>Updates</h3>
@@ -1445,10 +1453,10 @@
               </select></div>
               <p class="hint" id="remotePublic" hidden>Windows calls the network this PC is on <b>Public</b>. If it's your home network, mark it Private in Windows so it's treated as trusted. On café, hotel or school Wi-Fi, choose "only this PC on public networks". <button class="btn" id="remoteNetworkPage" type="button">Open network settings</button></p>
               <div class="field wide"><label for="remotePort">Port</label><input type="number" id="remotePort" min="1024" max="65535"></div>
-              <div class="remote-url" id="remoteUrl" hidden><code id="remoteUrlText"></code><button class="btn" id="remoteCopy" type="button">Copy</button></div>
+              <div class="remote-url" id="remoteUrl" hidden><a id="remoteUrlText" data-setup-page="remote" target="_blank" rel="noopener noreferrer"></a><button class="btn" id="remoteCopy" type="button">Copy</button></div>
               <p class="hint obs-status" id="remoteStatusText" role="status"></p>
               <p class="hint">For OBS: add a Browser source and paste this address. It shows a MUTED or BRB badge, your mic meter and the name of the sound that just played, on a see-through background. Add <code>&amp;mic=1</code> if your mic is not the first channel.</p>
-              <div class="remote-url" id="overlayUrl" hidden><code id="overlayUrlText"></code><button class="btn" id="overlayCopy" type="button">Copy</button></div>
+              <div class="remote-url" id="overlayUrl" hidden><a id="overlayUrlText" data-setup-page="overlay" target="_blank" rel="noopener noreferrer"></a><button class="btn" id="overlayCopy" type="button">Copy</button></div>
               <div class="btn-row"><button class="btn" id="remoteNewKey" type="button">Make a new key</button></div>
               <p class="hint">A new key signs out every phone and the Stream Deck plugin until you give them the new address.</p>
             </div>
@@ -1461,7 +1469,8 @@
           <div class="fold-body">
             <label class="check"><input type="checkbox" id="discordOn"><span>Link Sleekmeeter to the Discord app on this PC, to see who's talking and switch Discord's mute and deafen</span></label>
             <div class="fold-body" id="discordOpts">
-              <p class="hint">Discord only lets apps you own use its voice controls. Once: open <b>discord.com/developers/applications</b>, make a <b>New Application</b> (any name), add <b>http://localhost</b> under <b>OAuth2 → Redirects</b>, then copy the <b>Client ID</b> and <b>Client Secret</b> here. Discord asks you to allow it the first time. Only the sign-in goes to discord.com; everything else stays on this PC.</p>
+              <p class="hint">Discord only lets apps you own use its voice controls. Open <a data-setup-page="discord" href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer">discord.com/developers/applications</a> and make a <b>New Application</b> (any name). Add <code id="discordRedirect">http://localhost</code> under <b>OAuth2 → Redirects</b>, then copy the <b>Client ID</b> and <b>Client Secret</b> here. Discord asks you to allow it the first time. Only the sign-in contacts Discord.</p>
+              <div class="btn-row"><button class="btn" id="discordCopyRedirect" type="button">Copy redirect URL</button></div>
               <div class="field wide"><label for="discordClientId">Client ID</label><input type="text" id="discordClientId" spellcheck="false" autocomplete="off" inputmode="numeric"></div>
               <div class="field wide"><label for="discordSecret">Client secret</label><input type="password" id="discordSecret" spellcheck="false" autocomplete="off"></div>
               <p class="hint obs-status" id="discordStatusText" role="status"></p>

@@ -139,6 +139,8 @@ button { cursor: default; }
 .btn.primary:hover, .btn[aria-pressed="true"]:hover, .update-btn:hover { background: color-mix(in srgb, var(--amber) 88%, #fff); color: var(--on-ink); }
 .linkish { border: 0; background: none; padding: 0; color: var(--amber); font-size: var(--s-1); }
 .linkish:hover { text-decoration: underline; }
+a[data-setup-page] { color: var(--amber); text-decoration: underline; text-underline-offset: 0.15em; overflow-wrap: anywhere; }
+a[data-setup-page]:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 
 /* ---------- top bar ---------- */
 .bar { display: flex; align-items: center; gap: 8px; padding: 12px 18px 10px; flex: none; }
@@ -634,7 +636,9 @@ html:has(> body.is-panel) { background: rgba(0, 0, 0, .004); }
 .is-panel.panel-no-icons .mini-row .chip, .is-panel.panel-no-mute .mini-row .tog.mute, .is-panel.panel-no-meters .mini-row .meter { display: none; }
 /* Columns: one vertical fader per channel, side by side. */
 .is-panel.panel-columns .mini-view { flex-direction: row; align-items: flex-start; overflow: hidden; }
-.is-panel.panel-columns .mini-list { flex-direction: row; gap: 4px; }
+.is-panel .mini-list { flex: none; }
+.is-panel .mini-list:not(:has(> .mini-row:not([hidden]))) { display: none; }
+.is-panel.panel-columns .mini-list { flex-direction: row; width: max-content; gap: 4px; }
 .is-panel.panel-columns .mini-row { flex-direction: column; justify-content: flex-start; width: 104px; height: auto; padding: 8px 4px; gap: 6px; }
 .is-panel.panel-columns .mini-name { width: 100%; text-align: center; font-size: 12px; }
 .is-panel.panel-columns .mini-row .fader { flex: none; height: 200px; min-height: 0; width: 100%; }
@@ -642,6 +646,13 @@ html:has(> body.is-panel) { background: rgba(0, 0, 0, .004); }
 .is-panel.panel-columns .mini-row .tog.mute { width: 84px; }
 .is-panel.panel-columns.panel-no-meters .mini-row .fader { grid-template-columns: 40px; }
 .is-panel.panel-columns.panel-no-meters .mini-row :is(.well, .scale) { display: none; }
+.panel-discord {
+  display: flex; flex: none; align-items: center; gap: 8px;
+  margin: 0 12px 8px; padding: 4px 8px; min-width: 0;
+  border-radius: 6px; background: var(--bay); font-size: var(--s-1);
+}
+.panel-discord b { flex: none; color: var(--amber); }
+.panel-discord span { min-width: 0; color: var(--ink-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 /* ---------- type-a-value box ---------- */
 .gain-edit {
@@ -1153,7 +1164,7 @@ body:has(#appTray:not([hidden])) .toast { bottom: 58px; }
 .sound-del { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
   background: var(--red); color: #fff; border: 0; padding: 0; }
 .remote-url { display: flex; gap: 8px; align-items: center; margin: 4px 0; }
-.remote-url code { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 6px; background: var(--field); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); overflow-wrap: anywhere; user-select: all; font-size: var(--s-1); }
+.remote-url a { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 6px; background: var(--field); box-shadow: inset 0 0 0 1px var(--line); font: var(--s-1) monospace; }
 .twitch-head, .twitch-rule { grid-template-columns: .8fr 1.2fr 1fr 32px; }
 /* Mic plugins: on, name (and why it didn't load), editor, move up/down, remove. */
 .vst-rule { grid-template-columns: 22px minmax(0, 1fr) auto 32px 32px 32px; }

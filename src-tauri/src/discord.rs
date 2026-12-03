@@ -255,6 +255,7 @@ struct Voice {
     channel: String,
     mute: bool,
     deaf: bool,
+    self_speaking: bool,
     names: HashMap<String, String>,
     speaking: HashMap<String, Instant>,
 }
@@ -268,7 +269,31 @@ impl Voice {
             .collect();
         talking.sort();
         json!({ "on": true, "connected": true, "ready": self.ready, "message": message, "user": self.user,
-                "channel": self.channel, "mute": self.mute, "deaf": self.deaf, "speaking": talking })
+                "channel": self.channel, "mute": self.mute, "deaf": self.deaf,
+                "selfSpeaking": self.self_speaking, "speaking": talking })
+    }
+
+    fn update_speaking(&mut self, data: &Value, speaking: bool) -> bool {
+        let Some(id) = data["user_id"].as_str().filter(|id| !id.is_empty()) else {
+            return false;
+        };
+        if self.channel_id.is_empty()
+            || data["channel_id"]
+                .as_str()
+                .is_some_and(|channel| channel != self.channel_id)
+        {
+            return false;
+        }
+        if id == self.user_id {
+            // Own speech is shown in the UI. Only other speakers go into Discord ducking.
+            let speaking = speaking && !self.mute && !self.deaf;
+            return std::mem::replace(&mut self.self_speaking, speaking) != speaking;
+        }
+        if speaking {
+            self.speaking.insert(id.to_owned(), Instant::now()).is_none()
+        } else {
+            self.speaking.remove(id).is_some()
+        }
     }
 
     fn remember_states(&mut self, states: &Value) {
@@ -292,6 +317,7 @@ fn set_status(app: &AppHandle, v: Value) {
     if changed {
         *STATUS.locked() = Some(v.clone());
         let _ = app.emit("discord-status", v);
+        crate::sync_discord_osd(app, false);
     }
 }
 
@@ -425,6 +451,9 @@ fn session(app: &AppHandle, c: &Cfg) -> Result<(), String> {
                 if let Some(d) = data["deaf"].as_bool() {
                     v.deaf = d;
                 }
+                if v.mute || v.deaf {
+                    v.self_speaking = false;
+                }
                 set_status(app, v.view("Connected"));
             }
             ("GET_SELECTED_VOICE_CHANNEL", _) | ("GET_CHANNEL", _) => {
@@ -446,17 +475,11 @@ fn session(app: &AppHandle, c: &Cfg) -> Result<(), String> {
                 }
                 set_status(app, v.view("Connected"));
             }
-            ("DISPATCH", "SPEAKING_START") | ("DISPATCH", "SPEAKING_STOP") => {
-                let id = data["user_id"].as_str().unwrap_or("").to_string();
-                if !id.is_empty() && id != v.user_id {
-                    if evt == "SPEAKING_START" {
-                        v.speaking.insert(id, Instant::now());
-                    } else {
-                        v.speaking.remove(&id);
-                    }
-                    SPEAKING.store(!v.speaking.is_empty(), Ordering::Relaxed);
-                    set_status(app, v.view("Connected"));
-                }
+            ("DISPATCH", "SPEAKING_START" | "SPEAKING_STOP")
+                if v.update_speaking(data, evt == "SPEAKING_START") =>
+            {
+                SPEAKING.store(!v.speaking.is_empty(), Ordering::Relaxed);
+                set_status(app, v.view("Connected"));
             }
             ("DISPATCH", "VOICE_STATE_CREATE") | ("DISPATCH", "VOICE_STATE_UPDATE") => {
                 v.remember_states(&json!([data]));
@@ -481,6 +504,7 @@ fn switch_channel(p: &mut pipe::Pipe, v: &mut Voice, id: &str) -> Result<(), Str
     }
     v.channel_id = id.into();
     v.speaking.clear();
+    v.self_speaking = false;
     SPEAKING.store(false, Ordering::Relaxed);
     if !id.is_empty() {
         for e in events {
@@ -489,6 +513,35 @@ fn switch_channel(p: &mut pipe::Pipe, v: &mut Voice, id: &str) -> Result<(), Str
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn own_speaking_updates_the_ui_without_entering_the_ducking_speakers() {
+        let mut voice = Voice {
+            user_id: "me".into(),
+            channel_id: "chat".into(),
+            ..Voice::default()
+        };
+        let own = json!({ "user_id": "me" });
+        assert!(voice.update_speaking(&own, true));
+        assert_eq!(voice.view("Connected")["selfSpeaking"], true);
+        assert!(voice.speaking.is_empty());
+
+        let friend = json!({ "user_id": "friend", "channel_id": "chat" });
+        assert!(voice.update_speaking(&friend, true));
+        assert!(voice.update_speaking(&own, false));
+        assert_eq!(voice.view("Connected")["selfSpeaking"], false);
+        assert!(voice.speaking.contains_key("friend"));
+
+        voice.mute = true;
+        assert!(!voice.update_speaking(&own, true));
+        voice.mute = false;
+        assert!(!voice.update_speaking(&json!({ "user_id": "me", "channel_id": "old" }), true));
+    }
 }
 
 pub fn spawn(app: AppHandle) {

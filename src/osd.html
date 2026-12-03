@@ -42,8 +42,19 @@
     [data-color="ruby"] { --acc: #fa616c; } [data-color="copper"] { --acc: #cb996f; }
     html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
     body { --acc: var(--c-slate); font-family: "Saira SC", "Segoe UI", system-ui, sans-serif; color: var(--ink); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; user-select: none; letter-spacing: .01em; }
+    [hidden] { display: none !important; }
+    .stack { position: absolute; inset: 4px; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
+    .speaker-card {
+      flex: 0 0 auto; box-sizing: border-box; min-height: 36px; display: flex; align-items: center; gap: 8px;
+      padding: 6px 12px; border-radius: 10px; background: linear-gradient(180deg, var(--mod-a), var(--mod-b));
+      box-shadow: inset 0 1px 0 var(--edge), 0 0 0 1px var(--line);
+      font-size: 15px; line-height: 20px;
+    }
+    .speaker-card svg { flex: none; color: color-mix(in srgb, var(--ink) 60%, var(--c-violet)); }
+    .speaker-card b { flex: none; font-weight: 700; }
+    .speaker-names { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     .card {
-      position: absolute; inset: 4px; border-radius: 12px; background: linear-gradient(180deg, var(--mod-a), var(--mod-b));
+      box-sizing: border-box; flex: 0 0 68px; border-radius: 12px; background: linear-gradient(180deg, var(--mod-a), var(--mod-b));
       box-shadow: inset 0 1px 0 var(--edge), 0 0 0 1px var(--line);
       display: grid; grid-template-columns: 40px 1fr auto; grid-template-rows: auto auto; column-gap: 12px; row-gap: 7px;
       align-items: center; padding: 10px 16px 12px 12px;
@@ -121,11 +132,18 @@
   </style>
 </head>
 <body>
-  <div class="card" id="card">
-    <span class="chip" id="chip"></span>
-    <span class="name" id="name"></span>
-    <span class="value" id="value"></span>
-    <div class="bar"><div class="fill" id="fill"></div></div>
+  <div class="stack">
+    <div class="speaker-card" id="discordSpeakers" role="status" hidden>
+      <span id="discordIcon" aria-hidden="true"></span>
+      <b>Discord</b>
+      <span class="speaker-names" id="discordNames"></span>
+    </div>
+    <div class="card" id="card" hidden>
+      <span class="chip" id="chip"></span>
+      <span class="name" id="name"></span>
+      <span class="value" id="value"></span>
+      <div class="bar"><div class="fill" id="fill"></div></div>
+    </div>
   </div>
   <script src="icons.js"></script>
   <script src="osd.js"></script>

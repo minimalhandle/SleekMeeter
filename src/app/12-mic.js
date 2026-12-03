@@ -764,7 +764,8 @@ function setupChanges() {
 function paintSetupStart() {
   const ok = !!connected;
   $("#setupVmState").textContent = ok ? "Voicemeeter is running, so you're ready to start."
-    : vmInstalled ? "Voicemeeter isn't running yet. Start it to continue." : "Voicemeeter isn't installed. Install it from vb-audio.com, then start it.";
+    : vmInstalled ? "Voicemeeter isn't running yet. Start it to continue." : "Install and start Voicemeeter to continue.";
+  $("#setupVmDownload").hidden = ok || vmInstalled;
   $("#setupVmRow").hidden = ok || !vmInstalled;
   if (setup.step === 0) $("#setupNext").disabled = !ok;
 }

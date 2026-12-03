@@ -95,6 +95,12 @@ function fail(err) {
   toast(msg);
   engine.log("warn", msg).catch(() => {});
 }
+document.addEventListener("click", (e) => {
+  const link = e.target.closest("a[data-setup-page]");
+  if (!window.__TAURI__ || !link || e.defaultPrevented) return;
+  e.preventDefault();
+  engine.openSetupPage(link.dataset.setupPage).catch(fail);
+});
 // Anything that breaks in the window goes in the log file too.
 window.addEventListener("error", (e) => {
   engine.log("error", `${e.message} at ${(e.filename || "").split("/").pop()}:${e.lineno}`).catch(() => {});
@@ -209,7 +215,7 @@ function sizeToNames() {
   const dense = document.body.classList.contains("dense");
   const widths = chans.map(() => (dense ? 124 : 148));
   const miniNameW = Math.round(Math.min(240, Math.max(84, ...chans
-    .filter((ch) => !look(ch).hidden)
+    .filter((ch) => !look(ch).hidden && (!PANEL || look(ch).panel))
     .map((ch) => textWidth(ch.miniNames[0].textContent, ch.miniNames[0]) + 2))));
   const key = widths.join(",") + "|" + miniNameW;
   if (key === lastSizes) return;

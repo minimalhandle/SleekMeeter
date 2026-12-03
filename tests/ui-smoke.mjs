@@ -48,11 +48,54 @@ try {
     return result.result.value;
   };
   const shot = async name => writeFileSync(`${output}/${name}.png`, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  const waitFor = async (expression, message) => {
+    for (let i = 0; i < 50; i++) {
+      if (await run(expression)) return;
+      await sleep(100);
+    }
+    assert.fail(message);
+  };
   await send('Runtime.enable'); await send('Page.enable');
   await send('Page.navigate', { url: `http://127.0.0.1:${port}/index.html?edition=3` });
   await sleep(1200);
   await run(`localStorage.setItem('sleekmeeter-preview-settings', JSON.stringify({usagePing:false,setupGuide:'done',theme:'graphite',themeMotion:'off'})); location.reload()`);
-  await sleep(1500);
+  // Use the same browser and simulator, but load each edition as its own page.
+  for (const { edition, name, inputs, outputs, routes = outputs } of [
+    { edition: 1, name: 'Standard', inputs: 3, outputs: ['A', 'B'], routes: ['A1', 'B1'] },
+    { edition: 2, name: 'Banana', inputs: 5, outputs: ['A1', 'A2', 'A3', 'B1', 'B2'] }
+  ]) {
+    await send('Page.navigate', { url: `http://127.0.0.1:${port}/index.html?edition=${edition}` });
+    await waitFor(`location.search === '?edition=${edition}' && typeof chans !== 'undefined' && chans.some(ch => ch.mixerEl)`, `${name} mixer loads`);
+    const mixer = await run(`({
+      inputs: chans.filter(ch => ch.kind === 'strip' && ch.mixerEl.isConnected).map(ch =>
+        [...ch.mixerEl.querySelectorAll('button.route')].map(button => button.textContent)),
+      outputs: chans.filter(ch => ch.kind === 'bus' && ch.mixerEl.isConnected).map(ch => ch.info.id)
+    })`);
+    assert.deepEqual(mixer, { inputs: Array.from({ length: inputs }, () => routes), outputs }, `${name} mixer channels and routes`);
+
+    const route = "document.querySelector('.strip-routes button.route')";
+    const initial = await run(`${route}.getAttribute('aria-pressed')`);
+    assert.match(initial, /^(true|false)$/);
+    await run(`document.querySelectorAll('dialog[open]').forEach(d => d.close());
+      document.querySelector('#scenesBtn').click();
+      document.querySelector('#sceneName').value = 'Edition smoke';
+      document.querySelector('#sceneSave').requestSubmit();`);
+    const saved = `[...document.querySelectorAll('#sceneList button.load')].find(b => b.textContent === 'Edition smoke')`;
+    await waitFor(`!!(${saved})`, `${name} saves a scene`);
+    await run(`document.querySelector('#scenesDlg').close(); ${route}.click();`);
+    await waitFor(`${route}.getAttribute('aria-pressed') !== '${initial}'`, `${name} toggles a route`);
+    await run(`document.querySelector('#scenesBtn').click()`);
+    await waitFor(`!!(${saved})`, `${name} lists the saved scene`);
+    await run(`(${saved}).click()`);
+    await waitFor(`!document.querySelector('#sceneApply').disabled`, `${name} prepares a scene preview`);
+    const routeChange = initial === 'true' ? 'route · off → on' : 'route · on → off';
+    assert((await run(`document.querySelector('#sceneChanges').textContent`)).includes(routeChange), `${name} previews the route change`);
+    await run(`document.querySelector('#sceneApply').click()`);
+    await waitFor(`${route}.getAttribute('aria-pressed') === '${initial}'`, `${name} restores the route`);
+    console.log(`PASS: ${name} channels, route buttons, and scene preview and restore.`);
+  }
+  await send('Page.navigate', { url: `http://127.0.0.1:${port}/index.html?edition=3` });
+  await waitFor(`location.search === '?edition=3' && typeof chans !== 'undefined' && chans.some(ch => ch.mixerEl)`, 'Potato mixer loads');
   await run(`document.querySelectorAll('dialog[open]').forEach(d=>d.close()); document.querySelector('#settingsBtn').click();
     document.querySelector('#settingsSearch').value='Clean-up'; document.querySelector('#settingsSearch').dispatchEvent(new Event('input',{bubbles:true})); document.querySelector('#micFxFold').open=true;`);
   await sleep(250);
@@ -78,6 +121,36 @@ try {
   assert(!preview.includes('also restores the Voicemeeter settings'), 'Partial preview must explain scope correctly');
   assert(!preview.includes('Routing preview is unavailable'), 'Mute-only preview must not request routing data');
   await shot('partial-scene');
+
+  // The volume selector shows mixer names while continuing to save Windows endpoint IDs.
+  await run(`(async () => {
+    document.querySelectorAll('dialog[open]').forEach(d => d.close());
+    const guitar = strips().find(c => displayName(c) === 'Guitar');
+    window.originalRouteDevices = engine.appRouteDevices;
+    const devices = await engine.appRouteDevices();
+    devices.push({ id: 'local-cable-a-16ch', name: 'CABLE-A In 16ch (VB-Audio Cable A)' });
+    engine.appRouteDevices = async () => devices;
+    await engine.setString(guitar.prefix + '.device.wdm', 'CABLE-A Out 16ch (VB-Audio Cable A)');
+    await engine.setString(guitar.prefix + '.Label', 'Music');
+    openAppVolumes();
+  })()`);
+  const discordRoute = `document.querySelector('#appVolList select[aria-label="Discord output"]')`;
+  await waitFor(`[...(${discordRoute}?.options || [])].some(o => o.value === 'local-cable-a-16ch' && o.text === 'Music')`, 'Apps lists the named 16-channel cable');
+  assert.equal(await run(`${discordRoute}.selectedOptions[0].text`), 'Windows default');
+  assert(await run(`[...${discordRoute}.options].some(o => o.text === 'Speakers (Realtek USB Audio)')`));
+  await run(`${discordRoute}.value = 'local-cable-a-16ch'; ${discordRoute}.dispatchEvent(new Event('change'))`);
+  await waitFor(`settings.appRoutes?.['discord.exe'] === 'local-cable-a-16ch' && !appAssignmentChanges.has('discord.exe')`, 'Choosing Music saves the Windows endpoint');
+  assert.equal(await run(`${discordRoute}.selectedOptions[0].text`), 'Music');
+  assert.match(await run(`${discordRoute}.title`), /CABLE-A In 16ch/);
+  await run(`engine.setString(strips().find(c => displayName(c) === 'Music').prefix + '.Label', 'Media')`);
+  await waitFor(`${discordRoute}.selectedOptions[0].text === 'Media'`, 'Apps updates when a channel is renamed');
+  assert.equal(await run(`${discordRoute}.value`), 'local-cable-a-16ch');
+  await run(`(async () => {
+    const cable = strips().find(c => displayName(c) === 'Media');
+    await engine.setString(cable.prefix + '.device.wdm', 'CABLE-A Output (VB-Audio Cable A)');
+    await engine.setString(cable.prefix + '.Label', 'Guitar');
+    engine.appRouteDevices = window.originalRouteDevices;
+  })()`);
 
   await run(`(async () => {
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
@@ -144,7 +217,7 @@ try {
   assert.match(await run(`document.querySelector('#toast').textContent`), /Saved to Discord · still playing on Sounds/);
 
   // Windows kept the route but the app didn't move: switching the default through moves it.
-  const stuckDrop = (moves) => run(`(async () => {
+  const stuckDrop = (moves, error = '') => run(`(async () => {
     const { appRouteSet: set, appRouteStored: stored, appRouteNudge: nudge } = engine;
     const discord = engine.apps.find(a => a.exe === 'discord.exe');
     const target = deviceForChannel(virtualStrips()[1]).id;
@@ -154,6 +227,7 @@ try {
     engine.appRouteStored = async () => [target];
     engine.appRouteNudge = async () => {
       window.nudges++;
+      if (${JSON.stringify(error)}) throw new Error(${JSON.stringify(error)});
       if (${moves}) discord.activeEndpoints = discord.endpoints = [target];
       return true;
     };
@@ -165,6 +239,8 @@ try {
   assert.match(await run(`document.querySelector('#toast').textContent`), /Discord: Playing through Discord/);
   await stuckDrop(false);
   assert.match(await run(`document.querySelector('#toast').textContent`), /restart Discord to move it \(still playing on Sounds\)/);
+  await stuckDrop(false, "Couldn't put Windows' sound output back");
+  assert.match(await run(`document.querySelector('#toast').textContent`), /Couldn't put Windows' sound output back/);
 
   await run(`(async () => {
     const guitar = strips().find(c => displayName(c) === 'Guitar');
@@ -183,7 +259,7 @@ try {
   assert.equal(await run(`settings.appRoutes['game.exe'] === 'local-cable-b' && settings.appRoutes['voice.exe'] === 'local-cable-b'`), true);
   assert.doesNotMatch(await run(`document.querySelector('#appAssignList').textContent`), /Move assignments to new device/);
   assert.deepEqual(errors, [], 'No uncaught browser exceptions');
-  console.log('PASS: CPU selection, rider persistence, voice-aware control, partial scenes, app routing feedback, undo, route inspection, and device reassignment.');
+  console.log('PASS: CPU selection, rider persistence, voice-aware control, partial scenes, app route labels and feedback, undo, route inspection, and device reassignment.');
 } finally {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ id: 999999, method: 'Browser.close' }));
   socket?.close(); edge.kill(); server.close();

@@ -464,13 +464,39 @@ function miniHeight() {
   return { h: Math.ceil($(".bar").offsetHeight + content + border), border };
 }
 function fitPanel() {
+  const view = $("#miniView");
+  const columns = settings.panelLayout === "columns";
+  if (view.hidden || panelLayoutBuilt !== (columns ? "columns" : "rows")) return;
   const { h, border } = miniHeight();
   const zoom = (+settings.panelScale || 100) / 100;
-  const view = $("#miniView");
-  const width = settings.panelLayout === "columns"
-    ? Math.max(view.scrollWidth, $(".bar").scrollWidth) + border
+  const style = getComputedStyle(view);
+  const lists = [...view.children].filter((el) => el.offsetWidth > 0);
+  // scrollWidth is at least the current window width. Measure the strips themselves so
+  // a smaller layout can shrink the panel, even after the panel has already been wide.
+  const width = columns
+    ? lists.reduce((sum, el) => sum + el.offsetWidth, 0) + Math.max(0, lists.length - 1) * parseFloat(style.columnGap)
+      + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + border
     : miniWidth() + border;
-  engine.fitPanel(Math.ceil(h * zoom), Math.ceil(width * zoom)).catch(() => {});
+  const discord = $("#panelDiscord");
+  const footer = discord.hidden ? 0 : discord.offsetHeight + parseFloat(getComputedStyle(discord).marginBottom);
+  engine.fitPanel(Math.ceil((h + footer) * zoom), Math.ceil(width * zoom)).catch(() => {});
+}
+function paintPanelDiscord() {
+  const panel = $("#panelDiscord");
+  const hidden = !settings.panelDiscord || !settings.discord?.on;
+  if (panel.hidden !== hidden) {
+    panel.hidden = hidden;
+    requestAnimationFrame(fitPanel);
+  }
+  if (hidden) return;
+  const d = discordState;
+  const speakers = discordSpeakers(d);
+  const text = !d.ready ? (d.on ? d.message || "Connecting…" : "Connecting…") : !d.channel ? "Not in a voice channel"
+    : speakers.length ? speakers.join(", ") : "Nobody talking";
+  const status = $("#panelDiscordText");
+  if (status.textContent !== text) status.textContent = text;
+  const title = d.channel ? `${d.channel} · ${text}` : (d.message || text);
+  if (status.title !== title) status.title = title;
 }
 // Settings → Tray volume panel: size, opacity and what the panel shows.
 let panelLayoutBuilt = null;
@@ -487,6 +513,7 @@ function applyPanelOptions() {
   b.classList.toggle("panel-no-meters", settings.panelMeters === false);
   b.style.setProperty("--panel-opacity", String(Math.min(100, Math.max(30, +settings.panelOpacity || 100)) / 100));
   document.documentElement.style.zoom = String((+settings.panelScale || 100) / 100);
+  paintPanelDiscord();
   requestAnimationFrame(fitPanel);
 }
 // Mini mode in the main window: size it to the channels, so it never needs a scroll bar and

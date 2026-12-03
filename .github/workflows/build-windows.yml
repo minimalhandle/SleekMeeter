@@ -2,6 +2,7 @@ name: Build Windows app
 
 on:
   push:
+  pull_request:
   workflow_dispatch:
 
 jobs:
@@ -16,11 +17,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
-      - run: npm install
+      - run: npm ci
       - run: npm run build
       # The tests: Rust (148+), the Stream Deck plugin, and the UI in headless Edge (preinstalled
       # on GitHub's Windows runners) with the bundled simulator: Settings, every Tools button,
-      # translations, the migration dialog and a smoke run through the main features.
+      # translations, the migration dialog and mixer smoke checks on all three editions.
       - name: Clippy (no warnings allowed)
         run: cargo clippy --release -- -D warnings
         working-directory: src-tauri

@@ -25,7 +25,7 @@
         "title": "Sleekmeeter overlay",
         "url": "osd.html",
         "width": 340,
-        "height": 76,
+        "height": 120,
         "visible": false,
         "decorations": false,
         "transparent": true,
@@ -33,6 +33,7 @@
         "skipTaskbar": true,
         "resizable": false,
         "focus": false,
+        "focusable": false,
         "shadow": false
       }
     ],

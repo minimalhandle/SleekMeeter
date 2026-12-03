@@ -223,6 +223,8 @@ async function init() {
     }).catch(() => {});
     applyPanelDock();
     applyPanelOptions();
+    engine.onDiscordStatus(paintDiscord)
+      .then(() => engine.discordStatus()).then(paintDiscord).catch(() => {});
     // Saved in the mixer (theme, colours, panel options): follow at once, even while open.
     engine.onSettingsChanged((s) => {
       if (!s) return;

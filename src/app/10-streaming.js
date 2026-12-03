@@ -854,19 +854,32 @@ settingsDlg.addEventListener("close", () => stopLearn(""));
 const RM = () => (settings.remote = Object.assign({}, DEFAULT_SETTINGS.remote, settings.remote));
 const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
 let remoteTimer = null;
+function showRemoteLink(id, url) {
+  const link = $(`#${id}Text`);
+  const text = url?.href || "";
+  $(`#${id}`).hidden = !text;
+  if (link.textContent !== text) link.textContent = text;
+  if (text) {
+    if (link.href !== text) link.href = text;
+  } else link.removeAttribute("href");
+}
 async function refreshRemote() {
   let st = { running: false, message: "", urls: [] };
   try { st = await engine.remoteStatus(); } catch (e) { /* keep the blank state */ }
   const on = !!st.running;
   $("#remoteNote").textContent = !RM().on ? "" : on ? "On" : "Not running";
   $("#remoteNote").dataset.ok = on ? "1" : "";
-  const url = (st.urls || [])[0] || "";
-  $("#remoteUrl").hidden = !url;
-  $("#remoteUrlText").textContent = url;
-  let ov = "";
-  try { const u = new URL(url); u.hostname = "localhost"; u.pathname = "/overlay"; ov = u.toString(); } catch (e) { /* no address yet */ }
-  $("#overlayUrl").hidden = !ov;
-  $("#overlayUrlText").textContent = ov;
+  let url;
+  try {
+    const address = new URL(st.urls?.[0]);
+    if (on && address.protocol === "http:") url = address;
+  } catch { /* no address yet */ }
+  showRemoteLink("remoteUrl", url);
+  if (url) {
+    url.hostname = "localhost";
+    url.pathname = "/overlay";
+  }
+  showRemoteLink("overlayUrl", url);
   const text = $("#remoteStatusText");
   $("#remotePublic").hidden = !(RM().on && st.publicNetwork && RM().scope !== "pc");
   text.textContent = !RM().on ? "" : !on ? st.message || ""

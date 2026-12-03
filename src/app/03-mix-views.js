@@ -571,10 +571,11 @@ $("#balanceMix").addEventListener("click", openBalance);
 const launchBtn = $("#launchBtn");
 function showOffline(kind) {
   $("#offline").hidden = !kind;
+  $("#offlineVmDownload").hidden = kind !== "missing";
   if (!kind) { launchBtn.disabled = false; launchBtn.textContent = "Start Voicemeeter"; return; }
   if (kind === "missing") {
     $("#offlineTitle").textContent = "Voicemeeter isn't installed";
-    $("#offlineBody").textContent = "Install Voicemeeter (Standard, Banana or Potato) from voicemeeter.com, then reopen Sleekmeeter.";
+    $("#offlineBody").textContent = "Install Voicemeeter (Standard, Banana or Potato), then reopen Sleekmeeter.";
     launchBtn.hidden = true;
   } else {
     $("#offlineTitle").textContent = "Voicemeeter isn't running";

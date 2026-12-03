@@ -159,6 +159,8 @@ fn sanitize(v: &mut Value) {
         for k in [
             "window",
             "panelPos",
+            "panelSize",
+            "panelWasOpen",
             "mixWin",
             "mixWinOpen",
             "seenVersion",
@@ -280,45 +282,6 @@ fn add_file(p: &mut Package, name: String, source: &Path) -> Result<(), String> 
     Ok(())
 }
 
-fn capture_xml(
-    root: &Path,
-    save: impl FnOnce(&Path) -> Result<(), String>,
-) -> Result<Vec<u8>, String> {
-    let stamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_err(|e| e.to_string())?
-        .as_nanos();
-    let temp_dir = root.join(format!(".migration-capture-{stamp}"));
-    fs::create_dir(&temp_dir).map_err(|e| e.to_string())?;
-    let temp = temp_dir.join("setup.xml");
-    let result = (|| {
-        save(&temp)?;
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(4);
-        let mut previous = Vec::new();
-        loop {
-            std::thread::sleep(std::time::Duration::from_millis(100));
-            if let Ok(meta) = fs::metadata(&temp) {
-                if meta.len() > MAX_FILE as u64 {
-                    return Err("Current Voicemeeter XML exceeds 16 MB".into());
-                }
-            }
-            if let Ok(bytes) = fs::read(&temp) {
-                if !bytes.is_empty() && bytes == previous {
-                    return Ok(bytes);
-                }
-                previous = bytes;
-            }
-            if std::time::Instant::now() >= deadline {
-                return Err(
-                    "Voicemeeter did not finish saving the setup; no package was exported".into(),
-                );
-            }
-        }
-    })();
-    let _ = fs::remove_file(&temp);
-    let _ = fs::remove_dir(&temp_dir);
-    result
-}
 fn playback_endpoints() -> Vec<PortableEndpoint> {
     crate::endpoints::list()
         .into_iter()
@@ -429,7 +392,7 @@ pub fn export(app: &AppHandle, target: &str) -> Result<(), String> {
     }
     if vm.last.locked()["connected"].as_bool() == Some(true) {
         if let Some(api) = &vm.api {
-            let contents = capture_xml(&dir, |temp| {
+            let contents = crate::backups::capture_xml(&dir, |temp| {
                 api.set_string("Command.Save", &temp.to_string_lossy())
             })?;
             // Choose an unused name so an existing scene and its sidecars stay together.
@@ -850,6 +813,7 @@ pub fn apply(
     for k in [
         "window",
         "panelPos",
+        "panelWasOpen",
         "mixWin",
         "edition",
         "usagePing",
@@ -859,6 +823,7 @@ pub fn apply(
             next[k] = v.clone();
         }
     }
+    next["panelSize"] = Value::Null;
     next["migrationEpoch"] = json!(std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_err(|e| e.to_string())?
@@ -890,6 +855,7 @@ pub fn apply(
         json!({"settings":next,"backup":backup.to_string_lossy()}),
     );
     let _ = app.emit("settings-changed", &next);
+    crate::sync_discord_osd(app, true);
     Ok(backup.to_string_lossy().into_owned())
 }
 
@@ -921,7 +887,7 @@ mod tests {
         fs::create_dir(&root).unwrap();
         fs::write(root.join("migration-current.xml"), b"stale").unwrap();
         let mut worker = None;
-        let result = capture_xml(&root, |path| {
+        let result = crate::backups::capture_xml(&root, |path| {
             let path = path.to_path_buf();
             assert!(!path.exists());
             worker = Some(std::thread::spawn(move || {
@@ -934,7 +900,7 @@ mod tests {
         worker.unwrap().join().unwrap();
         assert_eq!(result, b"<Voicemeeter fresh='true' />");
         assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
-        assert!(capture_xml(&root, |_| Err("save failed".into())).is_err());
+        assert!(crate::backups::capture_xml(&root, |_| Err("save failed".into())).is_err());
         assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
         fs::remove_dir_all(root).unwrap();
     }

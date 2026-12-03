@@ -38,6 +38,13 @@ async function runHealth() {
     const mark = Object.assign(document.createElement("span"), { className: "mark", textContent: it.state === "ok" ? "✓" : it.state === "warn" ? "!" : "×" });
     const body = document.createElement("div");
     body.append(Object.assign(document.createElement("b"), { textContent: it.label }), Object.assign(document.createElement("span"), { className: "detail", textContent: it.detail }));
+    if (it.action === "downloadVoicemeeter") {
+      const link = Object.assign(document.createElement("a"), {
+        href: "https://vb-audio.com/", target: "_blank", rel: "noopener noreferrer", textContent: "vb-audio.com",
+      });
+      link.dataset.setupPage = "vb-audio";
+      body.appendChild(link);
+    }
     if (it.action === "fixAudio") {
       const fix = Object.assign(document.createElement("button"), { className: "btn primary", type: "button", textContent: "Fix my audio" });
       fix.addEventListener("click", async () => { fix.disabled = true; await fixAudio(); runHealth(); });

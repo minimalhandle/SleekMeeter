@@ -247,18 +247,7 @@ pub fn open(url: &str) -> Result<(), String> {
     if !ours(url, "") {
         return Err("That link isn't a Sleekmeeter release".into());
     }
-    #[cfg(windows)]
-    {
-        std::process::Command::new("explorer")
-            .arg(url)
-            .spawn()
-            .map(|_| ())
-            .map_err(|e| format!("Couldn't open the browser: {e}"))
-    }
-    #[cfg(not(windows))]
-    {
-        Err("Only available on Windows".into())
-    }
+    crate::open_browser(url)
 }
 
 /* ---------------- installing the update ---------------- */

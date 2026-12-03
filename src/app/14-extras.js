@@ -4,6 +4,21 @@
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
 
+$("#discordCopyRedirect").addEventListener("click", async () => {
+  const redirect = $("#discordRedirect");
+  try {
+    await navigator.clipboard.writeText(redirect.textContent);
+    toast("Discord redirect URL copied");
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents(redirect);
+    const selection = getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    toast("Press Ctrl+C to copy the redirect URL");
+  }
+});
+
 const XRESUME = () => (settings.resume = Object.assign({}, DEFAULT_SETTINGS.resume, settings.resume));
 const XDISCORD = () => (settings.discord = Object.assign({}, DEFAULT_SETTINGS.discord, settings.discord));
 const XHOOKS = () => {
@@ -365,8 +380,13 @@ $("#vbanAddCommand").addEventListener("click", () => { XVBAN().commands.push({ n
 
 /* ---------- Discord ---------- */
 let discordState = { on: false, connected: false, message: "Off" };
+function discordSpeakers(d) {
+  const others = d.speaking || [];
+  return d.selfSpeaking ? ["You", ...others] : others;
+}
 function paintDiscord(s) {
   discordState = s || discordState;
+  if (PANEL) { paintPanelDiscord(); return; }
   const d = discordState, on = !!XDISCORD().on;
   const note = !on ? "" : d.ready ? (d.channel ? `In ${d.channel}` : "Connected") : "Not connected";
   $("#discordNote").textContent = note;
@@ -375,7 +395,8 @@ function paintDiscord(s) {
   live.hidden = !(on && d.ready);
   if (on && d.ready) {
     const bits = [d.channel ? `Voice: ${d.channel}` : "Not in a voice channel", d.mute ? "muted" : null, d.deaf ? "deafened" : null].filter(Boolean).join(" · ");
-    live.textContent = bits + ((d.speaking || []).length ? ` — talking: ${d.speaking.join(", ")}` : "");
+    const speakers = discordSpeakers(d);
+    live.textContent = bits + (d.channel && speakers.length ? ` — talking: ${speakers.join(", ")}` : "");
   }
   const badge = $("#discordBadge");
   if (badge) {
