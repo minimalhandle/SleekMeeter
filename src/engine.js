@@ -30,6 +30,8 @@
  *   remoteStatus() -> {running, message, urls}   Sleekmeeter Remote
  *   historyGet(minutes) -> {keys, series, stats, ...} / historyClear()   level history
  *   appRouteDevices() -> [{id, name}] / appRouteSet(pids, deviceId)   send an app to another output
+ *   appRouteStored(pids) -> [deviceId]   the output Windows has stored for those processes (ones with sound open)
+ *   appRouteNudge() -> bool   switch Windows' output away and back so apps that follow it reopen on their routes
  *   brbToggle() -> bool   Be right back on or off (state.brb tells which)
  *   obsStatus() / onObsStatus(cb)   {connected, live, scene, scenes, message} of the OBS link
  *   onThemeAuto(cb)   an app rule wants a theme ({theme}, "" = back to the chosen one)
@@ -233,6 +235,8 @@
     appRouteDevices() { return this.invoke("app_route_devices"); }
     appRouteDefaults() { return this.invoke("app_route_defaults"); }
     appRouteSet(pids, device) { return this.invoke("app_route_set", { pids, device }); }
+    appRouteStored(pids) { return this.invoke("app_route_stored", { pids }); }
+    appRouteNudge() { return this.invoke("app_route_nudge"); }
     brbToggle() { return this.invoke("brb_toggle"); }
     obsStatus() { return this.invoke("obs_status"); }
     obsAudioCheck() { return this.invoke("obs_audio_check"); }
@@ -866,6 +870,10 @@
         app.activeEndpoints = app.active ? app.endpoints : [];
       }
       return Promise.resolve();
+    }
+    appRouteNudge() { this.nudged = (this.nudged || 0) + 1; return Promise.resolve(true); }
+    appRouteStored(pids) {
+      return Promise.resolve(this.routed && pids.some((pid) => this.routed.pids.includes(pid)) ? [this.routed.device] : []);
     }
     brbToggle() {
       const st = this.state, cfg = Object.assign({ mute: [], lower: [], amount: 30, play: "", playDb: -8 }, this.settings.brb);

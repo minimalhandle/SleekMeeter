@@ -498,6 +498,32 @@ async fn app_route_set(pids: Vec<u32>, device: String) -> Result<(), String> {
     .inspect_err(|e| log_warn!("App routing: {e}"))
 }
 
+/// The output Windows has stored for each of these processes, for those with sound open.
+/// When it matches the route but the app still plays elsewhere, the app picked its device
+/// itself and only moves when it reopens its sound (usually a restart).
+#[tauri::command]
+async fn app_route_stored(pids: Vec<u32>) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        pids.into_iter().filter_map(policy::app_device).collect()
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// Switch Windows' output away and back so apps that follow the default reopen their sound
+/// on their routes (routing::nudge_default). False when there was nothing to switch through.
+#[tauri::command]
+async fn app_route_nudge() -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let result = routing::nudge_default();
+        appvol::invalidate_snapshot();
+        result
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .inspect_err(|e| log_warn!("App routing: {e}"))
+}
+
 #[tauri::command]
 fn vm_set_string(vm: State<'_, Vm>, name: String, value: String) -> Result<(), String> {
     if name.contains(".device.") {
@@ -3386,6 +3412,8 @@ fn main() {
             app_route_devices,
             app_route_defaults,
             app_route_set,
+            app_route_stored,
+            app_route_nudge,
             vm_launch,
             vm_devices,
             vm_show_window,

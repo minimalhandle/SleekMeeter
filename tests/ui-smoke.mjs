@@ -131,15 +131,40 @@ try {
   })()`);
   assert.match(await run(`document.querySelector('#toast').textContent`), /Saved to Sounds · waiting for audio/);
 
+  // Windows didn't keep the route: say where it still plays.
   await run(`(async () => {
-    const set = engine.appRouteSet;
+    const { appRouteSet: set, appRouteStored: stored } = engine;
     engine.appRouteSet = async () => {};
+    engine.appRouteStored = async () => [];
     const discord = engine.apps.find(a => a.exe === 'discord.exe');
     discord.activeEndpoints = [deviceForChannel(virtualStrips()[0]).id];
     try { await dropAppAssignment(discord, virtualStrips()[1]); }
-    finally { engine.appRouteSet = set; }
+    finally { Object.assign(engine, { appRouteSet: set, appRouteStored: stored }); }
   })()`);
   assert.match(await run(`document.querySelector('#toast').textContent`), /Saved to Discord · still playing on Sounds/);
+
+  // Windows kept the route but the app didn't move: switching the default through moves it.
+  const stuckDrop = (moves) => run(`(async () => {
+    const { appRouteSet: set, appRouteStored: stored, appRouteNudge: nudge } = engine;
+    const discord = engine.apps.find(a => a.exe === 'discord.exe');
+    const target = deviceForChannel(virtualStrips()[1]).id;
+    discord.activeEndpoints = discord.endpoints = [deviceForChannel(virtualStrips()[0]).id];
+    window.nudges = 0;
+    engine.appRouteSet = async () => {};
+    engine.appRouteStored = async () => [target];
+    engine.appRouteNudge = async () => {
+      window.nudges++;
+      if (${moves}) discord.activeEndpoints = discord.endpoints = [target];
+      return true;
+    };
+    try { await dropAppAssignment(discord, virtualStrips()[1]); }
+    finally { Object.assign(engine, { appRouteSet: set, appRouteStored: stored, appRouteNudge: nudge }); }
+  })()`);
+  await stuckDrop(true);
+  assert.equal(await run(`window.nudges`), 1);
+  assert.match(await run(`document.querySelector('#toast').textContent`), /Discord: Playing through Discord/);
+  await stuckDrop(false);
+  assert.match(await run(`document.querySelector('#toast').textContent`), /restart Discord to move it \(still playing on Sounds\)/);
 
   await run(`(async () => {
     const guitar = strips().find(c => displayName(c) === 'Guitar');

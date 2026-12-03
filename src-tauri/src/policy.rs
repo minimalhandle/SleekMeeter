@@ -160,7 +160,6 @@ mod imp {
 
     /// The output Windows keeps for this process ("" = the Windows default), or None when the
     /// process has no sound open (Windows won't say then).
-    #[cfg_attr(not(test), allow(dead_code))]
     pub fn app_device(pid: u32) -> Option<String> {
         with_com(|| {
             let f = factory().ok()?;
@@ -218,8 +217,32 @@ mod imp {
         })
     }
 
+    /// Windows' default playback device for one role (0 = everything, 1 = media, 2 = calls),
+    /// as `{0.0.0.00000000}.{guid}`.
+    pub fn default_device(role: i32) -> Option<String> {
+        use windows::Win32::Media::Audio::{eRender, ERole, IMMDeviceEnumerator, MMDeviceEnumerator};
+        use windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_ALL};
+        with_com(|| unsafe {
+            let enumerator: IMMDeviceEnumerator =
+                CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).ok()?;
+            let raw = enumerator
+                .GetDefaultAudioEndpoint(eRender, ERole(role))
+                .ok()?
+                .GetId()
+                .ok()?;
+            let id = raw.to_string().ok();
+            CoTaskMemFree(Some(raw.0 as *const _));
+            id
+        })
+    }
+
     /// Make `endpoint` Windows' default playback device for everything, media and calls.
     pub fn set_default_device(endpoint: &str) -> Result<(), String> {
+        set_default_roles(endpoint, &[0, 1, 2])
+    }
+
+    /// Make `endpoint` Windows' default playback device for these roles only.
+    pub fn set_default_roles(endpoint: &str, roles: &[i32]) -> Result<(), String> {
         use windows_sys::Win32::System::Com::{CoCreateInstance, CLSCTX_ALL};
         with_com(|| unsafe {
             let mut out = std::ptr::null_mut();
@@ -237,7 +260,7 @@ mod imp {
             let set: extern "system" fn(*mut c_void, *const u16, i32) -> i32 =
                 std::mem::transmute(config.slot(SLOT_SET_DEFAULT));
             let wide: Vec<u16> = endpoint.encode_utf16().chain(std::iter::once(0)).collect();
-            for role in 0..3 {
+            for &role in roles {
                 let hr = set(config.0, wide.as_ptr(), role);
                 if hr != 0 {
                     return Err(hresult("Windows didn't accept the change", hr));
@@ -250,7 +273,10 @@ mod imp {
 
 #[cfg(windows)]
 #[allow(unused_imports)]
-pub use imp::{app_device, endpoint_of, set_app_device, set_default_device, Moved};
+pub use imp::{
+    app_device, default_device, endpoint_of, set_app_device, set_default_device,
+    set_default_roles, Moved,
+};
 
 #[cfg(not(windows))]
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -272,6 +298,16 @@ pub fn set_app_device(_pid: u32, _endpoint: &str) -> Result<Moved, String> {
 
 #[cfg(not(windows))]
 pub fn set_default_device(_endpoint: &str) -> Result<(), String> {
+    Err("Only available on Windows".into())
+}
+
+#[cfg(not(windows))]
+pub fn default_device(_role: i32) -> Option<String> {
+    None
+}
+
+#[cfg(not(windows))]
+pub fn set_default_roles(_endpoint: &str, _roles: &[i32]) -> Result<(), String> {
     Err("Only available on Windows".into())
 }
 

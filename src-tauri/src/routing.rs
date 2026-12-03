@@ -129,6 +129,52 @@ pub fn set(pids: &[u32], device: &str) -> Result<usize, String> {
     Ok(moved)
 }
 
+/// Windows moves an app that is already playing onto a new route only if the app takes part in
+/// Windows' stream switching. Many of the rest (games especially) follow the *default* device
+/// instead: when it changes they reopen their sound, and Windows hands them their route as they
+/// do. So this switches the default for everything and media to another device (another
+/// Voicemeeter input when there is one) and straight back. Apps on the default blip for a
+/// moment; the default for calls is left alone. Returns false when there's no other device.
+pub fn nudge_default() -> Result<bool, String> {
+    static NUDGE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = NUDGE.locked();
+    let console = policy::default_device(0).ok_or("Couldn't read Windows' sound output")?;
+    let media = policy::default_device(1).unwrap_or_else(|| console.clone());
+    let others: Vec<(String, String)> = devices()
+        .into_iter()
+        .filter_map(|d| Some((d["id"].as_str()?.to_string(), d["name"].as_str()?.to_string())))
+        .filter(|(id, _)| !id.eq_ignore_ascii_case(&console) && !id.eq_ignore_ascii_case(&media))
+        .collect();
+    let has = |n: &str, what: &str| n.to_lowercase().contains(what);
+    let Some((via, name)) = others
+        .iter()
+        .find(|(_, n)| has(n, "voicemeeter"))
+        .or_else(|| others.iter().find(|(_, n)| has(n, "cable")))
+        .or(others.first())
+    else {
+        return Ok(false);
+    };
+    // Sleekmeeter's own watcher shouldn't report the round trip as the output changing.
+    crate::winout::quiet(std::time::Duration::from_millis(1500));
+    policy::set_default_roles(via, &[0, 1])?;
+    // Long enough for apps to notice, short enough to be a blip.
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    let restore = || {
+        policy::set_default_roles(&console, &[0])?;
+        policy::set_default_roles(&media, &[1])
+    };
+    if let Err(first) = restore() {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        restore().map_err(|e| {
+            log_error!("Couldn't put Windows' sound output back after moving apps ({first}; {e})");
+            format!("Couldn't put Windows' sound output back: {e}")
+        })?;
+    }
+    crate::winout::quiet(std::time::Duration::from_millis(500));
+    log_info!("Moved apps onto their routes by switching Windows' output through {name} and back");
+    Ok(true)
+}
+
 /// Wakes the routing loop early: a program just opened sound (see [`watch_sessions`]).
 static WAKE: (std::sync::Mutex<bool>, std::sync::Condvar) =
     (std::sync::Mutex::new(false), std::sync::Condvar::new());

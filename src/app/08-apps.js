@@ -342,6 +342,28 @@ function appAssignmentStatus(id, app) {
   const elsewhere = live.filter((ep) => !samePlaybackDevice(ep, id)).map(playbackName);
   return { live, elsewhere, confirmed: live.some((ep) => samePlaybackDevice(ep, id)) };
 }
+// Windows has the route stored for every process of the app that has sound open, yet the app
+// still plays elsewhere: it picked its device itself (as many games do) and only moves when it
+// reopens its sound, usually on a restart. Sending the route again can't help then.
+async function routeHeldByWindows(pids, id) {
+  if (!id || !pids?.length) return false;
+  const stored = await engine.appRouteStored(pids).catch(() => []);
+  return stored.length > 0 && stored.every((ep) => samePlaybackDevice(ep, id));
+}
+// Windows holds the route but the app hasn't moved: switch Windows' output away and back so an
+// app that follows the default reopens its sound, landing on its route. Resolves to the
+// app's status afterwards, or null when nothing could be tried.
+async function nudgeOntoRoute(exe, id) {
+  if (!await engine.appRouteNudge().catch(() => false)) return null;
+  let status = null;
+  for (const delay of [400, 600, 1000]) {
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    const session = (await engine.appVolumes().catch(() => [])).find((a) => a.exe === exe);
+    status = appAssignmentStatus(id, session);
+    if (status.confirmed && !status.elsewhere.length) break;
+  }
+  return status;
+}
 const appAssignmentChanges = new Set(), movingInputAssignments = new Set();
 function paintAppAssignments() {
   if (!appsDlg.open || appAssignments.hidden) return;
@@ -387,7 +409,15 @@ function paintAppAssignments() {
     if (id && input && !changed && elsewhere.length) {
       const fix = Object.assign(document.createElement("button"), { className: "btn", type: "button", textContent: "Put it back" });
       fix.setAttribute("aria-label", `Move ${exe} back to ${name}`);
-      fix.addEventListener("click", () => saveAssignment(exe, input));
+      fix.addEventListener("click", async () => {
+        if (!await routeHeldByWindows(appRows.get(exe)?.session?.pids, id)) { saveAssignment(exe, input); return; }
+        fix.disabled = true;
+        try {
+          const after = await nudgeOntoRoute(exe, id);
+          toast(after?.confirmed && !after.elsewhere.length ? `${exeName(exe)} is playing through ${name}.`
+            : `${exeName(exe)} keeps its sound where it opened it. Restart ${exeName(exe)} so it reopens there.`);
+        } finally { fix.disabled = false; }
+      });
       item.append(fix);
     }
     const remove = Object.assign(document.createElement("button"), { className: "btn", type: "button", textContent: "Remove" });
@@ -487,6 +517,15 @@ async function dropAppAssignment(app, ch) {
       else if (confirmed) {
         update(`${name}: Playing through ${target}${elsewhere.length ? ` · also on ${elsewhere.join(", ")}` : ""}`);
         if (!elsewhere.length) return;
+      } else if (attempt >= 1 && await routeHeldByWindows(session?.pids, id)) {
+        // Windows switched apps that take part in its stream switching by now; this one didn't.
+        if (sequence !== dropSequence) return;
+        update(`${name}: Moving its sound to ${target}…`);
+        const after = await nudgeOntoRoute(exe, id);
+        if (sequence !== dropSequence) return;
+        update(after?.confirmed ? `${name}: Playing through ${target}${after.elsewhere.length ? ` · also on ${after.elsewhere.join(", ")}` : ""}`
+          : `${name}: Saved to ${target} · restart ${name} to move it (still playing on ${(after?.elsewhere.length ? after.elsewhere : elsewhere).join(", ")})`);
+        return;
       } else if (lastAttempt) {
         update(`${name}: Saved to ${target} · still playing on ${elsewhere.join(", ")}`);
       }

@@ -26,6 +26,28 @@ const WINDOW: Duration = Duration::from_secs(300);
 /// The Voicemeeter device Windows last used, so a fix puts back that one rather than any.
 static LAST_GOOD: Mutex<Option<String>> = Mutex::new(None);
 
+/// Until then the watcher holds off: Sleekmeeter is switching the default and back on purpose
+/// (see routing::nudge_default), and that round trip isn't news.
+static QUIET_UNTIL: Mutex<Option<Instant>> = Mutex::new(None);
+
+pub fn quiet(for_: Duration) {
+    let until = Instant::now() + for_;
+    let mut q = QUIET_UNTIL.locked();
+    if q.is_none_or(|t| t < until) {
+        *q = Some(until);
+    }
+}
+
+fn wait_quiet() {
+    loop {
+        let until = *QUIET_UNTIL.locked();
+        match until.map(|t| t.saturating_duration_since(Instant::now())) {
+            Some(left) if !left.is_zero() => std::thread::sleep(left),
+            _ => return,
+        }
+    }
+}
+
 /// Voicemeeter's virtual inputs ("Voicemeeter Input (VB-Audio Voicemeeter VAIO)", AUX, In 3…).
 fn is_voicemeeter(name: &str) -> bool {
     name.to_lowercase().contains("voicemeeter")
@@ -188,6 +210,7 @@ pub fn spawn(app: AppHandle) {
             } else {
                 crate::devnotify::wait(&mut seen, IDLE, EVERY);
             }
+            wait_quiet();
             let ids = default_ids().filter(|_| connected(&app));
             if ids == last {
                 continue;
