@@ -517,7 +517,20 @@
     </form>
     <p class="hint">The usual reasons for crackles, pops and dropouts, checked on this PC. Nothing changes until you press a button.</p>
     <ul class="health-list" id="crackleList"></ul>
-    <div class="btn-row"><button class="btn" id="crackleAgain" type="button">Check again</button></div>
+    <div class="btn-row"><button class="btn" id="crackleAgain" type="button">Check again</button><button class="btn" id="crackleCaptureRestart" type="button">Capture report and restart</button></div>
+    <p class="hint">Copies the audio report before briefly interrupting Voicemeeter audio.</p>
+    <p class="hint" id="crackleReportStatus" role="status"></p>
+    <details id="crackleCapturedReport" hidden><summary>Captured audio report</summary><pre></pre></details>
+    <details id="crackleCompare">
+      <summary>Compare with healthy audio</summary>
+      <div class="btn-row">
+        <button class="btn" id="crackleSaveBaseline" type="button">Save healthy baseline</button>
+        <button class="btn" id="crackleCompareNow" type="button" disabled>Compare current audio</button>
+        <button class="btn" id="crackleClearBaseline" type="button" disabled>Clear baseline</button>
+      </div>
+      <p class="hint" id="crackleCompareStatus" role="status"></p>
+      <ul id="crackleChanges"></ul>
+    </details>
   </dialog>
 
   <dialog class="dlg mic-dlg" id="coachDlg" aria-labelledby="coachTitle">
@@ -1554,6 +1567,7 @@
         <div class="about-card">
           <div class="about-text">
             <span class="about-version" id="aboutVersion">Sleekmeeter</span>
+            <span class="about-vm" id="aboutBuildId" hidden></span>
             <span class="about-vm" id="aboutVm"></span>
           </div>
           <div class="btn-row"><button class="btn" id="openHealth" type="button">Check my setup</button><button class="btn" id="openLogs" type="button">Open log file</button></div>

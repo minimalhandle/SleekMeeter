@@ -1,20 +1,16 @@
 # Changelog
 
-## 0.23.0-beta.5
-
-- **App routing.** Match the regular Cable A playback endpoint when Voicemeeter truncates the Music input name. Audio Flow shows the actual Windows endpoint, and an undone move can no longer trigger a delayed Windows output switch.
-- **Apps refresh.** Resolve mixer inputs once each when preparing playback choices, and refresh Audio Flow when reopened during a device lookup.
-- **Local packaging.** Restore version files if temporary version stamping fails partway through.
-
 ## 0.23.0-beta.4
 This test version makes it easier to check where apps are playing, set up the tray panel, and report audio problems.
 
-- **See where an app is actually playing.** Changing an output in **Apps → Volumes** checks playback and offers **Undo**, just like moving an app from the tray. The row shows where Windows is still playing it if that differs from the saved channel.
+- **See where an app is actually playing.** Changing an output in **Apps → Volumes** checks playback and offers **Undo**. If Windows leaves the app on its old device, choose **Retry now** to reopen its audio. Undo during verification cancels the pending retry. Audio Flow shows exact endpoint names and refreshes after reopening. Assigning an app to a regular Cable A input now works even when Voicemeeter truncates its device name.
 - **Pick tray channels in Settings.** The channel checklist under **Appearance & layout → Tray volume panel** lets you pick inputs and outputs in one place. The preview updates as you change the selection, layout or size.
 - **Discord names stay visible through long speech.** The tray panel and overlay clear a speaker when Discord reports they've stopped or left, or when the connection ends.
-- **Copy audio report.** In **Check my setup**, copy your current devices, mixer and app routing, and recent audio events for troubleshooting.
+- **Diagnose distorted audio.** Copy an audio report in **Check my setup**, or use Crackle Doctor to save a healthy baseline and compare it with current endpoints, routes, sample rates, and buffers. **Capture report and restart** compares and captures before the restart. Audio Event History records manual restarts.
+- **App discovery performance.** The Apps window and tray share Windows audio-session reads. Playback choices resolve each mixer input once. The Performance panel shows lookup frequency and timing.
+- **Identify a build.** About and audio reports show a build ID so you can distinguish local builds with the same version.
 - **Recent Quick Actions.** Open **Ctrl+K** with an empty search to see your last few actions at the top.
-- **Release packaging.** Stream Deck and local packages calculate their checksums without the PowerShell `Get-FileHash` command.
+- **Release packaging.** Stream Deck and local packages calculate checksums without the PowerShell `Get-FileHash` command. Local packaging restores version files if temporary stamping fails.
 
 ## 0.23.0-beta.3
 This test version makes Sleekmeeter lighter on your graphics card, CPU and memory, and makes Settings easier to find your way around. Every tool now has a place in Settings.

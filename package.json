@@ -2,7 +2,7 @@
   "name": "sleekmeeter",
   "private": true,
   "license": "MIT",
-  "version": "0.23.0-beta.5",
+  "version": "0.23.0-beta.4",
   "scripts": {
     "dev": "tauri dev",
     "build": "powershell -ExecutionPolicy Bypass -File scripts/build.ps1",

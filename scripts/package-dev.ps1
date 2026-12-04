@@ -19,6 +19,8 @@ $stamped = [ordered]@{
     'src-tauri\Cargo.lock'      = '(name = "sleekmeeter"\r?\nversion = ")[^"]+(")'
 }
 $saved = @{}
+$previousBuildId = $env:SLEEKMEETER_BUILD_ID
+$buildId = [guid]::NewGuid().ToString('N').Substring(0, 12)
 try {
     foreach ($f in $stamped.Keys) {
         $path = Join-Path $root $f
@@ -32,9 +34,11 @@ try {
     }
     # Only the per-user installer: the MSI format can't carry a version like 0.22.0-beta.1-dev.
     Remove-Item (Join-Path $root 'src-tauri\target\release\bundle\nsis\*.exe') -Force -ErrorAction SilentlyContinue
+    $env:SLEEKMEETER_BUILD_ID = $buildId
     & (Join-Path $root 'node_modules\.bin\tauri.cmd') build --bundles nsis
     if ($LASTEXITCODE -ne 0) { throw 'The local build failed.' }
 } finally {
+    $env:SLEEKMEETER_BUILD_ID = $previousBuildId
     foreach ($path in $saved.Keys) { [IO.File]::WriteAllBytes($path, $saved[$path]) }
 }
 
@@ -63,6 +67,7 @@ Copy-Item -LiteralPath $nsis.FullName -Destination $setup -Force
 $hash = Get-SleekmeeterSha256 $zip
 Set-Content -LiteralPath "$zip.sha256" -Value "$hash  $(Split-Path $zip -Leaf)" -Encoding ascii
 Write-Host "Local test build ($ver)"
+Write-Host "Build ID: $buildId"
 Write-Host "Setup: $setup"
 Write-Host "Portable zip: $zip"
 Write-Host "SHA256 (zip): $hash"

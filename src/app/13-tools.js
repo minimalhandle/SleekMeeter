@@ -60,18 +60,50 @@ async function runHealth() {
   }
 }
 const openHealth = () => { if (!healthDlg.open) healthDlg.showModal(); runHealth(); };
-function audioReport(info, windows, events, apps, devices) {
+const REPORT_OPTIONS = [
+  ["Option.sr", "Preferred engine sample rate", "Hz"],
+  ["Option.buffer.wdm", "WDM buffer", "samples"], ["Option.buffer.mme", "MME buffer", "samples"],
+  ["Option.buffer.ks", "KS buffer", "samples"], ["Option.buffer.asio", "ASIO buffer", "samples"],
+];
+function audioReport(info, windows, events, apps, devices, formats, options) {
   const names = new Map((devices || []).map(({ id, name }) => [id.toLowerCase(), name]));
-  const endpoint = id => names.get(String(id).toLowerCase()) || "Unavailable device";
+  const rates = new Map((formats?.playback || []).map(({ id, rate }) => [id.toLowerCase(), rate]));
+  const endpoint = id => {
+    const key = String(id).toLowerCase(), name = names.get(key), rate = rates.get(key);
+    return name ? `${name}${rate ? ` (${rate} Hz)` : ""}` : "Unavailable device";
+  };
   const date = new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "medium" });
+  const fields = new Map();
+  const remember = (group, key, value) => fields.get(group)?.push([key, value]);
+  for (const [group, available] of [["windows", windows], ["options", options], ["formats", formats],
+    ["mixer", connected], ["apps", apps && devices]]) {
+    if (available) fields.set(group, []);
+  }
   const lines = [
     `Sleekmeeter ${info?.version || ""} audio report`.trim(),
+    ...(info?.buildId ? [`Build ID: ${info.buildId}`] : []),
+    `Captured: ${date.format(new Date())}`,
     `Voicemeeter: ${EDITIONS[layout?.edition] || "Unknown edition"} · ${connected ? "Connected" : "Disconnected"}`,
     `Windows playback: ${windows?.output || "Unknown"}`,
     `Windows calls: ${windows?.calls || "Unknown"}`,
     "",
-    "Mixer channels",
+    "Audio formats and buffers",
   ];
+  remember("windows", "Windows playback", windows?.output || "Unknown");
+  remember("windows", "Windows calls", windows?.calls || "Unknown");
+  for (const [index, [, label, unit]] of REPORT_OPTIONS.entries()) {
+    const value = options?.[index];
+    const setting = value > 0 ? `${value} ${unit}` : value === 0 ? "Default" : "Unavailable";
+    lines.push(`- ${label} · ${setting}`);
+    remember("options", label, setting);
+  }
+  if (formats?.insertRate) lines.push(`- Observed Voicemeeter insert rate · ${formats.insertRate} Hz`);
+  remember("formats", "Voicemeeter insert rate", formats?.insertRate ? `${formats.insertRate} Hz` : "Unavailable");
+  for (const { place, name, rate } of formats?.mixer || []) {
+    lines.push(`- ${place} ${name} · ${rate} Hz (Windows shared mode)`);
+    remember("formats", `${place} format`, `${name} · ${rate} Hz`);
+  }
+  lines.push("", "Mixer channels");
   for (const ch of chans) {
     if (!ch.data || !connected) continue;
     const d = ch.data;
@@ -79,7 +111,9 @@ function audioReport(info, windows, events, apps, devices) {
       const [group, index] = bus.param.toLowerCase().split("");
       return d[group]?.[Number(index) - 1];
     }).map(bus => bus.id).join(", ") || "none" : "";
-    lines.push(`- ${ch.prefix} ${displayName(ch)} · ${d.device || "No device listed"} · ${d.mute ? "Muted" : "Unmuted"}${sends ? ` · Routes: ${sends}` : ""}`);
+    const mix = `${displayName(ch)} · ${d.device || "No device listed"} · ${d.mute ? "Muted" : "Unmuted"}${sends ? ` · Routes: ${sends}` : ""}`;
+    lines.push(`- ${ch.prefix} ${mix}`);
+    remember("mixer", ch.prefix, mix);
   }
   if (!connected) lines.push("Mixer channel data is unavailable.");
   lines.push("", "Windows app routes");
@@ -89,7 +123,10 @@ function audioReport(info, windows, events, apps, devices) {
   for (const exe of programs) {
     const live = livePlaybackEndpoints(playing.get(exe));
     const dest = saved[exe] ? endpoint(saved[exe]) : "Windows default";
-    lines.push(`- ${exe.split(/[\\/]/).pop()} · Saved: ${dest} · Playing: ${live.length ? [...new Set(live.map(endpoint))].join(", ") : apps ? "No active playback" : "Unavailable"}`);
+    const name = exe.split(/[\\/]/).pop();
+    const route = `Saved: ${dest} · Playing: ${live.length ? [...new Set(live.map(endpoint))].sort().join(", ") : apps ? "No active playback" : "Unavailable"}`;
+    lines.push(`- ${name} · ${route}`);
+    remember("apps", name, route);
   }
   if (!programs.size) lines.push(apps ? "No active apps or saved routes." : "App routing data is unavailable.");
   lines.push("", "Recent audio events");
@@ -102,18 +139,24 @@ function audioReport(info, windows, events, apps, devices) {
   // Use the audio data above and redact configured secrets if they appear in free-form labels.
   const secrets = [settings.remote?.key, settings.obs?.password, settings.discord?.clientSecret,
     settings.hooks?.mqtt?.password, ...(settings.hooks?.webhooks || []).map(hook => hook.url)];
-  let report = lines.join("\n");
-  for (const secret of secrets) if (typeof secret === "string" && secret) report = report.split(secret).join("[redacted]");
-  return report.replace(/\b(?:https?|wss?|mqtts?):\/\/[^\s]+/gi, "[link removed]");
+  const redact = text => {
+    for (const secret of secrets) if (typeof secret === "string" && secret) text = text.split(secret).join("[redacted]");
+    return text.replace(/\b(?:https?|wss?|mqtts?):\/\/[^\s]+/gi, "[link removed]");
+  };
+  const groups = Object.fromEntries([...fields].map(([group, rows]) => [group, rows.map(([label, value]) => [redact(label), redact(value)])]));
+  return { text: redact(lines.join("\n")), snapshot: { at: Date.now(), groups } };
+}
+async function collectAudioReport() {
+  const data = await Promise.allSettled([engine.appInfo(), engine.windowsOutput(), engine.audioEvents(),
+    readAppSessions(true), engine.appRouteDevices(), engine.audioReportFormats(), engine.getFloats(REPORT_OPTIONS.map(([param]) => param))]);
+  return audioReport(...data.map(result => result.value));
 }
 $("#healthCopyReport").addEventListener("click", async (e) => {
   const button = e.currentTarget, status = $("#healthReportStatus");
   button.disabled = true;
   status.textContent = "Collecting audio details…";
   try {
-    const data = await Promise.allSettled([engine.appInfo(), engine.windowsOutput(), engine.audioEvents(),
-      engine.appVolumes(), engine.appRouteDevices()]);
-    await navigator.clipboard.writeText(audioReport(...data.map(result => result.value)));
+    await navigator.clipboard.writeText((await collectAudioReport()).text);
     status.textContent = "Audio report copied";
   } catch {
     status.textContent = "Couldn’t copy the audio report.";
@@ -130,6 +173,7 @@ healthDlg.addEventListener("click", (e) => { if (e.target === healthDlg) healthD
 const perfDlg = $("#perfDlg");
 let perfTimer = null, perfLast = null;
 const perfMs = (x) => (x == null ? "–" : x < 10 ? x.toFixed(2) : x.toFixed(1)) + " ms";
+const perfRate = (rate) => Number(rate.toFixed(rate < 1 ? 2 : 1));
 const perfEl = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 function perfUptime(secs) {
   const h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60);
@@ -140,11 +184,13 @@ function paintPerf(p) {
   const summary = $("#perfSummary");
   summary.textContent = "";
   const meter = (p.loops || []).find((l) => l.name === "Meter loop");
+  const appDiscovery = (p.loops || []).find((l) => l.name === "Windows app discovery");
   const cell = (label, value) => summary.append(perfEl("div", {}, perfEl("dt", { textContent: label }), perfEl("dd", { textContent: value })));
   cell("Sleekmeeter's CPU", p.cpuPercent == null ? "–" : `${p.cpuPercent.toFixed(1)} %`);
   cell("Memory", p.memoryMb == null ? "–" : `${Math.round(p.memoryMb)} MB`);
   if (p.nvidiaHelperMb != null) cell("NVIDIA clean-up", `${Math.round(p.nvidiaHelperMb)} MB`);
   cell("Meter updates", meter ? `${Math.round(meter.perSecond)} a second` : "–");
+  cell("App session lookups", appDiscovery ? `${perfRate(appDiscovery.perSecond)}/s · ${appDiscovery.total.all.count} since start` : "No lookups yet");
   cell("Running for", perfUptime(p.uptimeSecs || 0));
   const host = $("#perfLoops");
   host.textContent = "";
@@ -160,7 +206,7 @@ function paintPerf(p) {
       perfEl("td", { textContent: perfMs(l.total.all.maxMs), className: l.total.all.maxMs > l.budgetMs ? "slow" : "" }));
     const slow = `${l.slow.now} slow now, ${l.slow.all} since start`;
     host.append(perfEl("section", { className: "perf-loop" },
-      perfEl("h3", {}, `${l.name} `, perfEl("span", { textContent: `· ${Math.round(l.perSecond)} passes a second, ${l.budgetMs} ms each · ${slow}` })),
+      perfEl("h3", {}, `${l.name} `, perfEl("span", { textContent: `· ${perfRate(l.perSecond)} passes a second, ${l.budgetMs} ms each · ${slow}` })),
       perfEl("table", {}, perfEl("thead", {}, head), perfEl("tbody", {}, ...rows, total))));
   }
   const s = p.saves || {};
@@ -170,7 +216,7 @@ function perfReport(p) {
   const lines = [`Sleekmeeter ${p.version || ""} performance, running for ${perfUptime(p.uptimeSecs || 0)}`,
     `CPU ${p.cpuPercent == null ? "?" : p.cpuPercent.toFixed(1) + " %"}, memory ${p.memoryMb == null ? "?" : Math.round(p.memoryMb) + " MB"}${p.nvidiaHelperMb != null ? `, NVIDIA clean-up helper ${Math.round(p.nvidiaHelperMb)} MB` : ""}`];
   for (const l of p.loops || []) {
-    lines.push(`${l.name}: ${Math.round(l.perSecond)}/s, budget ${l.budgetMs} ms, slow ${l.slow.now} now / ${l.slow.all} total, avg ${perfMs(l.total.now.avgMs)}, max ${perfMs(l.total.all.maxMs)}`);
+    lines.push(`${l.name}: ${perfRate(l.perSecond)}/s, ${l.total.all.count} since start, budget ${l.budgetMs} ms, slow ${l.slow.now} now / ${l.slow.all} total, avg ${perfMs(l.total.now.avgMs)}, max ${perfMs(l.total.all.maxMs)}`);
     for (const part of l.parts || []) lines.push(`  ${part.name}: avg ${perfMs(part.now.avgMs)}, max now ${perfMs(part.now.maxMs)}, max ever ${perfMs(part.all.maxMs)}`);
   }
   const s = p.saves || {};
@@ -195,6 +241,82 @@ $("#perfCopy").addEventListener("click", async () => {
 
 /* ---------- crackle doctor ---------- */
 const crackleDlg = $("#crackleDlg");
+const baselineKey = "sleekmeeter-audio-baseline";
+const baselineStatus = $("#crackleCompareStatus"), baselineChanges = $("#crackleChanges");
+const saveBaseline = $("#crackleSaveBaseline"), compareBaseline = $("#crackleCompareNow"), clearBaseline = $("#crackleClearBaseline");
+let audioBaseline = null, comparingAudio = false;
+try {
+  const saved = JSON.parse(localStorage.getItem(baselineKey));
+  if (Number.isFinite(saved?.at) && saved.groups && Object.values(saved.groups).every(rows =>
+    Array.isArray(rows) && rows.every(row => Array.isArray(row) && row.length === 2 && row.every(value => typeof value === "string")))) audioBaseline = saved;
+} catch { /* A baseline can still be used during this session. */ }
+function syncBaselineButtons() {
+  saveBaseline.disabled = comparingAudio;
+  compareBaseline.disabled = clearBaseline.disabled = comparingAudio || !audioBaseline;
+}
+function compareAudioSnapshot(snapshot) {
+  if (!audioBaseline) return [];
+  const changes = [];
+  for (const [group, previous] of Object.entries(audioBaseline.groups)) {
+    if (!Object.hasOwn(snapshot.groups, group)) continue;
+    const before = new Map(previous), after = new Map(snapshot.groups[group]);
+    for (const label of new Set([...before.keys(), ...after.keys()])) {
+      if (before.get(label) !== after.get(label)) {
+        changes.push(`${label}: ${before.get(label) ?? "Not present"} → ${after.get(label) ?? "Not present"}`);
+      }
+    }
+  }
+  baselineChanges.replaceChildren(...changes.map(textContent => Object.assign(document.createElement("li"), { textContent })));
+  const unavailable = Object.keys(audioBaseline.groups).some(group => !Object.hasOwn(snapshot.groups, group));
+  baselineStatus.textContent = changes.length ? `${changes.length} audio changes found.` : "No changes in the available audio settings and routes.";
+  if (unavailable) baselineStatus.textContent += " Some baseline data is unavailable in this capture.";
+  return changes;
+}
+async function captureBaseline(replace) {
+  comparingAudio = true;
+  syncBaselineButtons();
+  try {
+    const { snapshot } = await collectAudioReport();
+    if (replace) {
+      audioBaseline = snapshot;
+      baselineChanges.replaceChildren();
+      baselineStatus.textContent = "Healthy baseline saved.";
+      try { localStorage.setItem(baselineKey, JSON.stringify(snapshot)); }
+      catch { baselineStatus.textContent = "Healthy baseline saved for this session."; }
+    } else compareAudioSnapshot(snapshot);
+  } catch (err) { baselineStatus.textContent = `Couldn’t capture audio settings: ${err?.message || err}`; }
+  finally { comparingAudio = false; syncBaselineButtons(); }
+}
+saveBaseline.addEventListener("click", () => captureBaseline(true));
+compareBaseline.addEventListener("click", () => captureBaseline(false));
+clearBaseline.addEventListener("click", () => {
+  audioBaseline = null;
+  baselineChanges.replaceChildren();
+  try {
+    localStorage.removeItem(baselineKey);
+    baselineStatus.textContent = "Healthy baseline cleared.";
+  } catch { baselineStatus.textContent = "Session baseline cleared. Couldn’t check browser storage."; }
+  syncBaselineButtons();
+});
+syncBaselineButtons();
+$("#crackleCaptureRestart").addEventListener("click", async (e) => {
+  const button = e.currentTarget, status = $("#crackleReportStatus"), details = $("#crackleCapturedReport");
+  button.disabled = true;
+  status.textContent = "Capturing audio details…";
+  try {
+    const { text, snapshot } = await collectAudioReport();
+    const changes = compareAudioSnapshot(snapshot);
+    if (audioBaseline) $("#crackleCompare").open = true;
+    const report = audioBaseline ? `${text}\n\nChanges since healthy baseline\n${baselineStatus.textContent}${changes.map(change => `\n- ${change}`).join("")}` : text;
+    $("pre", details).textContent = report;
+    details.hidden = false;
+    const copied = await Promise.resolve().then(() => navigator.clipboard.writeText(report)).then(() => true, () => false);
+    await engine.setFloat("Command.Restart", 1);
+    status.textContent = copied ? "Audio report copied. Restart requested." : "Report captured below. Restart requested.";
+  } catch (err) {
+    status.textContent = `Couldn’t complete capture and restart: ${err?.message || err}`;
+  } finally { button.disabled = false; }
+});
 async function runCrackle() {
   const list = $("#crackleList");
   list.replaceChildren(Object.assign(document.createElement("li"), { className: "busy", textContent: "Checking…" }));
@@ -736,7 +858,8 @@ function cutOutReason(e) {
   if (t === "App route applied") return `Sleekmeeter moved ${e.detail.split(" → ")[0]} to its saved output. Windows restarts an app's sound when it moves it, which can cut it for a moment.`;
   if (t.startsWith("Bluetooth headset switched")) return `${e.detail}. Windows switched the headset to call quality, which drops the sound briefly and brings it back muffled.`;
   if (t.includes("switched by fallback policy")) return `The device on ${t.split(" ")[0]} went away, so Voicemeeter switched to ${e.detail}. Sound on that output stops while it switches.`;
-  if (t.startsWith("Audio engine restarted")) return "Voicemeeter restarted its audio engine after a device came back. Everything goes quiet for about a second while it restarts.";
+  if (t === "Audio engine restarted manually") return "A manual restart briefly interrupted Voicemeeter audio.";
+  if (t === "Audio engine restarted after reconnect") return "Voicemeeter restarted its audio engine after a device came back. Everything goes quiet for about a second while it restarts.";
   if (t === "Windows playback bypassed Voicemeeter") return `Windows moved its sound output to ${e.detail}, so apps stopped playing through the mixer.`;
   if (t === "Windows playback restored to Voicemeeter") return "Windows' sound output was moved back to Voicemeeter. Apps restart their sound when that happens.";
   if (t === "VST3 plugin quarantined") return `The mic plugin ${e.detail} stopped responding and was switched off.`;

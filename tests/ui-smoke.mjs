@@ -240,7 +240,7 @@ try {
   })()`);
   assert.match(await run(`document.querySelector('#toast').textContent`), /Saved to Discord · still playing on Sounds/);
 
-  // Windows kept the route but the app didn't move: switching the default through moves it.
+  // A stuck app only triggers a Windows output switch after the user chooses Retry now.
   const stuckDrop = (moves, error = '') => run(`(async () => {
     const { appRouteSet: set, appRouteStored: stored, appRouteNudge: nudge } = engine;
     const discord = engine.apps.find(a => a.exe === 'discord.exe');
@@ -255,14 +255,20 @@ try {
       if (${moves}) discord.activeEndpoints = discord.endpoints = [target];
       return true;
     };
-    try { await dropAppAssignment(discord, virtualStrips()[1]); }
+    try {
+      await dropAppAssignment(discord, virtualStrips()[1]);
+      const retry = [...document.querySelectorAll('#toast .toast-action')].find(button => button.textContent === 'Retry now');
+      const offered = Boolean(retry), before = window.nudges;
+      retry?.click();
+      while (retryingAppRoutes.has(discord.exe)) await new Promise(done => setTimeout(done, 50));
+      return { offered, before, after: window.nudges };
+    }
     finally { Object.assign(engine, { appRouteSet: set, appRouteStored: stored, appRouteNudge: nudge }); }
   })()`);
-  await stuckDrop(true);
-  assert.equal(await run(`window.nudges`), 1);
+  assert.deepEqual(await stuckDrop(true), { offered: true, before: 0, after: 1 });
   assert.match(await run(`document.querySelector('#toast').textContent`), /Discord: Playing through Discord/);
   await stuckDrop(false);
-  assert.match(await run(`document.querySelector('#toast').textContent`), /restart Discord to move it \(still playing on Sounds\)/);
+  assert.match(await run(`document.querySelector('#toast').textContent`), /Restart the app to move it \(still playing on Sounds\)/);
   await stuckDrop(false, "Couldn't put Windows' sound output back");
   assert.match(await run(`document.querySelector('#toast').textContent`), /Couldn't put Windows' sound output back/);
 
@@ -272,19 +278,41 @@ try {
     const sounds = virtualStrips()[0], target = deviceForChannel(sounds).id;
     const previous = settings.appRoutes[discord.exe];
     discord.activeEndpoints = [previous];
-    let undo, nudges = 0;
+    let undo, retry, nudges = 0;
     engine.appRouteSet = async () => {};
     engine.appRouteStored = async () => { await undo.run(); return [target]; };
     engine.appRouteNudge = async () => { nudges++; return false; };
     try {
       await moveAppAssignment(discord, target, inputReference(sounds, target), 'Sounds', (_, action) => {
-        if (action) undo = action;
+        if (Array.isArray(action)) retry = action.find(item => item.label === 'Retry now');
+        else if (action) undo = action;
         return () => true;
       });
+      await retry.run();
       return { restored: settings.appRoutes[discord.exe] === previous, nudges };
     } finally { Object.assign(engine, { appRouteSet: set, appRouteStored: stored, appRouteNudge: nudge }); }
   })()`);
-  assert.deepEqual(undoneMove, { restored: true, nudges: 0 }, 'Undo during route verification skips the Windows output switch');
+  assert.deepEqual(undoneMove, { restored: true, nudges: 0 }, 'Undo during a retry skips the Windows output switch');
+
+  const polling = await run(`(async () => {
+    const volumes = engine.appVolumes;
+    await readAppSessions(true);
+    let reads = 0;
+    const pending = [];
+    engine.appVolumes = () => { reads++; return new Promise(resolve => pending.push(resolve)); };
+    invalidateAppSessions();
+    try {
+      const windowRead = readAppSessions(), trayRead = readAppSessions();
+      const shared = windowRead === trayRead && reads === 1;
+      invalidateAppSessions();
+      pending.shift()([{ exe: 'old.exe' }]);
+      await new Promise(done => setTimeout(done, 0));
+      pending.shift()([{ exe: 'new.exe' }]);
+      const [windowApps, trayApps, cached] = await Promise.all([windowRead, trayRead, readAppSessions()]);
+      return { shared, reads, apps: [windowApps[0].exe, trayApps[0].exe, cached[0].exe] };
+    } finally { engine.appVolumes = volumes; invalidateAppSessions(); }
+  })()`);
+  assert.deepEqual(polling, { shared: true, reads: 2, apps: ['new.exe', 'new.exe', 'new.exe'] });
 
   await run(`(async () => {
     const guitar = strips().find(c => displayName(c) === 'Guitar');

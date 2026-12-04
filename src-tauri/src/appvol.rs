@@ -217,9 +217,11 @@ mod sessions {
 /// Every program that has an audio session, with its volume and mute.
 #[cfg(windows)]
 pub fn list() -> Result<Vec<Value>, String> {
+    let mut laps = crate::perf::Laps::start();
     let names = crate::apps::process_names();
+    laps.mark("Read running processes");
     let mut rows: BTreeMap<String, Row> = BTreeMap::new();
-    sessions::each(|pid, volume, active, endpoint| {
+    let result = sessions::each(|pid, volume, active, endpoint| {
         let exe = if pid == 0 {
             "system sounds".to_string()
         } else {
@@ -243,8 +245,12 @@ pub fn list() -> Result<Vec<Value>, String> {
             row.active_endpoints.push(endpoint.to_owned());
         }
         merge(row, level, muted, active);
-    })?;
-    Ok(rows_to_json(rows))
+    });
+    laps.mark("Enumerate Windows sessions");
+    let rows = result.map(|()| rows_to_json(rows));
+    laps.mark("Prepare app list");
+    laps.finish("Windows app discovery", Duration::from_millis(100));
+    rows
 }
 
 /// Set the volume (0–100) and/or mute of every session of one program.

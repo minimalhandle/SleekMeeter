@@ -18,7 +18,7 @@
  *   recorder(action) -> {state, elapsed, since}   record, play, replay, pause, stop, rew, ff
  *   recorderOpen() -> file name | null / recorderLoad(path)   a file for the recorder to play
  *   onEngineRestart(cb) / onSettingsChanged(cb) / onFileDrop(cb)
- *   appInfo() -> {version, logDir} / openLogs() / log(level, message)   Settings → About, the log file
+ *   appInfo() -> {version, buildId, logDir} / openLogs() / log(level, message)   Settings → About, the log file
  *   whatsNew(all) -> {version, sections:[{title, blocks:[{kind: "h"|"p"|"li", text}]}]}   release notes once after an update (all: the latest ones)
  *   panelDock(docked)   snap the tray panel to the screen corner, or let it be moved
  *   mixWindow(open)   open (or bring forward) the Output mix in its own window, or close it
@@ -154,6 +154,7 @@
     setString(name, value) { return this.invoke("vm_set_string", { name, value }); }
     getFloats(names) { return this.invoke("vm_get_floats", { names }); }
     audioEvents() { return this.invoke("audio_events_list"); }
+    audioReportFormats() { return this.invoke("audio_report_formats"); }
     clearAudioEvents() { return this.invoke("audio_events_clear"); }
     onAudioEventsChanged(cb) { return this.listen("audio-events-changed", cb); }
     micTuneMeter(strip) { return this.invoke("mic_tune_meter", { strip }); }
@@ -454,6 +455,9 @@
       return Promise.resolve(this._audioEvents);
     }
     clearAudioEvents() { this._audioEvents = []; this._audioEventsChanged?.(); return Promise.resolve(); }
+    async audioReportFormats() {
+      return { playback: (await this.appRouteDevices()).map(({ id }) => ({ id, rate: 48000 })), mixer: [], insertRate: null };
+    }
     onAudioEventsChanged(cb) { this._audioEventsChanged = cb; return Promise.resolve(); }
     micTuneMeter(strip, phase) { this._micTuneMeter = strip == null ? null : { strip, phase }; return Promise.resolve(); }
     async micTuneChange(strip, expected, next, preview) {
@@ -485,6 +489,11 @@
     // No fades in the simulator: the send just switches.
     routeMute(strip, out, mute) { return this.setFloat(`Strip[${strip}].${out}`, mute ? 0 : 1); }
     setFloat(name, value) {
+      if (name === "Command.Restart" && value === 1) {
+        this.audioEvents();
+        this._audioEvents.unshift({ at: Date.now(), kind: "device", title: "Audio engine restarted manually", detail: "Requested in Sleekmeeter", target: "" });
+        this._audioEventsChanged?.();
+      }
       if (/^Strip\[\d\]\.(Comp|Gate|Denoiser)/.test(name)) { (this._chain = this._chain || {})[name] = value; }
       const rec = this.state.recorder;
       const r = /^Recorder\.(ArmStrip|ArmBus)\[(\d)\]$/.exec(name);
@@ -751,6 +760,8 @@
             parts: [part('Voicemeeter check', 0.02), part('Fades and ducking', 0.05), part('Read and send mixer state', 2.4), part('Window check', 0.01), part('Meters', 0.6)] },
           { name: 'Background jobs', budgetMs: 100, perSecond: 20, total: { now: { count: 200, avgMs: 0.1, maxMs: 0.6 }, all: { count: 6000, avgMs: 0.1, maxMs: 2 } }, slow: { now: 0, all: 0 },
             parts: [part('Setup watch', 0.05), part('Overlay and window upkeep', 0.01), part('Mic clean-up status', 0.03)] },
+          { name: 'Windows app discovery', budgetMs: 100, perSecond: 0.4, total: { now: { count: 4, avgMs: 2, maxMs: 3 }, all: { count: 16, avgMs: 2, maxMs: 5 } }, slow: { now: 0, all: 0 },
+            parts: [part('Enumerate Windows sessions', 1.5)] },
         ],
         saves: { written: 3, unchanged: 5, failed: 0, time: { count: 3, avgMs: 4.2, maxMs: 6 } } });
     }
@@ -1188,7 +1199,7 @@
     onSetupImported() { return Promise.resolve(() => {}); }
     settingsImport() { return Promise.resolve(null); }
     resetLayout() { return Promise.resolve(); }
-    appInfo() { return Promise.resolve({ version: "preview", logDir: null }); }
+    appInfo() { return Promise.resolve({ version: "preview", buildId: "browser-preview", logDir: null }); }
     // ?whatsnew shows sample notes at start, as after an update; the Settings button always does.
     whatsNew(all) {
       if (!all && !/[?&]whatsnew\b/.test(location.search)) return Promise.resolve({ version: "preview", sections: [] });

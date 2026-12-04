@@ -20,6 +20,9 @@ async function renderAbout() {
   if (!appInfo) appInfo = await engine.appInfo().catch(() => null);
   const v = appInfo && appInfo.version;
   $("#aboutVersion").textContent = !v ? "Sleekmeeter" : v === "preview" ? "Sleekmeeter (browser preview)" : `Sleekmeeter ${v}`;
+  const build = $("#aboutBuildId");
+  build.hidden = !appInfo?.buildId;
+  build.textContent = appInfo?.buildId ? `Build ${appInfo.buildId}` : "";
   const d = lastState;
   $("#aboutVm").textContent = d && d.connected
     ? `${EDITIONS[d.edition] || "Voicemeeter"} ${d.version || ""}`.trim()
@@ -425,15 +428,14 @@ function toast(msg, action, duration = action ? 12000 : 2600, t = $("#toast")) {
   t.replaceChildren(message);
   const hide = () => {
     t.classList.remove("show");
-    if (button) button.hidden = true;
+    for (const button of buttons) button.hidden = true;
   };
-  const button = action && Object.assign(document.createElement("button"), {
-    type: "button", className: "btn toast-action", textContent: action.label,
+  const buttons = (Array.isArray(action) ? action : action ? [action] : []).map(({ label, run }) => {
+    const button = Object.assign(document.createElement("button"), { type: "button", className: "btn toast-action", textContent: label });
+    button.addEventListener("click", () => { hide(); run(); }, { once: true });
+    return button;
   });
-  if (button) {
-    button.addEventListener("click", () => { hide(); action.run(); }, { once: true });
-    t.append(button);
-  }
+  t.append(...buttons);
   t.classList.add("show");
   clearTimeout(toastTimers.get(t));
   toastTimers.set(t, setTimeout(hide, duration));

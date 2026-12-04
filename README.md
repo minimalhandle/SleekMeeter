@@ -265,6 +265,10 @@ Crackles, pops and dropouts in Voicemeeter usually come from a handful of settin
 
 Nothing changes until you press a button. **Check my setup** shows the crackle doctor's verdict on one line, with a button that opens it.
 
+If the sound is distorted right now, **Capture report and restart** copies your active routes, device formats, buffer settings, and recent events before restarting Voicemeeter. The report stays in Crackle Doctor if the clipboard is unavailable. Manual restarts appear in **Audio Event History**.
+
+In **Compare with healthy audio**, save a baseline while the same apps are playing normally. When the sound changes, compare current audio or capture before restarting. The baseline stays on this PC and can be cleared from the same panel.
+
 ### Bluetooth headset warning
 
 A Bluetooth headset can't play stereo and use its mic at the same time. As soon as an app opens the headset's mic (Discord, a game's voice chat, a browser tab, even a Voicemeeter input), Windows switches the headset to its hands-free call mode, which sounds mono and muffled. Sleekmeeter notices, and says which app did it on the overlay, in the mixer and in **Audio Event History**. The crackle doctor then explains how to fix it: choose another mic in that app, or switch off the headset's Hands-Free service in Windows' Bluetooth settings. Sleekmeeter only watches; it never closes the app or changes the device. Turn the warning off in **Settings → Audio devices**. Headsets with their own USB dongle look like any USB headset to Windows, so they aren't covered.
@@ -293,7 +297,7 @@ In **Settings → Controls & remote → Shortcuts**, set an action to **Push to 
 
 **Apps → Volumes** lists programs with Windows audio sessions. A green dot means the app is playing right now. Double-click a slider to put it back to 100%.
 
-**Send an app to another output.** The box on the right of each app changes its Windows playback device. Sleekmeeter checks where the app is playing and offers **Undo**. If Windows still plays the app on a different device, the row shows where it's playing.
+**Send an app to another output.** The box on the right of each app changes its Windows playback device. Sleekmeeter checks where the app is playing and offers **Undo**. If Windows still plays it on another device, choose **Retry now** in the message or under **Saved assignments** to reopen the stream. Retrying can briefly interrupt other apps that use the Windows default output.
 
 ### Apps tray: drag an app onto a channel
 
@@ -515,7 +519,7 @@ All of this is saved in `settings.json`, in `%APPDATA%\Sleekmeeter` when install
 
 In **Check my setup**, choose **Copy audio report** to collect your Windows playback devices, mixer and app routes, and recent audio events for a bug report. If only one app sounds wrong, compare its route with a working app in **Audio Flow** while both are playing.
 
-**Settings → System & backup → About** shows which version of Sleekmeeter you're running. Sleekmeeter also keeps a log of what it does and anything that goes wrong (events only, never audio): click **Open log file** there and attach `sleekmeeter.log` to your [issue](https://github.com/minimalhandle/SleekMeeter/issues). The log lives in a `logs` folder next to the exe (or in `%LOCALAPPDATA%\Sleekmeeter\logs` if that folder can't be written to) and never grows past about 2 MB.
+**Settings → System & backup → About** shows the version and build ID. The **Performance** tool shows how often Sleekmeeter enumerates Windows audio sessions and how long those lookups take. Sleekmeeter also keeps an event log. Click **Open log file** and attach `sleekmeeter.log` to your [issue](https://github.com/minimalhandle/SleekMeeter/issues). The log lives in a `logs` folder next to the exe (or in `%LOCALAPPDATA%\Sleekmeeter\logs` if that folder can't be written to) and never grows past about 2 MB.
 
 ## Build it
 
@@ -532,7 +536,7 @@ Push this folder to a GitHub repository. The included workflow (`.github/workflo
    npm run build
    ```
 3. The app is at `dist\release\Sleekmeeter\Sleekmeeter.exe`.
-4. For a local test build, run `npm run package:dev`. The per-user installer and portable zip land in `dist\release`, with a `-dev` suffix such as `0.23.0-beta.5-dev`.
+4. For a local test build, run `npm run package:dev`. The per-user installer and portable zip land in `dist\release`, with a `-dev` suffix such as `0.23.0-beta.4-dev`.
 5. To package a release, run `npm run package`. The installer and portable zip land in `dist\release`, along with an MSI when the version supports it.
 
 For live development with Voicemeeter running: `npm run dev`.

@@ -1114,6 +1114,7 @@ body:has(#appTray:not([hidden])) .toast { bottom: 58px; }
 
 /* ---------- setup check ---------- */
 .dlg.health-dlg, .dlg.mic-dlg { width: min(540px, calc(100vw - 32px)); }
+#crackleCapturedReport pre { max-height: 12rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .dlg.quick-dlg, .dlg.events-dlg { width: min(630px, calc(100vw - 32px)); }
 .tool-search { width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); }
 #quickResults, #audioEventList { list-style: none; margin: 10px 0; padding: 3px; display: grid; gap: 4px; }

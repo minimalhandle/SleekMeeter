@@ -183,7 +183,17 @@ fn vm_set_float(app: AppHandle, vm: State<'_, Vm>, name: String, value: f32) -> 
         log_info!("{name} = {value}");
     }
     fades::set_float(&app, api(&vm)?, &name, value)
-        .inspect_err(|e| log_warn!("Setting {name} = {value} failed: {e}"))
+        .inspect_err(|e| log_warn!("Setting {name} = {value} failed: {e}"))?;
+    if name == "Command.Restart" && value == 1.0 {
+        audio_events::record(
+            &app,
+            "device",
+            "Audio engine restarted manually",
+            "Requested in Sleekmeeter",
+            "",
+        );
+    }
+    Ok(())
 }
 
 /// Read mic-chain parameters (compressor, gate, denoiser) for the Mic chain panel. A parameter
@@ -217,6 +227,13 @@ fn mic_tune_finish(app: AppHandle, keep: bool) -> Result<bool, String> {
 #[tauri::command]
 async fn crackle_check(app: AppHandle) -> Result<Vec<Value>, String> {
     tauri::async_runtime::spawn_blocking(move || crackle::run(&app))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn audio_report_formats(app: AppHandle) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || crackle::report_formats(&app))
         .await
         .map_err(|e| e.to_string())
 }
@@ -348,6 +365,7 @@ fn vm_glide(app: AppHandle, vm: State<'_, Vm>, key: String, value: f32) -> Resul
 fn app_info() -> Value {
     json!({
         "version": env!("CARGO_PKG_VERSION"),
+        "buildId": env!("SLEEKMEETER_BUILD_ID"),
         "logDir": logs::dir().map(|d| d.to_string_lossy().into_owned()),
     })
 }
@@ -3779,6 +3797,7 @@ fn main() {
             chat_balance_status,
             health_check,
             crackle_check,
+            audio_report_formats,
             open_windows_page,
             bt_status,
             coach_start,

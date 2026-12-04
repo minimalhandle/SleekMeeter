@@ -213,9 +213,58 @@ try {
     }
   })()`);
   assert.equal(support.status, 'Audio report copied');
+  assert.match(support.report, /Build ID: browser-preview/);
   assert.match(support.report, /Windows playback:[\s\S]*Mixer channels[\s\S]*Windows app routes[\s\S]*Recent audio events[\s\S]*Playback changed · Headphones/);
   assert.doesNotMatch(support.report, /example-remote-secret|example-discord-secret|https:\/\/example\.test/);
   console.log('ok - the audio report copies routing, devices and recent events with secrets removed');
+
+  const capture = await run(`(async () => {
+    const write = navigator.clipboard.writeText, set = engine.setFloat;
+    const order = [];
+    let beforeRestart = '';
+    try {
+      navigator.clipboard.writeText = async report => { order.push('capture'); beforeRestart = report; throw new Error('Clipboard denied'); };
+      engine.setFloat = function(name, value) { if (name === 'Command.Restart') order.push('restart'); return set.call(this, name, value); };
+      openCrackle();
+      const button = document.querySelector('#crackleCaptureRestart');
+      button.click();
+      for (let i = 0; button.disabled && i < 20; i++) await new Promise(done => setTimeout(done, 50));
+      const details = document.querySelector('#crackleCapturedReport');
+      return { order, beforeRestart, visible: !details.hidden, retained: details.querySelector('pre').textContent === beforeRestart,
+        event: (await engine.audioEvents())[0].title, status: document.querySelector('#crackleReportStatus').textContent };
+    } finally { engine.setFloat = set; navigator.clipboard.writeText = write; crackleDlg.close(); }
+  })()`);
+  assert.deepEqual(capture.order, ['capture', 'restart']);
+  assert.match(capture.beforeRestart, /Preferred engine sample rate · 48000 Hz[\s\S]*WDM buffer · 512 samples/);
+  assert.doesNotMatch(capture.beforeRestart, /Audio engine restarted manually/);
+  assert.equal(capture.event, 'Audio engine restarted manually');
+  assert.equal(capture.status, 'Report captured below. Restart requested.');
+  assert(capture.visible && capture.retained, 'The report remains available if the clipboard is denied');
+
+  const comparison = await run(`(async () => {
+    const windows = engine.windowsOutput, floats = engine.getFloats;
+    try {
+      engine.windowsOutput = async () => ({ output: 'Healthy device', calls: 'Calls' });
+      openCrackle();
+      await captureBaseline(true);
+      const persisted = JSON.parse(localStorage.getItem(baselineKey));
+      engine.windowsOutput = async () => ({ output: 'Different device', calls: 'Calls' });
+      engine.getFloats = async names => (await floats.call(engine, names)).map((value, i) => names[i] === 'Option.buffer.wdm' ? 1024 : value);
+      await captureBaseline(false);
+      const changes = [...baselineChanges.children].map(li => li.textContent);
+      clearBaseline.click();
+      crackleDlg.close();
+      await renderAbout();
+      paintPerf(await engine.perfStats());
+      return { persisted: persisted.groups.windows[0][1], changes, cleared: localStorage.getItem(baselineKey) === null && compareBaseline.disabled,
+        build: document.querySelector('#aboutBuildId').textContent, performance: document.querySelector('#perfSummary').textContent };
+    } finally { engine.windowsOutput = windows; engine.getFloats = floats; }
+  })()`);
+  assert.equal(comparison.persisted, 'Healthy device');
+  assert.deepEqual(comparison.changes, ['Windows playback: Healthy device → Different device', 'WDM buffer: 512 samples → 1024 samples']);
+  assert.equal(comparison.cleared, true);
+  assert.equal(comparison.build, 'Build browser-preview');
+  assert.match(comparison.performance, /App session lookups0\.4\/s · 16 since start/);
 
   const recents = await run(`(() => {
     openQuickActions();

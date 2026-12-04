@@ -68,6 +68,26 @@ fn used_devices(snap: &Value, list: &[Endpoint]) -> Vec<Used> {
     out
 }
 
+/// Windows shared-mode formats and the insert's observed rate, for a diagnostic report.
+pub fn report_formats(app: &AppHandle) -> Value {
+    let snap = app.state::<Vm>().last.locked().clone();
+    let endpoints = endpoints::list();
+    let playback: Vec<_> = endpoints
+        .iter()
+        .filter(|e| e.active && !e.capture)
+        .filter_map(|e| e.rate.map(|rate| json!({ "id": e.id(), "rate": rate })))
+        .collect();
+    let mixer: Vec<_> = used_devices(&snap, &endpoints)
+        .iter()
+        .filter_map(|u| {
+            let rate = u.endpoint.rate?;
+            Some(json!({ "place": u.place, "name": u.endpoint.full, "rate": rate }))
+        })
+        .collect();
+    let insert = micfx::insert_rate();
+    json!({ "playback": playback, "mixer": mixer, "insertRate": (insert > 0).then_some(insert) })
+}
+
 /// The rate most devices run at, for when Voicemeeter's own isn't known yet.
 fn usual_rate(used: &[Used]) -> Option<u32> {
     let mut counts: Vec<(u32, usize)> = Vec::new();
