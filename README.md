@@ -293,7 +293,7 @@ In **Settings → Controls & remote → Shortcuts**, set an action to **Push to 
 
 **Apps → Volumes** lists programs with Windows audio sessions. A green dot means the app is playing right now. Double-click a slider to put it back to 100%.
 
-**Send an app to another output.** The box on the right of each app chooses which playback device it plays to, for example Discord into a Voicemeeter virtual input, the same setting as Windows' *App volume and device preferences*. This one is new and uses an internal Windows feature, so if your version of Windows doesn't accept it you'll see a message instead and nothing changes.
+**Send an app to another output.** The box on the right of each app changes its Windows playback device. Sleekmeeter checks where the app is playing and offers **Undo**. If Windows still plays the app on a different device, the row shows where it's playing.
 
 ### Apps tray: drag an app onto a channel
 
@@ -301,7 +301,7 @@ Select **Apps → Volumes → Show apps tray** to open the tray along the bottom
 
 Which channels accept apps: Voicemeeter's own virtual inputs (VAIO, AUX and, on Potato, VAIO3), and any hardware input that listens to a virtual cable such as VB-Cable. For a cable channel Sleekmeeter sends the app to the other end of that cable (CABLE-A Input for a channel listening to CABLE-A Output). You hear it the usual way: with the channel's A1 (or A2…) button on. Channels with a real microphone or other hardware, and outputs, can't take apps.
 
-In **Apps → Audio Flow → Audio route inspector**, choose an app to trace its Windows playback device, Voicemeeter input, and enabled outputs. The trace flags mute, minimum levels, missing devices, and inputs without enabled routes.
+In **Apps → Audio Flow → Audio route inspector**, choose an app to compare its saved route with its live Windows playback device, Voicemeeter input, and enabled outputs. The trace shows the exact endpoint name, so you can distinguish **CABLE-A Input** from **CABLE-A In 16ch**, even when both feed the same mixer input. It also flags mute, minimum levels, missing devices, and inputs without enabled routes.
 
 **Audio Flow** shows those paths together. Select an app, input, or output to highlight its connections. Dotted lines mark estimated or interrupted routes. **Apps → Saved assignments** accepts an executable name or a browsed `.exe`. The assignment takes effect when the app opens a Windows audio session.
 
@@ -513,6 +513,8 @@ All of this is saved in `settings.json`, in `%APPDATA%\Sleekmeeter` when install
 
 ## Reporting a problem
 
+In **Check my setup**, choose **Copy audio report** to collect your Windows playback devices, mixer and app routes, and recent audio events for a bug report. If only one app sounds wrong, compare its route with a working app in **Audio Flow** while both are playing.
+
 **Settings → System & backup → About** shows which version of Sleekmeeter you're running. Sleekmeeter also keeps a log of what it does and anything that goes wrong (events only, never audio): click **Open log file** there and attach `sleekmeeter.log` to your [issue](https://github.com/minimalhandle/SleekMeeter/issues). The log lives in a `logs` folder next to the exe (or in `%LOCALAPPDATA%\Sleekmeeter\logs` if that folder can't be written to) and never grows past about 2 MB.
 
 ## Build it
@@ -529,8 +531,9 @@ Push this folder to a GitHub repository. The included workflow (`.github/workflo
    npm install
    npm run build
    ```
-3. The app is at `src-tauri\target\release\sleekmeeter.exe`.
-4. To make the installer, MSI and portable zip for a release, run `npm run package`. The files land in `dist\release`.
+3. The app is at `dist\release\Sleekmeeter\Sleekmeeter.exe`.
+4. For a local test build, run `npm run package:dev`. The per-user installer and portable zip land in `dist\release`, with a `-dev` suffix such as `0.23.0-beta.5-dev`.
+5. To package a release, run `npm run package`. The installer and portable zip land in `dist\release`, along with an MSI when the version supports it.
 
 For live development with Voicemeeter running: `npm run dev`.
 

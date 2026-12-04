@@ -189,6 +189,54 @@ try {
   assert.deepEqual(balance, { always: false, never: true, setupWithout: true, setupWith: false }, 'Game / Chat button follows its setting');
   console.log('ok - Game / Chat button option');
 
+  const support = await run(`(async () => {
+    const oldRemote = settings.remote, oldDiscord = settings.discord, oldEvents = engine.audioEvents;
+    const write = navigator.clipboard.writeText;
+    let report = '';
+    try {
+      settings.remote = { key: 'example-remote-secret' };
+      settings.discord = { clientSecret: 'example-discord-secret' };
+      engine.audioEvents = async () => [{ at: Date.now(), kind: 'device', title: 'Playback changed',
+        detail: 'Headphones https://example.test/setup?k=example-remote-secret example-discord-secret' }];
+      navigator.clipboard.writeText = async text => { report = text; };
+      openHealth();
+      const button = document.querySelector('#healthCopyReport');
+      button.click();
+      for (let i = 0; button.disabled && i < 20; i++) await new Promise(done => setTimeout(done, 50));
+      return { report, status: document.querySelector('#healthReportStatus').textContent };
+    } finally {
+      engine.audioEvents = oldEvents;
+      navigator.clipboard.writeText = write;
+      settings.remote = oldRemote;
+      settings.discord = oldDiscord;
+      healthDlg.close();
+    }
+  })()`);
+  assert.equal(support.status, 'Audio report copied');
+  assert.match(support.report, /Windows playback:[\s\S]*Mixer channels[\s\S]*Windows app routes[\s\S]*Recent audio events[\s\S]*Playback changed · Headphones/);
+  assert.doesNotMatch(support.report, /example-remote-secret|example-discord-secret|https:\/\/example\.test/);
+  console.log('ok - the audio report copies routing, devices and recent events with secrets removed');
+
+  const recents = await run(`(() => {
+    openQuickActions();
+    quickSearch.value = 'Apps · Audio Flow';
+    quickSearch.dispatchEvent(new Event('input'));
+    quickSearch.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    const launched = appsDlg.open && !document.querySelector('#appsFlow').hidden;
+    appsDlg.close();
+    openQuickActions();
+    const result = quickList.firstElementChild;
+    const saved = JSON.parse(localStorage.getItem(QUICK_RECENT_KEY));
+    const recent = result.textContent;
+    quickSearch.value = 'crackle';
+    quickSearch.dispatchEvent(new Event('input'));
+    const search = quickList.firstElementChild.textContent;
+    quickDlg.close();
+    return { launched, recent, saved, search };
+  })()`);
+  assert.deepEqual(recents, { launched: true, recent: 'Apps · Audio FlowRecent · Tools', saved: ['Tools:Apps · Audio Flow'], search: 'Crackle doctorTools' });
+  console.log('ok - Quick Actions remembers the last command and retains normal search');
+
   const panelSettings = await run(`(async () => {
     openSettings('appearance');
     const restore = document.querySelector('#setPanelRestore');
@@ -221,14 +269,25 @@ try {
   console.log('ok - Discord speakers in the volume overlay is an opt-in setting');
 
   // Use only four Potato channels, including two from each group, at 60% scale.
-  await run(`(() => {
-    const panel = JSON.parse(localStorage.getItem('sleekmeeter-preview-settings'));
-    panel.panelLayout = 'columns';
-    panel.panelScale = 60;
-    panel.discord = { on: true };
-    panel.appearance = Object.fromEntries(chans.map(ch => [ch.key, { panel: ch.i < 2 }]));
-    localStorage.setItem('sleekmeeter-preview-settings', JSON.stringify(panel));
+  const panelPreview = await run(`(async () => {
+    openSettings('appearance');
+    for (const box of document.querySelectorAll('#panelChannelChoices input')) {
+      const ch = chans.find(ch => ch.key === box.value);
+      if (box.checked !== (ch.i < 2)) box.click();
+    }
+    for (const [id, value] of [['setPanelLayout', 'columns'], ['setPanelScale', '60']]) {
+      const select = document.getElementById(id);
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+    }
+    settings.discord = { on: true };
+    await saveNow();
+    const preview = document.querySelector('#panelPreview');
+    settingsDlg.close();
+    return { count: preview.childElementCount, columns: preview.classList.contains('columns'), zoom: Number(preview.style.zoom) };
   })()`);
+  assert.deepEqual(panelPreview, { count: 4, columns: true, zoom: 0.6 });
+  console.log('ok - the tray channel checklist previews and saves four columns at 60%');
   await send('Page.navigate', { url: `http://127.0.0.1:${port}/index.html?panel&edition=3` });
   await sleep(1500);
   const measurePanel = `(() => {

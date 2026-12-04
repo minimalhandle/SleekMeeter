@@ -60,6 +60,66 @@ async function runHealth() {
   }
 }
 const openHealth = () => { if (!healthDlg.open) healthDlg.showModal(); runHealth(); };
+function audioReport(info, windows, events, apps, devices) {
+  const names = new Map((devices || []).map(({ id, name }) => [id.toLowerCase(), name]));
+  const endpoint = id => names.get(String(id).toLowerCase()) || "Unavailable device";
+  const date = new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "medium" });
+  const lines = [
+    `Sleekmeeter ${info?.version || ""} audio report`.trim(),
+    `Voicemeeter: ${EDITIONS[layout?.edition] || "Unknown edition"} · ${connected ? "Connected" : "Disconnected"}`,
+    `Windows playback: ${windows?.output || "Unknown"}`,
+    `Windows calls: ${windows?.calls || "Unknown"}`,
+    "",
+    "Mixer channels",
+  ];
+  for (const ch of chans) {
+    if (!ch.data || !connected) continue;
+    const d = ch.data;
+    const sends = ch.kind === "strip" ? layout.buses.filter(bus => {
+      const [group, index] = bus.param.toLowerCase().split("");
+      return d[group]?.[Number(index) - 1];
+    }).map(bus => bus.id).join(", ") || "none" : "";
+    lines.push(`- ${ch.prefix} ${displayName(ch)} · ${d.device || "No device listed"} · ${d.mute ? "Muted" : "Unmuted"}${sends ? ` · Routes: ${sends}` : ""}`);
+  }
+  if (!connected) lines.push("Mixer channel data is unavailable.");
+  lines.push("", "Windows app routes");
+  const playing = new Map((apps || []).filter(app => livePlaybackEndpoints(app).length).map(app => [app.exe, app]));
+  const saved = settings.appRoutes || {};
+  const programs = new Set([...Object.keys(saved), ...playing.keys()]);
+  for (const exe of programs) {
+    const live = livePlaybackEndpoints(playing.get(exe));
+    const dest = saved[exe] ? endpoint(saved[exe]) : "Windows default";
+    lines.push(`- ${exe.split(/[\\/]/).pop()} · Saved: ${dest} · Playing: ${live.length ? [...new Set(live.map(endpoint))].join(", ") : apps ? "No active playback" : "Unavailable"}`);
+  }
+  if (!programs.size) lines.push(apps ? "No active apps or saved routes." : "App routing data is unavailable.");
+  lines.push("", "Recent audio events");
+  const recent = (events || []).filter(event => Number.isFinite(event.at) && !Number.isNaN(new Date(event.at).getTime())).slice(0, 15);
+  if (!recent.length) lines.push(events ? "No recent events." : "Audio Event History is unavailable.");
+  for (const event of recent) {
+    const detail = ["device", "fallback", "routing"].includes(event.kind) ? event.detail : "";
+    lines.push(`- ${date.format(event.at)} · ${event.title}${detail ? ` · ${detail}` : ""}`);
+  }
+  // Use the audio data above and redact configured secrets if they appear in free-form labels.
+  const secrets = [settings.remote?.key, settings.obs?.password, settings.discord?.clientSecret,
+    settings.hooks?.mqtt?.password, ...(settings.hooks?.webhooks || []).map(hook => hook.url)];
+  let report = lines.join("\n");
+  for (const secret of secrets) if (typeof secret === "string" && secret) report = report.split(secret).join("[redacted]");
+  return report.replace(/\b(?:https?|wss?|mqtts?):\/\/[^\s]+/gi, "[link removed]");
+}
+$("#healthCopyReport").addEventListener("click", async (e) => {
+  const button = e.currentTarget, status = $("#healthReportStatus");
+  button.disabled = true;
+  status.textContent = "Collecting audio details…";
+  try {
+    const data = await Promise.allSettled([engine.appInfo(), engine.windowsOutput(), engine.audioEvents(),
+      engine.appVolumes(), engine.appRouteDevices()]);
+    await navigator.clipboard.writeText(audioReport(...data.map(result => result.value)));
+    status.textContent = "Audio report copied";
+  } catch {
+    status.textContent = "Couldn’t copy the audio report.";
+  } finally { button.disabled = false; }
+});
+healthDlg.addEventListener("close", () => { $("#healthReportStatus").textContent = ""; });
 $("#openHealth").addEventListener("click", openHealth);
 $("#status").addEventListener("click", openHealth);
 $("#healthAgain").addEventListener("click", runHealth);
@@ -428,6 +488,13 @@ obsAudioRefresh.addEventListener("click", checkObsAudio);
 
 const quickDlg = $("#quickDlg"), quickSearch = $("#quickSearch"), quickList = $("#quickResults");
 let quickItems = [], quickMatches = [], quickSelected = 0, quickGeneration = 0;
+const QUICK_RECENT_KEY = "sleekmeeter-quick-actions-recent", QUICK_RECENT_LIMIT = 5;
+let quickRecent = [];
+try {
+  const saved = JSON.parse(localStorage.getItem(QUICK_RECENT_KEY));
+  if (Array.isArray(saved)) quickRecent = saved.filter(key => typeof key === "string").slice(0, QUICK_RECENT_LIMIT);
+} catch { /* Quick Actions still works without local storage. */ }
+const quickKey = ([name, group, , , key]) => key || `${group}:${name}`;
 function focusSetting(card) {
   openSettings(card.el.dataset.settingsCategory);
   if (card.detail) card.detail.open = true;
@@ -465,7 +532,7 @@ function quickActions() {
     ["Restart audio engine", "Tools", "fix audio reset voicemeeter engine", () => engine.setFloat("Command.Restart", 1).then(() => toast("Restarting audio engine")).catch(fail)],
     ["Soundboard", "Stream", "sounds airhorn clips", () => $("#soundsBtn").click()],
     ["Go-live check", "Stream", "obs live mic stream test", () => $("#goLiveBtn").click()],
-    [settings.simpleMode ? "Restore full mixer" : "Turn on Focused mixer", "Tools", "simple mode layout routing", () => setSimple(!settings.simpleMode)],
+    [settings.simpleMode ? "Restore full mixer" : "Turn on Focused mixer", "Tools", "simple mode layout routing", () => setSimple(!settings.simpleMode), "Tools:Focused mixer"],
   ];
   if (connected) {
     actions.push(["Listen to a mix", "Tools", "monitor stream headphones audition", openMonitor]);
@@ -474,13 +541,13 @@ function quickActions() {
     for (const ch of chans) actions.push([displayName(ch), "Channel", `${ch.info.id || ""} ${ch.kind === "strip" ? "input" : "output"} ${ch.data?.device || ""}`, () => {
       if (settings.mini) setMini(false, true);
       openDrawer(ch);
-    }]);
+    }, `Channel:${layout.edition}:${ch.key}`]);
     for (const p of profiles()) actions.push([`Switch outputs to ${p.name}`, "Output profile", p.name, () => applyProfile(p.name)]);
   }
   for (const card of settingsCards) {
     if (card.el.hidden) continue;
     const label = card.el.querySelector("h3")?.textContent;
-    if (label) actions.push([label, "Setting", card.text, () => focusSetting(card)]);
+    if (label) actions.push([label, "Setting", card.text, () => focusSetting(card), `Setting:${card.el.dataset.settingsCategory}:${card.name}`]);
   }
   return actions;
 }
@@ -523,19 +590,21 @@ function paintQuickSelection(scroll = false) {
 }
 function renderQuickActions() {
   const query = quickSearch.value.trim().toLowerCase(), words = query.split(/\s+/);
-  const previous = quickMatches[quickSelected];
-  quickMatches = quickItems.map((entry) => {
+  const previous = quickSelected || query ? quickMatches[quickSelected] : null;
+  const recents = query ? [] : quickRecent.map(key => quickItems.find(entry => quickKey(entry) === key)).filter(Boolean);
+  const ranked = quickItems.filter(entry => !recents.includes(entry)).map((entry) => {
     const [name, group, terms] = entry, title = name.toLowerCase();
     const haystack = `${title} ${group.toLowerCase()} ${terms.toLowerCase()}`;
     const score = !query ? 0 : words.every((word) => haystack.includes(word))
       ? title === query ? 4 : title.startsWith(query) ? 3 : title.includes(query) ? 2 : 1 : -1;
     return { entry, score };
-  }).filter(({ score }) => score >= 0).sort((a, b) => b.score - a.score).slice(0, 20).map(({ entry }) => entry);
+  }).filter(({ score }) => score >= 0).sort((a, b) => b.score - a.score).map(({ entry }) => entry);
+  quickMatches = [...recents, ...ranked].slice(0, 20);
   quickSelected = Math.max(0, quickMatches.indexOf(previous));
   quickList.replaceChildren(...quickMatches.map(([name, group], i) => {
     const el = Object.assign(document.createElement("li"), { id: `quick-result-${i}`, textContent: name });
     el.setAttribute("role", "option");
-    el.append(Object.assign(document.createElement("small"), { textContent: group }));
+    el.append(Object.assign(document.createElement("small"), { textContent: i < recents.length ? `Recent · ${group}` : group }));
     el.addEventListener("mousedown", (e) => e.preventDefault());
     el.addEventListener("click", () => runQuickAction(i));
     return el;
@@ -544,8 +613,12 @@ function renderQuickActions() {
   paintQuickSelection();
 }
 function runQuickAction(i) {
-  const action = quickMatches[i]?.[3];
+  const entry = quickMatches[i];
+  const action = entry?.[3];
   if (!action) return;
+  const key = quickKey(entry);
+  quickRecent = [key, ...quickRecent.filter(saved => saved !== key)].slice(0, QUICK_RECENT_LIMIT);
+  try { localStorage.setItem(QUICK_RECENT_KEY, JSON.stringify(quickRecent)); } catch { /* Recent actions still work for this session. */ }
   quickDlg.close();
   action();
 }

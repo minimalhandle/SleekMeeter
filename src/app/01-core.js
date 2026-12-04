@@ -901,6 +901,7 @@ function applyState(st) {
   }
   if (st.edition && st.edition !== layout.edition) buildChannels(st.edition);
 
+  let panelNamesChanged = false;
   for (const ch of chans) {
     const d = (ch.kind === "strip" ? st.strips : st.buses)[ch.i];
     if (!d) continue;
@@ -914,7 +915,7 @@ function applyState(st) {
       if (n.textContent !== name) { n.textContent = name; fitName(n); }
       if (n.title !== hint) n.title = hint;
     }
-    for (const n of ch.miniNames) if (n.textContent !== name) { n.textContent = name; n.title = name; }
+    for (const n of ch.miniNames) if (n.textContent !== name) { n.textContent = name; n.title = name; panelNamesChanged = true; }
     const sub = subText(ch), subKey = JSON.stringify(sub);
     for (const s of ch.subs) {
       if (s._sub === subKey) continue;
@@ -955,6 +956,7 @@ function applyState(st) {
   applyStreamButtons(st);
   if (!wasConnected && !SIDE) pollInputEffects();
   sizeToNames();
+  if (panelNamesChanged && settingsDlg.open) paintPanelSetup();
   if (drawerCh) renderDrawerValues();
   if (!fitted) { fitted = true; requestAnimationFrame(fitWindowToMixer); }
 }
@@ -1070,6 +1072,7 @@ function applyVisibility() {
   });
   lastSizes = "";
   sizeToNames();
+  if (settingsDlg.open) paintPanelSetup();
   if (settings.mini && !PANEL) syncMiniWindow(true);
   if (PANEL) requestAnimationFrame(fitPanel);
 }

@@ -14,10 +14,6 @@ if ($ver -notmatch '-') {
 }
 $out = Join-Path $root 'dist\release'
 New-Item -ItemType Directory $out -Force | Out-Null
-Get-ChildItem $out -Force | ForEach-Object {
-    try { Remove-Item $_.FullName -Recurse -Force -ErrorAction Stop }
-    catch { throw "Couldn't clear $($_.FullName). Close anything using it (a running Setup.exe, Explorer preview, antivirus scan) and run again." }
-}
 
 # Old MSIs from earlier versions pile up in the bundle folder; clear them so only this
 # build's MSI can be picked up.
@@ -57,20 +53,29 @@ $view.GetType().InvokeMember('Close', 'InvokeMethod', $null, $view, $null) | Out
 if ($msiVer -ne $ver) { throw "The MSI says version $msiVer but package.json says $ver" }
 Write-Host "MSI: $($msi.Name) (version $msiVer)"
 
-Copy-Item $msi.FullName (Join-Path $out "Sleekmeeter-$ver.msi")
 }
 
 $nsis = Get-ChildItem 'src-tauri\target\release\bundle\nsis' -Filter "*_$($ver)_*-setup.exe" | Select-Object -First 1
 if (-not $nsis) { throw "No per-user setup for version $ver was produced" }
-Copy-Item $nsis.FullName (Join-Path $out "Sleekmeeter-$ver-setup.exe")
-
 Write-Host 'Making the portable zip...'
-$tmp = Join-Path $out 'portable'
-New-Item -ItemType Directory $tmp | Out-Null
-Copy-Item $exe (Join-Path $tmp 'Sleekmeeter.exe')
-Copy-Item README.md $tmp
-Compress-Archive "$tmp\*" (Join-Path $out "Sleekmeeter-$ver-portable.zip")
-Remove-Item $tmp -Recurse -Force
+$tmp = Join-Path $out ('.portable-' + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $tmp | Out-Null
+$files = 'Sleekmeeter.exe', 'README.md' | ForEach-Object { Join-Path $tmp $_ }
+try {
+    Copy-Item -LiteralPath $exe -Destination $files[0]
+    Copy-Item -LiteralPath README.md -Destination $files[1]
+    Compress-Archive -LiteralPath $files -DestinationPath (Join-Path $out "Sleekmeeter-$ver-portable.zip") -Force
+} finally {
+    Remove-Item -LiteralPath $files -Force -ErrorAction SilentlyContinue
+    [IO.Directory]::Delete($tmp)
+}
+
+Copy-Item -LiteralPath $nsis.FullName -Destination (Join-Path $out "Sleekmeeter-$ver-setup.exe") -Force
+if ($withMsi) {
+    Copy-Item -LiteralPath $msi.FullName -Destination (Join-Path $out "Sleekmeeter-$ver.msi") -Force
+}
 
 Write-Host "`nDone. Files in $out :"
-Get-ChildItem $out | ForEach-Object { '  ' + $_.Name }
+Get-ChildItem -LiteralPath $out -File | Where-Object Name -in @(
+    "Sleekmeeter-$ver-setup.exe", "Sleekmeeter-$ver-portable.zip", "Sleekmeeter-$ver.msi"
+) | ForEach-Object { '  ' + $_.Name }

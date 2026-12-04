@@ -23,8 +23,8 @@ use tauri::{AppHandle, Emitter, Manager};
 
 const SCOPES: &[&str] = &["rpc", "rpc.voice.read", "rpc.voice.write", "identify"];
 const REDIRECT: &str = "http://localhost";
-/// A speaker with no "stopped" event for this long is assumed to have stopped.
-const SPEAKING_STALE: Duration = Duration::from_secs(8);
+/// Release ducking if a stop event goes missing. The speaker display follows Discord's events.
+const DUCKING_SPEECH_LIMIT: Duration = Duration::from_secs(8);
 
 static STATUS: Mutex<Option<Value>> = Mutex::new(None);
 static OUTBOX: Mutex<Vec<Value>> = Mutex::new(Vec::new());
@@ -296,6 +296,34 @@ impl Voice {
         }
     }
 
+    fn friend_ducking(&self) -> bool {
+        self.speaking
+            .values()
+            .any(|start| start.elapsed() < DUCKING_SPEECH_LIMIT)
+    }
+
+    fn member_left(&mut self, data: &Value) -> bool {
+        if self.channel_id.is_empty()
+            || data["channel_id"]
+                .as_str()
+                .is_some_and(|channel| channel != self.channel_id)
+        {
+            return false;
+        }
+        let Some(id) = data["user"]["id"]
+            .as_str()
+            .or_else(|| data["user_id"].as_str())
+        else {
+            return false;
+        };
+        self.names.remove(id);
+        if id == self.user_id {
+            std::mem::take(&mut self.self_speaking)
+        } else {
+            self.speaking.remove(id).is_some()
+        }
+    }
+
     fn remember_states(&mut self, states: &Value) {
         for vs in states.as_array().into_iter().flatten() {
             let id = vs["user"]["id"].as_str().unwrap_or("").to_string();
@@ -358,13 +386,7 @@ fn session(app: &AppHandle, c: &Cfg) -> Result<(), String> {
                 .map_err(|e| e.to_string())?;
         }
         mic_seen = muted;
-        // Speakers who never said they stopped.
-        let before = v.speaking.len();
-        v.speaking.retain(|_, t| t.elapsed() < SPEAKING_STALE);
-        SPEAKING.store(!v.speaking.is_empty(), Ordering::Relaxed);
-        if v.speaking.len() != before {
-            set_status(app, v.view("Connected"));
-        }
+        SPEAKING.store(v.friend_ducking(), Ordering::Relaxed);
         let avail = p.available().map_err(|_| "Discord closed the connection".to_string())?;
         if avail < 8 {
             std::thread::sleep(Duration::from_millis(25));
@@ -478,11 +500,16 @@ fn session(app: &AppHandle, c: &Cfg) -> Result<(), String> {
             ("DISPATCH", "SPEAKING_START" | "SPEAKING_STOP")
                 if v.update_speaking(data, evt == "SPEAKING_START") =>
             {
-                SPEAKING.store(!v.speaking.is_empty(), Ordering::Relaxed);
+                SPEAKING.store(v.friend_ducking(), Ordering::Relaxed);
+                set_status(app, v.view("Connected"));
+            }
+            ("DISPATCH", "VOICE_STATE_DELETE") if v.member_left(data) => {
+                SPEAKING.store(v.friend_ducking(), Ordering::Relaxed);
                 set_status(app, v.view("Connected"));
             }
             ("DISPATCH", "VOICE_STATE_CREATE") | ("DISPATCH", "VOICE_STATE_UPDATE") => {
                 v.remember_states(&json!([data]));
+                set_status(app, v.view("Connected"));
             }
             (_, "ERROR") => log_warn!("Discord: {cmd}: {}", data["message"].as_str().unwrap_or("error")),
             _ => {}
@@ -495,7 +522,13 @@ fn switch_channel(p: &mut pipe::Pipe, v: &mut Voice, id: &str) -> Result<(), Str
     if v.channel_id == id {
         return Ok(());
     }
-    let events = ["SPEAKING_START", "SPEAKING_STOP", "VOICE_STATE_CREATE", "VOICE_STATE_UPDATE"];
+    let events = [
+        "SPEAKING_START",
+        "SPEAKING_STOP",
+        "VOICE_STATE_CREATE",
+        "VOICE_STATE_UPDATE",
+        "VOICE_STATE_DELETE",
+    ];
     if !v.channel_id.is_empty() {
         for e in events {
             p.send(1, &json!({ "cmd": "UNSUBSCRIBE", "evt": e, "args": { "channel_id": v.channel_id }, "nonce": nonce() }))
@@ -503,6 +536,7 @@ fn switch_channel(p: &mut pipe::Pipe, v: &mut Voice, id: &str) -> Result<(), Str
         }
     }
     v.channel_id = id.into();
+    v.names.clear();
     v.speaking.clear();
     v.self_speaking = false;
     SPEAKING.store(false, Ordering::Relaxed);
@@ -518,6 +552,26 @@ fn switch_channel(p: &mut pipe::Pipe, v: &mut Voice, id: &str) -> Result<(), Str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn long_speech_stays_visible_until_the_member_leaves_or_stops() {
+        let mut voice = Voice {
+            channel_id: "chat".into(),
+            ..Voice::default()
+        };
+        let friend = json!({ "user_id": "friend", "channel_id": "chat" });
+        voice.names.insert("friend".into(), "Alex".into());
+        assert!(voice.update_speaking(&friend, true));
+        voice.speaking.insert("friend".into(), Instant::now() - DUCKING_SPEECH_LIMIT);
+        assert!(!voice.friend_ducking());
+        assert_eq!(voice.view("Connected")["speaking"], json!(["Alex"]));
+        assert!(!voice.member_left(&json!({ "user_id": "friend", "channel_id": "old" })));
+        assert!(voice.member_left(&json!({ "user": { "id": "friend" } })));
+        assert_eq!(voice.view("Connected")["speaking"], json!([]));
+        assert!(voice.update_speaking(&friend, true));
+        assert!(voice.update_speaking(&friend, false));
+        assert_eq!(voice.view("Connected")["speaking"], json!([]));
+    }
 
     #[test]
     fn own_speaking_updates_the_ui_without_entering_the_ducking_speakers() {

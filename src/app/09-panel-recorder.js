@@ -419,9 +419,8 @@ function onFilesDropped(paths) {
 }
 
 /* ---------- toast ---------- */
-let toastTimer;
-function toast(msg, action, duration = action ? 12000 : 2600) {
-  const t = $("#toast");
+const toastTimers = new WeakMap();
+function toast(msg, action, duration = action ? 12000 : 2600, t = $("#toast")) {
   const message = Object.assign(document.createElement("span"), { textContent: msg });
   t.replaceChildren(message);
   const hide = () => {
@@ -436,8 +435,8 @@ function toast(msg, action, duration = action ? 12000 : 2600) {
     t.append(button);
   }
   t.classList.add("show");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(hide, duration);
+  clearTimeout(toastTimers.get(t));
+  toastTimers.set(t, setTimeout(hide, duration));
   return (value) => {
     if (!message.isConnected || !t.classList.contains("show") || message.textContent === value) return false;
     message.textContent = value;

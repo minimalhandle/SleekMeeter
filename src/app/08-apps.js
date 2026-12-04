@@ -47,7 +47,6 @@ function syncRouteInspector(apps) {
   select.value = choices.some(([exe]) => exe === selected) ? selected : "";
   if (apps.some((a) => a.exe === routeInspectTarget)) routeInspectTarget = "";
   if (!select.value) {
-    routeTraceGeneration++;
     showRouteTrace([]);
   }
 }
@@ -76,7 +75,7 @@ function paintRouteTrace() {
   const add = (text, warning = false) => rows.push({ text, warning });
   const chosen = settings.appRoutes?.[exe];
   const intended = assignmentInput(exe, chosen);
-  add(chosen ? `Saved destination → ${displayNameSafe(intended) || playbackName(chosen)}` : "Saved destination → Windows default",
+  add(chosen ? `Saved destination → ${playbackRouteName(chosen, intended)}` : "Saved destination → Windows default",
     assignmentDeviceChanged(intended, chosen));
   if (!app) {
     add("This app has no Windows audio session.");
@@ -93,7 +92,7 @@ function paintRouteTrace() {
   for (const id of ids) {
     const device = routeDevices.find((d) => samePlaybackDevice(d.id, id));
     const source = active.length ? "Playing through" : observed.length ? "Idle Windows session" : chosen ? "Saved app route" : "Possible Windows default";
-    add(`${source} → ${playbackName(id)}`, !device || !!(active.length && chosen && !samePlaybackDevice(id, chosen)));
+    add(`${source} → ${playbackRouteName(id)}`, !device || !!(active.length && chosen && !samePlaybackDevice(id, chosen)));
     if (!device) continue;
     const input = channelForDevice(device.id);
     if (!connected) { add("Voicemeeter is disconnected.", true); continue; }
@@ -126,7 +125,7 @@ async function refreshRouteTrace(force = false) {
   if (!force && Date.now() - routeTraceAt < 3000) { scheduleRouteTrace(); return; }
   if (routeTraceRequest) return routeTraceRequest;
   const generation = routeTraceGeneration;
-  routeTraceRequest = Promise.all([engine.appRouteDevices(), engine.appRouteDefaults()])
+  const request = Promise.all([engine.appRouteDevices(), engine.appRouteDefaults()])
     .then(([devices, defaults]) => {
       if (generation !== routeTraceGeneration || !appsDlg.open) return;
       if (JSON.stringify(devices || []) !== JSON.stringify(routeDevices)) {
@@ -142,8 +141,9 @@ async function refreshRouteTrace(force = false) {
     .catch((e) => {
       if (generation === routeTraceGeneration && appsDlg.open && !routeTraceAt) showRouteTrace([{ text: String(e), warning: true }]);
     })
-    .finally(() => { routeTraceRequest = null; });
-  return routeTraceRequest;
+    .finally(() => { if (routeTraceRequest === request) routeTraceRequest = null; });
+  routeTraceRequest = request;
+  return request;
 }
 $("#routeInspectApp").addEventListener("change", () => {
   routeInspectTarget = "";
@@ -157,14 +157,20 @@ $("#routeInspectRefresh").addEventListener("click", async () => {
 });
 appsDlg.addEventListener("close", () => {
   routeTraceGeneration++;
+  routeTraceRequest = null;
   routeInspectTarget = "";
   routeTraceAt = 0;
   clearTimeout(routeTracePaint);
   routeTracePaint = 0;
 });
 function appRouteOptions() {
+  const labels = new Map();
+  for (const input of strips()) {
+    const device = deviceForChannel(input);
+    if (device && !labels.has(device.id)) labels.set(device.id, displayName(input));
+  }
   return [{ id: "", label: "Windows default", name: "" },
-    ...routeDevices.map(({ id, name }) => ({ id, name, label: playbackName(id) }))];
+    ...routeDevices.map(({ id, name }) => ({ id, name, label: labels.get(id) || name }))];
 }
 function fillRoute(row, choices = appRouteOptions()) {
   const saved = settings.appRoutes?.[row.session.exe] || "";
@@ -194,15 +200,15 @@ function makeAppRow(a) {
   el.className = "app-row";
   el.innerHTML = `<span class="app-name"><i class="live" aria-hidden="true"></i><span class="t"></span></span>`
     + `<input type="range" min="0" max="100" step="1"><output></output><button type="button" class="tog mute" aria-pressed="false">Mute</button>`
-    + `<select class="route" title="Which output this app plays to"></select>`;
+    + `<div class="app-route"><select class="route" title="Which output this app plays to"></select><small class="app-route-status" hidden></small></div>`;
   const row = { el, slider: $("input", el), out: $("output", el), mute: $(".mute", el), name: $(".t", el), live: $(".live", el), route: $(".route", el), pids: a.pids || [], lockUntil: 0, isMuted: false };
   row.route.setAttribute("aria-label", `${a.name} output`);
+  const notice = (message, action, duration) => toast(message, action, duration, $("#appRouteNotice"));
   row.route.addEventListener("change", async () => {
     const dev = row.route.value;
     const ch = channelForDevice(dev);
-    if (await applyAppAssignment(a.exe, dev, ch && inputReference(ch, dev))) {
-      toast(dev ? `${a.name} assigned to ${playbackName(dev)}` : `${a.name} set to the Windows default`);
-    } else { fillRoute(row); }
+    await moveAppAssignment(row.session, dev, ch && inputReference(ch, dev), dev ? playbackName(dev) : "Windows default", notice);
+    fillRoute(row);
   });
   row.slider.setAttribute("aria-label", `${a.name} volume`);
   row.slider.addEventListener("input", () => {
@@ -231,6 +237,12 @@ function updateAppRow(row, a) {
   row.route.disabled = !row.pids.length;
   row.live.classList.toggle("on", !!a.active);
   row.live.title = a.active ? "Playing sound" : "Not playing right now";
+  const status = $(".app-route-status", row.el), saved = settings.appRoutes?.[a.exe];
+  const playing = saved ? appAssignmentStatus(saved, a) : null;
+  const label = playing?.elsewhere.length
+    ? `${playing.confirmed ? "Also playing through" : "Playing through"} ${playing.elsewhere.join(", ")}` : "";
+  if (status.textContent !== label) status.textContent = label;
+  status.hidden = !label;
   if (Date.now() < row.lockUntil || document.activeElement === row.slider) return;
   row.slider.value = a.volume;
   row.out.textContent = a.volume + "%";
@@ -285,7 +297,10 @@ function openAppVolumes(tab = "volumes", destination = "", inspectExe = "") {
   clearInterval(appsTimer);
   appsTimer = setInterval(refreshApps, 1000);
 }
-appsDlg.addEventListener("close", () => { clearInterval(appsTimer); appsTimer = null; });
+appsDlg.addEventListener("close", () => {
+  clearInterval(appsTimer); appsTimer = null;
+  $("#appRouteNotice").classList.remove("show");
+});
 appsDlg.addEventListener("click", (e) => { if (e.target === appsDlg) appsDlg.close(); });
 
 
@@ -318,16 +333,33 @@ function deviceForChannel(ch) {
   const heard = adapterOf(dev);
   const sameName = dev.toLowerCase().replace(/\b(output|out)\b/, (part) => part === "out" ? "in" : "input");
   const letter = (n) => { const m = /cable[\s-]*([a-z])\b/i.exec(n || ""); return m ? m[1].toLowerCase() : ""; };
+  // MME can truncate the adapter text after 31 characters. Match the full pin name
+  // before falling back to a letter shared by multiple playback endpoints.
+  const byPrefix = !heard && dev.includes("(") && render.filter((d) => d.name.toLowerCase().startsWith(sameName));
   return render.find((d) => d.name.toLowerCase() === sameName)
+    || (byPrefix?.length === 1 && byPrefix[0])
     || (heard && render.find((d) => adapterOf(d.name) === heard))
     || (letter(dev) && render.find((d) => letter(d.name) === letter(dev)))
     || extension || null;
 }
 const samePlaybackDevice = (a, b) => (a || "").toLowerCase() === (b || "").toLowerCase();
-const channelForDevice = (id) => id && chans.find((c) => samePlaybackDevice(deviceForChannel(c)?.id, id)) || null;
+function sameCablePlaybackPins(a, b) {
+  const standard = (name) => name?.toLowerCase().replace(/^(cable(?:-[a-z])?) in 16ch(?= \()/, "$1 input");
+  return !!a && !!b && /^cable(?:-[a-z])? input \(vb-audio /i.test(standard(a.name)) && standard(a.name) === standard(b.name);
+}
+function channelForDevice(id) {
+  if (!id) return null;
+  const device = routeDevices.find((d) => samePlaybackDevice(d.id, id));
+  return chans.find((c) => samePlaybackDevice(deviceForChannel(c)?.id, id))
+    || chans.find((c) => sameCablePlaybackPins(deviceForChannel(c), device)) || null;
+}
 const displayNameSafe = (ch) => ch ? displayName(ch) : "";
 const playbackName = (id) => displayNameSafe(channelForDevice(id)) ||
   routeDevices.find((d) => samePlaybackDevice(d.id, id))?.name || "an unavailable device";
+function playbackRouteName(id, input = channelForDevice(id)) {
+  const device = routeDevices.find((d) => samePlaybackDevice(d.id, id));
+  return input && device ? `${displayName(input)} · ${device.name}` : displayNameSafe(input) || playbackName(id);
+}
 // Old sessions can linger on a device after an app moves. Prefer the currently active streams.
 const livePlaybackEndpoints = (app) => app?.activeEndpoints || (app?.active ? app.endpoints || [] : []);
 const playbackEndpoints = (app) => livePlaybackEndpoints(app).length ? livePlaybackEndpoints(app) : app?.endpoints || [];
@@ -343,7 +375,11 @@ function assignmentInput(exe, id) {
   }
   return channelForDevice(id);
 }
-const assignmentDeviceChanged = (ch, id) => !!(connected && ch?.data && id && !samePlaybackDevice(deviceForChannel(ch)?.id, id));
+function assignmentDeviceChanged(ch, id) {
+  if (!connected || !ch?.data || !id) return false;
+  const device = deviceForChannel(ch);
+  return !samePlaybackDevice(device?.id, id) && !sameCablePlaybackPins(device, routeDevices.find((d) => samePlaybackDevice(d.id, id)));
+}
 function rememberAssignmentInputs() {
   if (!connected) return;
   const inputs = settings.appRouteInputs || (settings.appRouteInputs = {});
@@ -373,11 +409,12 @@ async function routeHeldByWindows(pids, id) {
 // Windows holds the route but the app hasn't moved: switch Windows' output away and back so an
 // app that follows the default reopens its sound, landing on its route. Resolves to the
 // app's status afterwards, or null when nothing could be tried.
-async function nudgeOntoRoute(exe, id) {
+async function nudgeOntoRoute(exe, id, stillCurrent = () => true) {
   if (!await engine.appRouteNudge()) return null;
   let status = null;
   for (const delay of [400, 600, 1000]) {
     await new Promise((resolve) => setTimeout(resolve, delay));
+    if (!stillCurrent()) return null;
     const session = (await engine.appVolumes().catch(() => [])).find((a) => a.exe === exe);
     status = appAssignmentStatus(id, session);
     if (status.confirmed && !status.elsewhere.length) break;
@@ -449,7 +486,7 @@ function paintAppAssignments() {
     return item;
   }));
 }
-async function applyAppAssignment(exe, id, input) {
+async function applyAppAssignment(exe, id, input, onError = fail) {
   if (appAssignmentChanges.has(exe)) return false;
   appAssignmentChanges.add(exe);
   try {
@@ -468,7 +505,7 @@ async function applyAppAssignment(exe, id, input) {
     paintAppAssignments(); paintTray(); paintStripApps(); scheduleRouteTrace();
     if (appsDlg.open) refreshApps();
     return true;
-  } catch (e) { fail(e); return false; }
+  } catch (e) { onError(e); return false; }
   finally { appAssignmentChanges.delete(exe); }
 }
 async function saveAssignment(exe, destination) {
@@ -499,41 +536,48 @@ async function moveInputAssignments(ch) {
 
 let dropSequence = 0;
 async function dropAppAssignment(app, ch) {
-  const { exe, name } = app;
-  if (appAssignmentChanges.has(exe)) return;
   const device = ch && deviceForChannel(ch);
   if (ch && !device) { toast(whyNot(ch)); return; }
   const id = device?.id || "";
-  const input = ch && inputReference(ch, id);
+  return moveAppAssignment(app, id, ch && inputReference(ch, id), ch ? displayName(ch) : "Windows default");
+}
+async function moveAppAssignment(app, id, input, target, notice = toast) {
+  const { exe, name } = app;
+  if (appAssignmentChanges.has(exe)) return;
   const previous = settings.appRoutes?.[exe] || "";
   const previousInput = settings.appRouteInputs?.[exe];
   const changed = !samePlaybackDevice(id, previous) || (input && previousInput && input.strip !== previousInput.strip);
   const sequence = ++dropSequence;
-  const target = ch ? displayName(ch) : "Windows default";
-  toast(`Moving ${name} to ${target}…`);
-  if (!await applyAppAssignment(exe, id, input) || sequence !== dropSequence) return;
+  const stillCurrent = () => sequence === dropSequence && !appAssignmentChanges.has(exe) && samePlaybackDevice(settings.appRoutes?.[exe], id);
+  const onError = (e) => {
+    const message = String(e?.message || e);
+    notice(message, null, 7000);
+    engine.log("warn", message).catch(() => {});
+  };
+  notice(`Moving ${name} to ${target}…`);
+  if (!await applyAppAssignment(exe, id, input, onError) || sequence !== dropSequence) return;
   const action = changed && { label: "Undo", run: async () => {
     const current = settings.appRouteInputs?.[exe];
     if (!samePlaybackDevice(settings.appRoutes?.[exe], id) || current?.strip !== input?.strip) {
-      toast(`${name}’s assignment has changed again.`);
+      notice(`${name}’s assignment has changed again.`);
       return;
     }
-    if (await applyAppAssignment(exe, previous, previousInput)) toast(`Restored ${name}’s previous assignment.`);
+    if (await applyAppAssignment(exe, previous, previousInput, onError)) notice(`Restored ${name}’s previous assignment.`);
   } };
   if (!id) {
-    toast(settings.appRoutes?.[exe] === "" ? `${name}: Windows default saved · waiting for audio` : `${name} set to Windows default`, action);
+    notice(settings.appRoutes?.[exe] === "" ? `${name}: Windows default saved · waiting for audio` : `${name} set to Windows default`, action);
     return;
   }
   const waiting = `${name}: Saved to ${target} · waiting for audio`;
-  const update = toast(`${name}: Checking playback through ${target}…`, action, action ? 12000 : 7000);
+  const update = notice(`${name}: Checking playback through ${target}…`, action, action ? 12000 : 7000);
   const delays = [0, 450, 650, 900, 1100];
   for (const [attempt, delay] of delays.entries()) {
     const lastAttempt = attempt === delays.length - 1;
     if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
-    if (sequence !== dropSequence || !samePlaybackDevice(settings.appRoutes?.[exe], id)) return;
+    if (!stillCurrent()) return;
     try {
       const session = (await engine.appVolumes()).find((a) => a.exe === exe);
-      if (sequence !== dropSequence || !samePlaybackDevice(settings.appRoutes?.[exe], id)) return;
+      if (!stillCurrent()) return;
       const { live, confirmed, elsewhere } = appAssignmentStatus(id, session);
       if (!live.length) update(waiting);
       else if (confirmed) {
@@ -541,15 +585,15 @@ async function dropAppAssignment(app, ch) {
         if (!elsewhere.length) return;
       } else if (attempt >= 1 && await routeHeldByWindows(session?.pids, id)) {
         // Windows switched apps that take part in its stream switching by now; this one didn't.
-        if (sequence !== dropSequence) return;
+        if (!stillCurrent()) return;
         update(`${name}: Moving its sound to ${target}…`);
         let after;
-        try { after = await nudgeOntoRoute(exe, id); }
+        try { after = await nudgeOntoRoute(exe, id, stillCurrent); }
         catch (e) {
-          if (sequence !== dropSequence || !update(`${name}: Saved to ${target} · ${e}`)) toast(String(e), null, 7000);
+          if (stillCurrent() && !update(`${name}: Saved to ${target} · ${e}`)) notice(String(e), null, 7000);
           return;
         }
-        if (sequence !== dropSequence) return;
+        if (!stillCurrent()) return;
         update(after?.confirmed ? `${name}: Playing through ${target}${after.elsewhere.length ? ` · also on ${after.elsewhere.join(", ")}` : ""}`
           : `${name}: Saved to ${target} · restart ${name} to move it (still playing on ${(after?.elsewhere.length ? after.elsewhere : elsewhere).join(", ")})`);
         return;
@@ -557,7 +601,7 @@ async function dropAppAssignment(app, ch) {
         update(`${name}: Saved to ${target} · still playing on ${elsewhere.join(", ")}`);
       }
     } catch (_) {
-      if (lastAttempt) update(`${name}: Saved to ${target} · could not verify playback`);
+      if (lastAttempt && stillCurrent()) update(`${name}: Saved to ${target} · could not verify playback`);
     }
   }
 }

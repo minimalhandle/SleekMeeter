@@ -237,9 +237,70 @@ async function syncDisplayOptions() {
 }
 $("#setOverlayScreen").addEventListener("change", (e) => { settings.overlayScreen = e.target.value; saveSettings(); });
 $("#setBalanceButton").addEventListener("change", (e) => { settings.balanceButton = e.target.value; saveSettings(); paintBalanceButton(); });
-$("#setPanelLayout").addEventListener("change", (e) => { settings.panelLayout = e.target.value; saveSettings(); });
-$("#setPanelScale").addEventListener("change", (e) => { settings.panelScale = +e.target.value; saveSettings(); });
-$("#setPanelOpacity").addEventListener("change", (e) => { settings.panelOpacity = +e.target.value; saveSettings(); });
+$("#setPanelLayout").addEventListener("change", (e) => { settings.panelLayout = e.target.value; paintPanelSetup(); saveSettings(); });
+$("#setPanelScale").addEventListener("change", (e) => { settings.panelScale = +e.target.value; paintPanelSetup(); saveSettings(); });
+$("#setPanelOpacity").addEventListener("change", (e) => { settings.panelOpacity = +e.target.value; paintPanelSetup(); saveSettings(); });
+
+let panelChecklistKey = "", panelPreviewKey = "";
+function paintPanelSetup() {
+  if (!settingsShowing("setPanelLayout")) return;
+  const order = ["strip", "bus"].map(kind =>
+    orderList(kind).map(i => chans.find(ch => ch.kind === kind && ch.i === i)).filter(Boolean));
+  const checklistKey = JSON.stringify(order.map(group => group.map(ch => [ch.key, displayName(ch), look(ch).hidden])));
+  const choices = $("#panelChannelChoices");
+  if (checklistKey !== panelChecklistKey) {
+    panelChecklistKey = checklistKey;
+    choices.replaceChildren(...order.map((group, i) => {
+      const list = document.createElement("div");
+      list.append(Object.assign(document.createElement("strong"), { textContent: i === 0 ? "Inputs" : "Outputs" }));
+      for (const ch of group) {
+        const label = document.createElement("label");
+        const box = Object.assign(document.createElement("input"), { type: "checkbox", value: ch.key });
+        box.disabled = look(ch).hidden;
+        if (box.disabled) label.title = "Hidden in the mixer";
+        label.append(box, document.createTextNode(displayName(ch)));
+        list.append(label);
+      }
+      return list;
+    }));
+  }
+  for (const box of choices.querySelectorAll("input")) {
+    const ch = chans.find(c => c.key === box.value);
+    box.checked = !box.disabled && look(ch).panel;
+  }
+  const visible = order.flat().filter(ch => !look(ch).hidden && look(ch).panel);
+  const preview = $("#panelPreview");
+  const key = JSON.stringify([settings.panelLayout, settings.panelScale, settings.panelOpacity, settings.panelIcons,
+    settings.panelMeters, settings.panelMute, visible.map(ch => [ch.key, displayName(ch), look(ch).icon, look(ch).color])]);
+  if (key === panelPreviewKey) return;
+  panelPreviewKey = key;
+  preview.classList.toggle("columns", settings.panelLayout === "columns");
+  preview.style.zoom = String((+settings.panelScale || 100) / 100);
+  preview.style.opacity = String((+settings.panelOpacity || 100) / 100);
+  $("#panelPreviewEmpty").hidden = !!visible.length;
+  preview.replaceChildren(...visible.map(ch => {
+    const row = Object.assign(document.createElement("div"), { className: "panel-preview-channel", title: displayName(ch) });
+    const style = look(ch);
+    row.dataset.color = style.color;
+    if (settings.panelIcons !== false) {
+      const icon = document.createElement("span");
+      icon.innerHTML = svg(style.icon, 14);
+      icon.setAttribute("aria-hidden", "true");
+      row.append(icon);
+    }
+    row.append(Object.assign(document.createElement("span"), { className: "panel-preview-name", textContent: displayName(ch) }));
+    const fader = Object.assign(document.createElement("span"), { className: "panel-preview-fader" });
+    fader.classList.toggle("with-meter", settings.panelMeters !== false);
+    fader.setAttribute("aria-hidden", "true");
+    row.append(fader);
+    if (settings.panelMute !== false) row.append(Object.assign(document.createElement("span"), { className: "panel-preview-mute", textContent: "Mute" }));
+    return row;
+  }));
+}
+$("#panelChannelChoices").addEventListener("change", (e) => {
+  const ch = chans.find(c => c.key === e.target.value);
+  if (ch) setLook(ch, { panel: e.target.checked });
+});
 const CHECKS = {
   setStartWithWindows: "startWithWindows", setStartInTray: "startInTray",
   setLaunchVoicemeeter: "launchVoicemeeter", setHideVoicemeeter: "hideVoicemeeter", setOsdOn: "osdOn", setOverlay: "overlay",
@@ -253,6 +314,7 @@ for (const [id, key] of Object.entries(CHECKS)) {
   $("#" + id).addEventListener("change", (e) => {
     settings[key] = e.target.checked;
     syncChecks();
+    paintPanelSetup();
     saveSettings();
     if (key === "showExtraBuses") applyExtraBuses();
     if (key === "hideSoloMono") applySoloMono();
@@ -384,6 +446,7 @@ const settingsCategories = [
 const settingsSearch = $("#settingsSearch"), settingsContent = $("#settingsContent");
 const settingsCards = [...settingsContent.querySelectorAll("[data-settings-category]")].map((el) => ({
   el, detail: el.querySelector(":scope > details"),
+  name: el.querySelector("h3")?.textContent,
   text: `${el.dataset.settingsKeywords || ""} ${el.textContent}`.toLowerCase().replace(/\s+/g, " "),
 }));
 const settingsOpenFolds = new Map();
@@ -414,6 +477,7 @@ function renderSettingsCategory() {
     else b.removeAttribute("aria-current");
   });
   settingsContent.scrollTop = 0;
+  paintPanelSetup();
   if (!settingsShowing("micFxFold")) stopListening();
 }
 function settingsShowing(id) { return settingsDlg.open && !$(`#${id}`).closest("section")?.classList.contains("settings-filtered"); }
@@ -451,6 +515,7 @@ function openSettings(category = settingsCategory) {
   renderBackups();
   selectSettingsCategory(category);
   if (!settingsDlg.open) settingsDlg.showModal();
+  paintPanelSetup();
   syncMidi();
   syncExtras();
 }

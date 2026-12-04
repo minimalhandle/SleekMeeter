@@ -1,6 +1,6 @@
-# Sleekmeeter 0.22.0-beta.6-dev — local test build
+# Sleekmeeter local test build
 
-This build fixes drag-and-drop routing for Discord voice and other communications audio.
+See the changelog in the source repository for the changes in this build.
 
 ## Run safely alongside your normal installation
 
@@ -8,12 +8,14 @@ Quit the normal Sleekmeeter from its tray menu first (closing its window leaves 
 Run Sleekmeeter.exe from this folder. Beta settings and scenes stay in this folder;
 your normal installation's settings are separate. Both copies control the same
 Voicemeeter, so audio changes still affect your current Voicemeeter setup.
-This build's version ends in -dev (0.22.0-beta.6-dev) so it isn't mistaken for
-an official release. Automatic update checks are on, and the updater offers the
-published version as newer, so you can move this copy onto it once it's out.
+This build's version ends in `-dev`. The updater can offer the corresponding
+published version when it becomes available.
 
 ## What to try
 
+- **VB-Cable routes.** Assign Spotify to the Music input and open **Apps → Audio Flow**. Check that
+  the regular **CABLE-A Input** is shown when Music listens to the regular Cable A output.
+  Explicit assignments to **CABLE-A In 16ch** can still be selected in **Apps → Volumes**.
 - **Discord voice routing.** With Discord's output on **Windows Default**, drag Discord from the
   Apps tray to its mixer input during a call. Check the input meter or **Apps → Audio Flow**
   to verify that the voice stream moved to the selected input.
@@ -67,4 +69,4 @@ dial press-on-release, the key artwork at real size and Discord/OBS states need 
 To return to the normal version, quit this beta and start your installed Sleekmeeter;
 restore a Voicemeeter backup if you want to undo mixer changes.
 
-Build from source again with npm run package:dev (output in dist\dev).
+Build from source again with npm run package:dev (output in dist\release).

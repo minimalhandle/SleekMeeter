@@ -30,13 +30,7 @@ jobs:
         working-directory: src-tauri
       - name: Plugin and UI tests
         run: npm test
-      - name: Package portable folder
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force dist/Sleekmeeter | Out-Null
-          Copy-Item src-tauri/target/release/sleekmeeter.exe dist/Sleekmeeter/Sleekmeeter.exe
-          Copy-Item README.md dist/Sleekmeeter/README.md
       - uses: actions/upload-artifact@v4
         with:
           name: Sleekmeeter-portable
-          path: dist/Sleekmeeter/
+          path: dist/release/Sleekmeeter/

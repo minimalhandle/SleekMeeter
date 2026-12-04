@@ -491,7 +491,8 @@
       </button>
     </form>
     <ul class="health-list" id="healthList"></ul>
-    <div class="btn-row"><button class="btn" id="healthAgain" type="button">Check again</button><button class="btn" id="healthEvents" type="button">Audio Event History…</button><button class="btn" id="healthCutOut" type="button">My sound just cut out…</button></div>
+    <div class="btn-row"><button class="btn" id="healthAgain" type="button">Check again</button><button class="btn" id="healthEvents" type="button">Audio Event History…</button><button class="btn" id="healthCutOut" type="button">My sound just cut out…</button><button class="btn" id="healthCopyReport" type="button">Copy audio report</button></div>
+    <p class="hint" id="healthReportStatus" role="status"></p>
   </dialog>
 
   <dialog class="dlg health-dlg perf-dlg" id="perfDlg" aria-labelledby="perfTitle">
@@ -738,6 +739,7 @@
         <p class="hint">Change an app’s Windows volume, mute it, or choose where it plays.</p>
         <button class="btn" type="button" id="appsTrayToggle" aria-pressed="false">Show apps tray</button>
       </div>
+      <div class="toast" id="appRouteNotice" role="status" aria-live="polite"></div>
       <div class="app-vols" id="appVolList"></div>
       <p class="hint empty-note" id="appVolEmpty" hidden>Nothing is playing sound right now. Apps show up here once they make a sound.</p>
     </section>
@@ -1372,7 +1374,14 @@
         <label class="check"><input type="checkbox" id="setPanelMute"><span>Show mute buttons in the panel</span></label>
         <label class="check"><input type="checkbox" id="setPanelRestore"><span>Reopen the panel on startup if it was open when Sleekmeeter quit</span></label>
         <label class="check"><input type="checkbox" id="setPanelDiscord"><span>Show who’s talking in Discord in the panel</span></label>
-        <p class="hint">Choose which channels the panel shows in each channel's settings (click its icon).</p>
+        <fieldset class="panel-channel-settings">
+          <legend>Channels in the tray volume panel</legend>
+          <div id="panelChannelChoices"></div>
+        </fieldset>
+        <div class="panel-preview-frame" role="group" aria-label="Tray volume panel preview">
+          <div id="panelPreview"></div>
+          <p class="hint" id="panelPreviewEmpty" hidden>No channels selected.</p>
+        </div>
         <label class="check"><input type="checkbox" id="setPanelDocked"><span>Snap the panel to the corner next to the clock, flush with the taskbar. Turn this off to drag it wherever you like; it remembers where you leave it</span></label>
       </section>
       <section data-settings-category="appearance" data-settings-keywords="channel buttons arrangement order lock reset focused simple device names a4 a5 extra outputs solo mono game chat balance button">

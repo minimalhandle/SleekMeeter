@@ -1,5 +1,6 @@
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+. (Join-Path (Split-Path $PSScriptRoot -Parent) 'scripts\file-hash.ps1')
 
 # Zip entries use forward slashes and keep the source folder as the top level.
 # The package is reproducible: entries in a fixed (ordinal) order, each with the same fixed
@@ -28,7 +29,7 @@ function New-Package($source, $destination) {
         $zip.Dispose()
     }
     if ((Test-Path -LiteralPath $destination) -and
-        (Get-FileHash -LiteralPath $temporary).Hash -eq (Get-FileHash -LiteralPath $destination).Hash) {
+        (Get-SleekmeeterSha256 $temporary) -eq (Get-SleekmeeterSha256 $destination)) {
         Remove-Item -LiteralPath $temporary -Force
         return
     }

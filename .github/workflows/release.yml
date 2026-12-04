@@ -93,7 +93,11 @@ jobs:
       - name: Collect the release files
         shell: pwsh
         run: |
-          $files = @(Get-ChildItem dist/release -File) + (Get-Item streamdeck/Sleekmeeter-Studio.streamDeckPlugin)
+          $ver = $env:VERSION
+          $files = @(Get-Item -LiteralPath "dist/release/Sleekmeeter-$ver-setup.exe", "dist/release/Sleekmeeter-$ver-portable.zip", 'streamdeck/Sleekmeeter-Studio.streamDeckPlugin' -ErrorAction Stop)
+          if ($ver -notmatch '-' -or $ver -match '^\d+\.\d+\.\d+-\d+$') {
+            $files += Get-Item -LiteralPath "dist/release/Sleekmeeter-$ver.msi" -ErrorAction Stop
+          }
           # The icon pack rarely changes; full releases carry it, as before.
           if ($env:TEST_VERSION -ne 'true') { $files += Get-Item streamdeck/Sleekmeeter-Studio-Icons.streamDeckIconPack }
           $out = New-Item -ItemType Directory -Force release

@@ -140,11 +140,35 @@ try {
   assert(await run(`[...${discordRoute}.options].some(o => o.text === 'Speakers (Realtek USB Audio)')`));
   await run(`${discordRoute}.value = 'local-cable-a-16ch'; ${discordRoute}.dispatchEvent(new Event('change'))`);
   await waitFor(`settings.appRoutes?.['discord.exe'] === 'local-cable-a-16ch' && !appAssignmentChanges.has('discord.exe')`, 'Choosing Music saves the Windows endpoint');
+  await waitFor(`document.querySelector('#appRouteNotice.show')?.textContent.includes('Playing through Music')`, 'The dropdown verifies playback inside the dialog');
   assert.equal(await run(`${discordRoute}.selectedOptions[0].text`), 'Music');
   assert.match(await run(`${discordRoute}.title`), /CABLE-A In 16ch/);
   await run(`engine.setString(strips().find(c => displayName(c) === 'Music').prefix + '.Label', 'Media')`);
   await waitFor(`${discordRoute}.selectedOptions[0].text === 'Media'`, 'Apps updates when a channel is renamed');
   assert.equal(await run(`${discordRoute}.value`), 'local-cable-a-16ch');
+  await run(`(async () => {
+    engine.apps.find(a => a.exe === 'discord.exe').activeEndpoints = [deviceForChannel(virtualStrips()[1]).id];
+    await refreshApps();
+  })()`);
+  await waitFor(`${discordRoute}.closest('.app-route').textContent.includes('Playing through Discord')`, 'The row shows playback on a different device');
+  assert.equal(await run(`${discordRoute}.selectedOptions[0].text`), 'Media');
+  await run(`document.querySelector('#appRouteNotice.show .toast-action').click()`);
+  await waitFor(`!settings.appRoutes?.['discord.exe'] && ${discordRoute}.value === ''`, 'Undo in the dialog restores the previous route');
+  await run(`(async () => {
+    const cable = strips().find(c => displayName(c) === 'Media');
+    const devices = [
+      { id: 'local-cable-a-line', name: 'CABLE-A In 16ch (VB-Audio Virtual Cable A)' },
+      { id: 'local-cable-a-speaker', name: 'CABLE-A Input (VB-Audio Virtual Cable A)' },
+    ];
+    const otherDevices = (await engine.appRouteDevices()).filter(d => !d.name.startsWith('CABLE-A '));
+    engine.appRouteDevices = async () => devices.concat(otherDevices);
+    await engine.setString(cable.prefix + '.device.mme', 'CABLE-A Output (VB-Audio Virtua');
+    openAppVolumes();
+  })()`);
+  await waitFor(`deviceForChannel(strips().find(c => displayName(c) === 'Media'))?.id === 'local-cable-a-speaker'`, 'Truncated MME name resolves the regular cable endpoint');
+  assert.equal(await run(`displayName(channelForDevice('local-cable-a-line'))`), 'Media');
+  assert.equal(await run(`assignmentDeviceChanged(channelForDevice('local-cable-a-line'), 'local-cable-a-line')`), false);
+  assert.match(await run(`playbackRouteName('local-cable-a-line')`), /Media · CABLE-A In 16ch/);
   await run(`(async () => {
     const cable = strips().find(c => displayName(c) === 'Media');
     await engine.setString(cable.prefix + '.device.wdm', 'CABLE-A Output (VB-Audio Cable A)');
@@ -241,6 +265,26 @@ try {
   assert.match(await run(`document.querySelector('#toast').textContent`), /restart Discord to move it \(still playing on Sounds\)/);
   await stuckDrop(false, "Couldn't put Windows' sound output back");
   assert.match(await run(`document.querySelector('#toast').textContent`), /Couldn't put Windows' sound output back/);
+
+  const undoneMove = await run(`(async () => {
+    const { appRouteSet: set, appRouteStored: stored, appRouteNudge: nudge } = engine;
+    const discord = engine.apps.find(a => a.exe === 'discord.exe');
+    const sounds = virtualStrips()[0], target = deviceForChannel(sounds).id;
+    const previous = settings.appRoutes[discord.exe];
+    discord.activeEndpoints = [previous];
+    let undo, nudges = 0;
+    engine.appRouteSet = async () => {};
+    engine.appRouteStored = async () => { await undo.run(); return [target]; };
+    engine.appRouteNudge = async () => { nudges++; return false; };
+    try {
+      await moveAppAssignment(discord, target, inputReference(sounds, target), 'Sounds', (_, action) => {
+        if (action) undo = action;
+        return () => true;
+      });
+      return { restored: settings.appRoutes[discord.exe] === previous, nudges };
+    } finally { Object.assign(engine, { appRouteSet: set, appRouteStored: stored, appRouteNudge: nudge }); }
+  })()`);
+  assert.deepEqual(undoneMove, { restored: true, nudges: 0 }, 'Undo during route verification skips the Windows output switch');
 
   await run(`(async () => {
     const guitar = strips().find(c => displayName(c) === 'Guitar');
