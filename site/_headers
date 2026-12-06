@@ -1,0 +1,10 @@
+# Cloudflare Pages response headers (copied into dist by build.mjs).
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+
+# File names don't change between versions, so pictures, fonts and video are cached for a day,
+# not for ever; the page, styles and scripts are checked on every visit.
+/assets/*
+  Cache-Control: public, max-age=86400

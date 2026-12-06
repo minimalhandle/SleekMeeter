@@ -27,6 +27,7 @@ await Promise.all([
   copy(path.join(currentSite, 'media', 'showcase-web.mp4'), 'assets/showcase.mp4'),
   copy(path.join(currentSite, 'media', 'showcase.webp'), 'assets/showcase.webp'),
   copy(path.join(repository, 'LICENSE'), 'LICENSE'),
+  copy(path.join(source, '_headers'), '_headers'), // Cloudflare Pages headers
   cp(path.join(repository, 'src'), path.join(output, 'demo'), { recursive: true }),
 ]);
 

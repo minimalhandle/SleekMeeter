@@ -14,6 +14,19 @@ Run from the repository root with Node.js 20 or newer.
 
 ## Deploying
 
-Done by hand: build, then upload the **contents** of `dist/` to `public_html` on the web host (FTP with explicit TLS), and purge Cloudflare's cache if the old page still shows. `/api/*` on the same domain is the user-count [usage Worker](../server/usage/README.md), deployed separately; it also serves the Live stats page.
+Cloudflare Pages builds and publishes the site by itself whenever a change to it reaches `main`. Each push also gets a preview address, and any earlier deploy can be rolled back from the dashboard.
+
+Set up once, in the Cloudflare dashboard under **Workers & Pages → Create → Pages → Connect to Git**:
+
+| Setting | Value |
+| --- | --- |
+| Repository | `minimalhandle/SleekMeeter`, production branch `main` |
+| Framework preset | None |
+| Root directory | `site` |
+| Build command | `node build.mjs` |
+| Build output directory | `dist` |
+| Build watch paths (Settings → Builds) | include `site/*`, `src/*` and `LICENSE`, so app-only commits don't rebuild the site |
+
+Then **Custom domains → Set up a custom domain → sleekmeeter.app** (and `www.sleekmeeter.app` if you use it). Cloudflare replaces the domain's DNS record for the old web host. `.node-version` picks Node 22, and `_headers` sets the response headers. `/api/*` on the same domain stays with the user-count [usage Worker](../server/usage/README.md), deployed separately with Wrangler; Worker routes take priority over Pages, so it also keeps serving the Live stats page.
 
 Keep the site in step with the README when features change, and keep the note that Sleekmeeter is independent of VB-Audio.
