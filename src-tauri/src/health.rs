@@ -17,13 +17,19 @@ fn voicemeeter_download(label: &str, detail: &str) -> Value {
 }
 
 const DAY_MS: u64 = 24 * 60 * 60 * 1000;
+/// Audio Event History titles (gpuload.rs) that mean NVIDIA's clean-up fell behind.
+const EVENTS_BEHIND: [&str; 3] = [
+    "NVIDIA mic clean-up falling behind",
+    "Noise removal moved to the CPU",
+    "NVIDIA echo removal paused",
+];
 
 /// "NVIDIA mic clean-up" in Check my setup, from the last day's "mic" events (newest first:
 /// when, title). Nothing when NVIDIA's clean-up isn't set up and hasn't fallen behind.
 fn mic_gpu_check(events: &[(u64, String)], nvidia: bool, now_ms: u64) -> Option<(&'static str, String)> {
     let behind: Vec<u64> = events
         .iter()
-        .filter(|(_, t)| t == "NVIDIA mic clean-up falling behind" || t == "Noise removal moved to the CPU")
+        .filter(|(_, t)| EVENTS_BEHIND.contains(&t.as_str()))
         .map(|(at, _)| *at)
         .collect();
     let Some(&last) = behind.first() else {
@@ -44,14 +50,16 @@ fn mic_gpu_check(events: &[(u64, String)], nvidia: bool, now_ms: u64) -> Option<
         2 => "twice".to_string(),
         n => format!("{n} times"),
     };
-    let moved = events.iter().any(|(_, t)| t == "Noise removal moved to the CPU");
+    let moved = events
+        .iter()
+        .any(|(_, t)| t == "Noise removal moved to the CPU" || t == "NVIDIA echo removal paused");
     Some((
         "warn",
         format!(
             "Fell behind {times} in the last 24 hours, most recently {ago}, because something (usually a game) was \
              using nearly all of your NVIDIA GPU. That can make your voice sound robotic or choppy{}. Cap the game's \
              frame rate, lower its graphics settings, or set Noise removal engine to CPU · RNNoise.",
-            if moved { "; noise removal moved to the CPU meanwhile" } else { "" }
+            if moved { "; Sleekmeeter eased off the GPU meanwhile" } else { "" }
         ),
     ))
 }
@@ -298,7 +306,7 @@ mod tests {
         assert_eq!(state, "warn");
         assert!(detail.contains("twice"), "{detail}");
         assert!(detail.contains("1 hour ago"), "{detail}");
-        assert!(!detail.contains("moved to the CPU"), "{detail}");
+        assert!(!detail.contains("eased off"), "{detail}");
     }
 
     #[test]
@@ -307,6 +315,6 @@ mod tests {
         let (state, detail) = mic_gpu_check(&events, false, NOW).unwrap();
         assert_eq!(state, "warn", "shown even after switching NVIDIA off");
         assert!(detail.contains("once") && detail.contains("3 minutes ago"), "{detail}");
-        assert!(detail.contains("moved to the CPU"), "{detail}");
+        assert!(detail.contains("eased off"), "{detail}");
     }
 }

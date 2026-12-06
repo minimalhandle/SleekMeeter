@@ -269,7 +269,7 @@ try {
   // NVIDIA's mic clean-up short of GPU: strip badge, toast, Settings option, Performance.
   const gpu = await run(`(async () => {
     const c = MF().chains[0];
-    const before = { on: c.on, engine: c.engine, effect: c.effect, fallback: MF().gpuFallback };
+    const before = { on: c.on, engine: c.engine, effect: c.effect, aec: c.aec, fallback: MF().gpuFallback };
     const ch = chans.find((x) => x.prefix === c.target);
     try {
       gpuWarned = false;
@@ -296,19 +296,21 @@ try {
       box.click();
       const saved = MF().gpuFallback;
       c.effect = 'dereverb'; syncMicFx();
-      const hiddenForRoomEcho = row.hidden;
-      c.engine = 'cpu'; c.effect = 'denoiser'; syncMicFx();
+      const shownForRoomEcho = !row.hidden;
+      c.engine = 'cpu'; c.effect = 'denoiser'; c.aec = true; syncMicFx();
+      const shownForEcho = !row.hidden;
+      c.aec = false; syncMicFx();
       const hiddenForCpu = row.hidden;
       settingsDlg.close();
 
       const p = { ...(await engine.perfStats()), nvidiaGpu: { watching: true, gpuPercent: 98, framesLastMinute: 6000, lateLastMinute: 240,
-        framesSinceStart: 9000, lateSinceStart: 300, cpuFallback: true, fallbacks: 1 } };
+        framesSinceStart: 9000, lateSinceStart: 300, cpuFallback: true, nvidiaPaused: true, fallbacks: 1 } };
       paintPerf(p);
-      return { busyQuiet, badge, title, toastText, toastedOnce, cleared, shown, onByDefault, saved, hiddenForRoomEcho, hiddenForCpu,
+      return { busyQuiet, badge, title, toastText, toastedOnce, cleared, shown, onByDefault, saved, shownForRoomEcho, shownForEcho, hiddenForCpu,
         performance: document.querySelector('#perfSummary').textContent, report: perfReport(p),
         filter: [...document.querySelectorAll('#audioEventFilter option')].some((o) => o.value === 'mic') };
     } finally {
-      Object.assign(c, { on: before.on, engine: before.engine, effect: before.effect });
+      Object.assign(c, { on: before.on, engine: before.engine, effect: before.effect, aec: before.aec });
       if (before.fallback === undefined) delete MF().gpuFallback; else MF().gpuFallback = before.fallback;
     }
   })()`);
@@ -321,11 +323,13 @@ try {
   assert.equal(gpu.shown, true, 'The CPU fallback option shows for NVIDIA noise removal');
   assert.equal(gpu.onByDefault, true);
   assert.equal(gpu.saved, false);
-  assert.equal(gpu.hiddenForRoomEcho, true);
+  assert.equal(gpu.shownForRoomEcho, true, 'Room echo removal can pause too');
+  assert.equal(gpu.shownForEcho, true, 'Speaker echo removal can pause too');
   assert.equal(gpu.hiddenForCpu, true);
   assert.match(gpu.performance, /NVIDIA GPU use98 %/);
   assert.match(gpu.performance, /240 of 6000 in the last minute · 300 since start · moved to the CPU 1 time/);
-  assert.match(gpu.performance, /On the CPU for now/);
+  assert.match(gpu.performance, /Easing off the GPUNoise removal on the CPU, echo removal paused/);
+  assert.match(gpu.report, /easing off the GPU: noise removal on the CPU, echo removal paused/);
   assert.match(gpu.report, /NVIDIA GPU use 98 %, late clean-up frames: 240 of 6000/);
   assert.equal(gpu.filter, true);
   console.log('ok - GPU too busy for NVIDIA clean-up: badge, toast once, CPU fallback option, Performance');

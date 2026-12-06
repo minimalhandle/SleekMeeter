@@ -91,8 +91,8 @@ function paintInputWarnings(st) {
   const gpu = [...warnings.entries()].find(([, w]) => st.chains?.[w.id]?.gpuWarning);
   if (gpu && !gpuWarned) {
     const ch = chans.find((x) => x.prefix === gpu[0]);
-    toast(st.chains[gpu[1].id].gpuWarning.includes("moved to CPU")
-      ? "Your NVIDIA GPU is too busy, so noise removal moved to the CPU for now"
+    toast(st.chains[gpu[1].id].gpuWarning.includes("easing off")
+      ? "Your NVIDIA GPU is too busy, so Sleekmeeter is easing off it for now"
       : "Your NVIDIA GPU is too busy for mic clean-up. Your voice may sound robotic",
       ch ? { label: "Details", run: () => openInputEffects(ch, gpu[1].id) } : null, 10000);
   }
@@ -478,6 +478,12 @@ $("#micFxRemoveMic").addEventListener("click", () => {
   syncMicFx();
 });
 
+// Easing off the GPU applies to any mic using NVIDIA: noise or room echo removal, or speaker
+// echo removal.
+function syncGpuFallbackRow() {
+  const c = CH();
+  $("#micFxGpuFallbackRow").hidden = !!c.stereo || !((c.on && c.engine !== "cpu") || c.aec);
+}
 function syncMicFx() {
   const m = MF(), c = CH();
   renderMicTabs();
@@ -515,8 +521,7 @@ function syncMicFx() {
   $("#micFxEngine").value = cpu ? "cpu" : "nvidia";
   $("#micFxEngineRow").hidden = !!c.stereo;
   $("#micFxGpuHint").hidden = !!c.stereo || cpu;
-  // Room echo removal on its own has no CPU version to move to.
-  $("#micFxGpuFallbackRow").hidden = !!c.stereo || cpu || !c.on || c.effect === "dereverb";
+  syncGpuFallbackRow();
   $("#micFxGpuFallback").checked = MF().gpuFallback !== false;
   $("#micFxOnText").textContent = cpu ? "Remove background noise with CPU RNNoise (48 kHz, no GPU required)" : "Remove background noise with NVIDIA RTX";
   $("#micFxEffect").closest(".field").hidden = cpu;
@@ -579,7 +584,6 @@ $("#micFxTarget").addEventListener("change", (e) => {
 });
 $("#micFxEffect").addEventListener("change", (e) => {
   CH().effect = e.target.value;
-  $("#micFxGpuFallbackRow").hidden = !!CH().stereo || CH().engine === "cpu" || !CH().on || CH().effect === "dereverb";
   saveSettings(); setTimeout(refreshMicFx, 800);
 });
 

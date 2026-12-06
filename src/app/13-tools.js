@@ -202,7 +202,7 @@ function paintPerf(p) {
   const gpu = p.nvidiaGpu;
   if (gpu?.watching && gpu.gpuPercent != null) cell("NVIDIA GPU use", `${gpu.gpuPercent} %`);
   if (gpu?.framesSinceStart) cell("Late NVIDIA clean-up frames", perfLate(gpu));
-  if (gpu?.cpuFallback) cell("Noise removal", "On the CPU for now (GPU too busy)");
+  if (gpu?.cpuFallback) cell("Easing off the GPU", gpu.nvidiaPaused ? "Noise removal on the CPU, echo removal paused" : "Noise removal on the CPU for now");
   cell("Meter updates", meter ? `${Math.round(meter.perSecond)} a second` : "–");
   cell("App session lookups", appDiscovery ? `${perfRate(appDiscovery.perSecond)}/s · ${appDiscovery.total.all.count} since start` : "No lookups yet");
   cell("Running for", perfUptime(p.uptimeSecs || 0));
@@ -231,7 +231,7 @@ function perfReport(p) {
     `CPU ${p.cpuPercent == null ? "?" : p.cpuPercent.toFixed(1) + " %"}, memory ${p.memoryMb == null ? "?" : Math.round(p.memoryMb) + " MB"}${p.nvidiaHelperMb != null ? `, NVIDIA clean-up helper ${Math.round(p.nvidiaHelperMb)} MB` : ""}`];
   const gpu = p.nvidiaGpu;
   if (gpu?.watching || gpu?.framesSinceStart) {
-    lines.push(`NVIDIA GPU use ${gpu.gpuPercent == null ? "?" : gpu.gpuPercent + " %"}, late clean-up frames: ${perfLate(gpu)}${gpu.cpuFallback ? ", noise removal on the CPU for now" : ""}`);
+    lines.push(`NVIDIA GPU use ${gpu.gpuPercent == null ? "?" : gpu.gpuPercent + " %"}, late clean-up frames: ${perfLate(gpu)}${gpu.cpuFallback ? (gpu.nvidiaPaused ? ", easing off the GPU: noise removal on the CPU, echo removal paused" : ", easing off the GPU: noise removal on the CPU") : ""}`);
   }
   for (const l of p.loops || []) {
     lines.push(`${l.name}: ${perfRate(l.perSecond)}/s, ${l.total.all.count} since start, budget ${l.budgetMs} ms, slow ${l.slow.now} now / ${l.slow.all} total, avg ${perfMs(l.total.now.avgMs)}, max ${perfMs(l.total.all.maxMs)}`);

@@ -48,10 +48,16 @@ const OVERLAY_EVERY: Duration = Duration::from_secs(120);
 static FRAMES: AtomicU32 = AtomicU32::new(0);
 static LATE: AtomicU32 = AtomicU32::new(0);
 static ACTIVE: AtomicBool = AtomicBool::new(false);
-/// The user lets noise removal move to the CPU, and a mic could (micfx.rs sets this).
+/// The user lets Sleekmeeter ease off the GPU, and a mic uses NVIDIA (micfx.rs sets this).
 static FALLBACK_ALLOWED: AtomicBool = AtomicBool::new(false);
-/// Noise removal should run on the CPU right now.
+/// A mic has NVIDIA noise removal that could move to the CPU (else easing off starts at step 2).
+static CAN_MOVE_NOISE: AtomicBool = AtomicBool::new(false);
+/// Easing off the GPU right now: step 1 moves noise removal to the CPU…
 static FALLBACK: AtomicBool = AtomicBool::new(false);
+/// …step 2, if frames are still late after that, also pauses NVIDIA's other effects (speaker
+/// echo and room echo removal, which have no CPU version). Late frames go out without them
+/// anyway; pausing them keeps the voice steady instead of jumping between the two.
+static PAUSE_NVIDIA: AtomicBool = AtomicBool::new(false);
 /// What to tell the user, and whether it is serious (frames late, or noise removal moved) rather
 /// than only a busy GPU, which many games cause all the time without the voice suffering.
 static WARNING: Mutex<(String, bool)> = Mutex::new((String::new(), false));
@@ -88,17 +94,26 @@ fn start_watcher() {
     });
 }
 
-/// Whether noise removal may move to the CPU (the setting is on and a mic could use it).
-pub fn allow_fallback(on: bool) {
+/// Whether Sleekmeeter may ease off the GPU (the setting is on and a mic uses NVIDIA), and
+/// whether a mic has NVIDIA noise removal that could move to the CPU.
+pub fn allow_fallback(on: bool, can_move_noise: bool) {
     FALLBACK_ALLOWED.store(on, Ordering::Release);
+    CAN_MOVE_NOISE.store(can_move_noise, Ordering::Release);
     if !on {
         FALLBACK.store(false, Ordering::Release);
+        PAUSE_NVIDIA.store(false, Ordering::Release);
     }
 }
 
 /// Noise removal should run on the CPU for now, because the GPU is too busy.
 pub fn cpu_fallback() -> bool {
     FALLBACK.load(Ordering::Acquire) && FALLBACK_ALLOWED.load(Ordering::Acquire)
+}
+
+/// NVIDIA's other effects (speaker echo and room echo removal) should pause for now, because
+/// the GPU is still too busy after noise removal moved (or there was none to move).
+pub fn pause_nvidia() -> bool {
+    PAUSE_NVIDIA.load(Ordering::Acquire) && cpu_fallback()
 }
 
 /// What to tell the user about the GPU being too busy, if anything.
@@ -123,6 +138,7 @@ pub fn perf() -> Value {
         "framesSinceStart": s.frames_total,
         "lateSinceStart": s.late_total,
         "cpuFallback": cpu_fallback(),
+        "nvidiaPaused": pause_nvidia(),
         "fallbacks": s.fallbacks,
     })
 }
@@ -166,9 +182,11 @@ struct State {
     dropping_until: Option<Instant>,
     busy_until: Option<Instant>,
     peak: u32,
-    /// Since when noise removal is on the CPU, and the GPU's calm seconds in a row since.
+    /// Since when Sleekmeeter is easing off the GPU, and the GPU's calm seconds in a row since.
     fallback_since: Option<Instant>,
     calm: u32,
+    /// 0: not easing off; 1: noise removal on the CPU; 2: NVIDIA's other effects paused too.
+    step: u8,
 }
 
 impl State {
@@ -205,22 +223,25 @@ impl State {
         }
     }
 
-    /// Whether noise removal should be on the CPU after this second.
-    fn fallback(&mut self, level: Level, util: Option<u32>, allowed: bool, now: Instant) -> bool {
+    /// How far to ease off the GPU after this second (0, 1 or 2: see `step`). Frames still
+    /// late after noise removal moved (or with no noise removal to move) take it to step 2.
+    fn fallback(&mut self, level: Level, util: Option<u32>, allowed: bool, can_move: bool, now: Instant) -> u8 {
         if !allowed {
             self.fallback_since = None;
-            return false;
+            self.step = 0;
+            return 0;
+        }
+        if level == Level::Dropping && self.step < 2 {
+            self.step = if self.step == 0 && can_move { 1 } else { 2 };
+            self.fallback_since = Some(now);
+            self.calm = 0;
+            // Late frames from before this step mustn't take the next one straight after.
+            self.bad.clear();
+            self.dropping_until = None;
+            return self.step;
         }
         let Some(since) = self.fallback_since else {
-            if level == Level::Dropping {
-                self.fallback_since = Some(now);
-                self.calm = 0;
-                // Late frames from before the move mustn't move it again straight after.
-                self.bad.clear();
-                self.dropping_until = None;
-                return true;
-            }
-            return false;
+            return 0;
         };
         self.calm = match util {
             Some(u) if u < CALM_PERCENT => self.calm + 1,
@@ -231,11 +252,13 @@ impl State {
             && (self.calm >= CALM_SECONDS || (util.is_none() && held >= FALLBACK_BLIND));
         if back {
             self.fallback_since = None;
+            self.step = 0;
         }
-        !back
+        self.step
     }
 
     fn text(&self, level: Level, fallback: bool, util: Option<u32>, now: Instant) -> String {
+        // What eased off is said per mic by micfx.rs, which knows its effects.
         let gpu = match util.filter(|u| *u >= BUSY_PERCENT) {
             Some(u) => format!("Your NVIDIA GPU is at {u}% use"),
             None if self.busy_until.is_some_and(|t| now < t) => {
@@ -245,8 +268,8 @@ impl State {
         };
         if fallback {
             format!(
-                "Your NVIDIA GPU is too busy, so noise removal has moved to CPU · RNNoise for now and your \
-                 voice stays clear. It goes back to NVIDIA once the GPU has had room for {CALM_SECONDS} seconds."
+                "Your NVIDIA GPU is too busy, so Sleekmeeter is easing off it for now to keep your voice \
+                 clear. NVIDIA's clean-up comes back once the GPU has had room for {CALM_SECONDS} seconds."
             )
         } else if level == Level::Dropping {
             format!(
@@ -285,12 +308,12 @@ fn watch() {
         log_info!("Mic clean-up: NVIDIA's GPU use isn't available; only late frames are watched");
     }
     let mut state = State::default();
-    let mut was = (Level::Fine, false);
+    let mut was = (Level::Fine, 0u8);
     let mut last_overlay = None;
     loop {
         if !ACTIVE.load(Ordering::Acquire) && !FALLBACK.load(Ordering::Acquire) {
             state = State::default();
-            was = (Level::Fine, false);
+            was = (Level::Fine, 0);
             *WARNING.locked() = (String::new(), false);
             STATS.locked().util = None;
             FRAMES.store(0, Ordering::Relaxed);
@@ -304,8 +327,16 @@ fn watch() {
         let util = nvml.as_ref().and_then(|n| n.busiest());
         let now = Instant::now();
         let level = state.second(frames, late, util, now);
-        let fallback = state.fallback(level, util, FALLBACK_ALLOWED.load(Ordering::Acquire), now);
+        let step = state.fallback(
+            level,
+            util,
+            FALLBACK_ALLOWED.load(Ordering::Acquire),
+            CAN_MOVE_NOISE.load(Ordering::Acquire),
+            now,
+        );
+        let fallback = step > 0;
         FALLBACK.store(fallback, Ordering::Release);
+        PAUSE_NVIDIA.store(step == 2, Ordering::Release);
         let w = state.text(level, fallback, util, now);
         {
             let mut s = STATS.locked();
@@ -316,12 +347,22 @@ fn watch() {
             s.frames_total += frames as u64;
             s.late_total += late as u64;
             s.util = util;
-            if fallback && !was.1 {
+            if fallback && was.1 == 0 {
                 s.fallbacks += 1;
             }
         }
         let gpu = util.map_or_else(|| "unknown".into(), |u| format!("{u}%"));
-        if fallback && !was.1 {
+        if step == 2 && was.1 != 2 {
+            log_warn!("Mic clean-up: GPU still too busy ({late} of {frames} frames late, GPU {gpu}); NVIDIA's echo removal paused");
+            // More important than whatever the overlay said a moment ago: say it now.
+            last_overlay = None;
+            announce(
+                "NVIDIA echo removal paused",
+                Some("GPU too busy: NVIDIA's echo removal paused"),
+                &format!("Frames were still coming back late (GPU use {gpu})"),
+                &mut last_overlay,
+            );
+        } else if step == 1 && was.1 == 0 {
             log_warn!("Mic clean-up: GPU too busy ({late} of {frames} frames late, GPU {gpu}); noise removal moved to the CPU");
             announce(
                 "Noise removal moved to the CPU",
@@ -329,10 +370,10 @@ fn watch() {
                 &format!("NVIDIA's clean-up was falling behind (GPU use {gpu})"),
                 &mut last_overlay,
             );
-        } else if !fallback && was.1 {
-            log_info!("Mic clean-up: the GPU has room again (GPU {gpu}); noise removal back on NVIDIA");
+        } else if !fallback && was.1 > 0 {
+            log_info!("Mic clean-up: the GPU has room again (GPU {gpu}); NVIDIA's clean-up back on");
             announce(
-                "Noise removal back on NVIDIA",
+                "NVIDIA mic clean-up back on",
                 None,
                 &format!("The GPU had room again (GPU use {gpu})"),
                 &mut last_overlay,
@@ -348,7 +389,7 @@ fn watch() {
         } else if level == Level::Fine && was.0 != Level::Fine && !fallback {
             log_info!("Mic clean-up: the NVIDIA GPU has room for the clean-up again");
         }
-        was = (level, fallback);
+        was = (level, step);
         *WARNING.locked() = (w, fallback || level == Level::Dropping);
     }
 }
@@ -461,7 +502,7 @@ mod tests {
         for (i, (f, l, u)) in secs.iter().enumerate() {
             let now = t0 + Duration::from_secs(from + i as u64);
             let level = s.second(*f, *l, *u, now);
-            let fb = s.fallback(level, *u, allowed, now);
+            let fb = s.fallback(level, *u, allowed, true, now) > 0;
             out = (s.text(level, fb, *u, now), fb);
         }
         out
@@ -530,7 +571,7 @@ mod tests {
         let t0 = Instant::now();
         let (w, fb) = run(&mut s, t0, 0, &[(100, 10, Some(99)); 3], true);
         assert!(fb);
-        assert!(w.contains("moved to CPU"), "{w}");
+        assert!(w.contains("easing off"), "{w}");
         // The game keeps the GPU busy: stays on the CPU (no NVIDIA frames any more).
         assert!(run(&mut s, t0, 3, &[(0, 0, Some(99)); 120], true).1);
         // The GPU calms down: back after CALM_SECONDS.
@@ -564,5 +605,72 @@ mod tests {
         let t0 = Instant::now();
         assert!(run(&mut s, t0, 0, &[(100, 10, Some(99)); 3], true).1);
         assert!(!run(&mut s, t0, 3, &[(0, 0, Some(99))], false).1);
+    }
+}
+
+#[cfg(test)]
+mod step_tests {
+    use super::*;
+
+    fn second(s: &mut State, t0: Instant, at: u64, late: u32, util: u32, can_move: bool) -> u8 {
+        let now = t0 + Duration::from_secs(at);
+        let level = s.second(100, late, Some(util), now);
+        s.fallback(level, Some(util), true, can_move, now)
+    }
+
+    #[test]
+    fn still_late_after_moving_noise_removal_pauses_the_rest() {
+        let mut s = State::default();
+        let t0 = Instant::now();
+        let mut step = 0;
+        for i in 0..3 {
+            step = second(&mut s, t0, i, 10, 97, true);
+        }
+        assert_eq!(step, 1, "noise removal moves first");
+        // Speaker echo removal still on NVIDIA, still late (what happened in a real game).
+        for i in 3..6 {
+            step = second(&mut s, t0, i, 10, 97, true);
+        }
+        assert_eq!(step, 2, "then NVIDIA's other effects pause");
+        // Nothing on NVIDIA any more: stays paused while the game keeps the GPU busy…
+        for i in 6..200 {
+            step = second(&mut s, t0, i, 0, 97, true);
+        }
+        assert_eq!(step, 2);
+        // …and everything comes back once the GPU has had room.
+        for i in 200..231 {
+            step = second(&mut s, t0, i, 0, 40, true);
+        }
+        assert_eq!(step, 0);
+    }
+
+    #[test]
+    fn with_no_noise_removal_to_move_it_pauses_straight_away() {
+        let mut s = State::default();
+        let t0 = Instant::now();
+        let mut step = 0;
+        for i in 0..3 {
+            step = second(&mut s, t0, i, 10, 97, false);
+        }
+        assert_eq!(step, 2);
+    }
+
+    #[test]
+    fn a_step_lasts_at_least_a_minute() {
+        let mut s = State::default();
+        let t0 = Instant::now();
+        for i in 0..6 {
+            second(&mut s, t0, i, 10, 97, true);
+        }
+        // Calm straight after step 2: still paused until a minute after it.
+        let mut step = 0;
+        for i in 6..64 {
+            step = second(&mut s, t0, i, 0, 10, true);
+        }
+        assert_eq!(step, 2);
+        for i in 64..70 {
+            step = second(&mut s, t0, i, 0, 10, true);
+        }
+        assert_eq!(step, 0);
     }
 }
