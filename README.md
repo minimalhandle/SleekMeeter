@@ -33,7 +33,7 @@ A modern face for Voicemeeter Standard, Banana and Potato. Voicemeeter keeps doi
 - **How do I sound?** Record four seconds of yourself and hear it without clean-up and with it, the way your friends hear you.
 - **Lighter on your PC:** CPU noise removal uses about half the CPU, themes and meters cost much less, and a new **Performance** window shows what Sleekmeeter is doing.
 
-See the [changelog](CHANGELOG.md) for everything in each version.
+See the [changelog](https://github.com/minimalhandle/SleekMeeter/blob/main/CHANGELOG.md) for everything in each version.
 
 ## Stream Deck
 
@@ -57,8 +57,8 @@ Installed copies keep settings, scenes and logs in `%APPDATA%\Sleekmeeter`, so u
 
 ## Learn more
 
-- **[The full guide](docs/GUIDE.md):** every feature and where to find it.
-- **[Changelog](CHANGELOG.md):** what changed in each version.
+- **[The full guide](https://github.com/minimalhandle/SleekMeeter/blob/main/docs/GUIDE.md):** every feature and where to find it.
+- **[Changelog](https://github.com/minimalhandle/SleekMeeter/blob/main/CHANGELOG.md):** what changed in each version.
 - **[Test versions](https://github.com/minimalhandle/SleekMeeter-beta/releases):** tick **Settings → System & backup → Updates → Also offer test versions** to get them through the update button.
 - **[Developing](docs/DEVELOPING.md):** build it, test it, and how it works.
 
