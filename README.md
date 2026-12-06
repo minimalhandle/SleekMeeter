@@ -204,7 +204,7 @@ Each output's and input's **Sound** tab (click its icon) has an **EQ preset**, *
 
 - **EQ presets:** **Footsteps** (less rumble, more of the range footsteps and reloads are in), **Bass boost**, **Voice clarity**, **Brighter**, **Warmer** and **Late night** (less bass through the walls).
 - **Steadier volume:** **Gentle** evens out big jumps; **Night mode** brings loud explosions down and quiet dialogue up so you can keep the volume low. Both have a safety limiter, and they don't lift silence or hiss.
-- **Volume limit:** protects your ears. Nothing on that output goes over the level you pick (**Loud**, **Medium**, **Quiet** or **Very quiet**, from −6 to −24 dB), so a jump scare or a friend shouting into their mic can't blast your headphones. Anything quieter is left alone.
+- **Volume limit:** protects your ears. Nothing on that output goes over the level you pick (**Loud**, **Medium**, **Quiet** or **Very quiet**, from −6 to −24 dB), so a jump scare or a friend shouting into their mic can't blast your headphones. Anything quieter is left alone. It looks 1 ms ahead, so sudden peaks are turned down smoothly without crackle, at the cost of 1 ms of delay. While it's on, the tab says how far it's turning the sound down right now. If that's 10 dB or more, turn the source down instead. The **Volume limit on or off** action (shortcut, MIDI, Sleekmeeter Remote) and the **Volume limit** Stream Deck key switch it, at −12 dB the first time and at your last level after that.
 
 They run inside Voicemeeter's audio with no added delay, on Standard, Banana and Potato, while Sleekmeeter is open. They use Voicemeeter's audio insert, like mic clean-up, so another app holding the output insert stops them on outputs until it closes.
 
@@ -234,7 +234,7 @@ Use **Cue in headphones** from the input’s **Sound** tab to hear the input bef
 
 Mute fades out before it mutes, and unmute fades back in, so nothing clicks or jumps. Typed levels, double-click to 0 dB, volume shortcuts and scene changes glide too. Set the mute and scene fade times in **Settings → Mixing → Smooth fades**, or turn fades off there. Dragging a fader is always direct.
 
-A scene fades its levels first and then loads everything else (routing, devices, EQ). Scenes saved before 0.6 load straight away the first time; after that they fade as well.
+A scene fades its levels first and then loads everything else (routing, devices, EQ, and each channel's **Sound** tab: EQ preset, Steadier volume and Volume limit). Scenes saved before 0.6 load straight away the first time; after that they fade as well.
 
 ### Talk-over ducking
 
@@ -366,13 +366,13 @@ It runs inside Voicemeeter, before the fader, gate and compressor, so every outp
 - Voicemeeter running at 48 kHz (**Menu → System Settings → Preferred Main SampleRate**).
 - No other app using Voicemeeter's audio insert at the same time.
 
-**Speakers instead of headphones?** Tick **Remove my speakers from this mic** and pick the output your speakers are on (A1 unless you change it). Echo removal hears what the speakers play and takes it out of the mic, so your game and friends don't echo back to your stream or Discord. It can run with or without the noise removal. Under **Echo removal engine**, choose **NVIDIA RTX** or **CPU · WebRTC**, which works on any PC with no graphics card needed.
+**Speakers instead of headphones?** Tick **Remove my speakers from this mic** and pick the output your speakers are on (A1 unless you change it). Echo removal hears what the speakers play and takes it out of the mic, so your game and friends don't echo back to your stream or Discord. It can run with or without the noise removal. Under **Echo removal engine**, choose **NVIDIA RTX** or **CPU · WebRTC**, which works on any PC with no graphics card needed. **Check my setup** says where it runs, or warns if it's set up but not running.
 
 **More than one mic:** **+ Add a mic** gives another of Voicemeeter's hardware inputs its own clean-up and plugins, for example a guest mic. Each mic has its own tab; a green dot means it's running.
 
 **Your friends' voices too:** **+ Chat or app input** cleans up a virtual input, such as the one Discord plays into, so you don't hear your friends' keyboards and fans. Choose **Voices** for voice chat (left and right are cleaned as one voice) or **Stereo** for music and games, where you can use VST3 plugins. Up to five mics, inputs and outputs can have clean-up or plugins at once.
 
-**Hear the difference:** **Listen to this mic** sends the mic to A1 (usually your headphones) while you set it up, and switches A1 back off when you stop. Hold **Hold to hear it without** to hear the mic raw, with the same delay, and let go to hear the clean-up again. **How do I sound?** records four seconds of you talking, then plays the same take without clean-up and with it, at the same loudness, on the headphones or speakers you pick. The recording stays in memory and is never saved.
+**Hear the difference:** **Listen to this mic** sends the mic to A1 (usually your headphones) while you set it up, and switches A1 back off when you stop. Hold **Hold to hear it without** to hear the mic raw, with the same delay, and let go to hear the clean-up again. **How do I sound?** records four seconds of you talking, then plays the same take without clean-up and with it, at the same loudness, on the headphones or speakers you pick. The recording stays in memory and is never saved. It needs mic clean-up running on that mic, because the take with clean-up comes from it. If Voicemeeter keeps those headphones to itself (an A output in WDM or KS mode), pick other headphones or speakers, or set that output to MME in Voicemeeter.
 
 **Switch it from anywhere:** a shortcut, the **Mic clean-up** Stream Deck key, Sleekmeeter Remote or a Twitch command (**Mic clean-up on or off**) switches one mic's clean-up and plugins off and back on, or every mic at once. Scenes remember which mics have it on and how strong NVIDIA's clean-up is, so a podcast scene can use a lighter touch than a loud game.
 
@@ -482,7 +482,7 @@ Turn on **Settings → Controls & remote → MIDI controller**, press **Add a co
 
 **⋯ → Level history** shows how loud each channel was over the last 5 minutes to 3 hours, with a red line at 0 dB where audio distorts, plus the loudest level, the seconds spent over 0 dB and how long each channel had sound. It's the quick way to check after a stream if your mic clipped or your game drowned out your voice. It's kept in memory only while Sleekmeeter runs. Switch it on or off with **Remember how loud each channel was** at the top of the window, and clear it with **Clear**.
 
-Under it, the **Listening summary** shows, for each output, how long it played sound today and how long it was loud (above −10 dB on its meter), plus totals for the last 7 days. If an output has been loud for over an hour today, it suggests a break or a **Volume limit**. It counts while Sleekmeeter is open and Level history is on, is saved on this PC only, and has its own switch and **Clear summary** button.
+Under it, the **Listening summary** shows, for each output, how long it played sound today and how long it was loud (above −10 dB on its meter, or the level you pick in **Count as loud above**), plus totals for the last 7 days. If an output has been loud for over an hour today, it suggests a break or a **Volume limit**. It counts while Sleekmeeter is open and Level history is on, is saved on this PC only, and has its own switch and **Clear summary** button.
 
 ![Level history: a line for each channel and a summary table](docs/screenshots/history.png)
 
@@ -549,6 +549,8 @@ Push this folder to a GitHub repository. The included workflow (`.github/workflo
 5. To package a release, run `npm run package`. The installer and portable zip land in `dist\release`, along with an MSI when the version supports it.
 
 For live development with Voicemeeter running: `npm run dev`.
+
+To check a build against your real Voicemeeter, run `npm run test:live` after `npm run build`. It runs a copy of the build from a temporary folder with a copy of your settings, closes your Sleekmeeter while it runs and starts it again afterwards, plays a test tone and your mic back, and opens Notepad once. Add `-- --no-sound` to skip the sound, or `-- --keep` to keep the folder and its log. `npm test` runs the checks that need no Voicemeeter.
 
 ## Preview the UI without Windows
 

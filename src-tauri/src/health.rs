@@ -19,9 +19,54 @@ fn voicemeeter_download(label: &str, detail: &str) -> Value {
 const DAY_MS: u64 = 24 * 60 * 60 * 1000;
 use crate::gpuload::EVENTS_BEHIND;
 
+/// "Speaker echo removal" in Check my setup: for mics with it set up, whether it is running (and
+/// on what), or why not, from mic clean-up's status. Nothing when no mic has it set up, while
+/// mic clean-up hasn't reported yet, or for a mic switched off on purpose.
+fn echo_check(chains: &[Value], status: &Value) -> Option<(&'static str, String)> {
+    let mut running = Vec::new();
+    for c in chains
+        .iter()
+        .filter(|c| c["aec"] == true && c["stereo"] != true)
+    {
+        let id = c["id"].as_str().unwrap_or("");
+        let st = &status["chains"][id];
+        if st.is_null() || st["off"] == true {
+            continue;
+        }
+        match st["echo"].as_str() {
+            Some(on) => running.push(if on == "cpu" { "the CPU" } else { "NVIDIA" }),
+            None => {
+                let why = st["message"].as_str().unwrap_or("").trim();
+                let why = if why.is_empty() {
+                    "Mic clean-up isn't running on that mic."
+                } else {
+                    why
+                };
+                return Some((
+                    "warn",
+                    format!("It's set up but not running, so people may hear your speakers through your mic. {why}"),
+                ));
+            }
+        }
+    }
+    let first = *running.first()?;
+    Some((
+        "ok",
+        if running.iter().all(|r| *r == first) {
+            format!("Running on {first}.")
+        } else {
+            "Running.".into()
+        },
+    ))
+}
+
 /// "NVIDIA mic clean-up" in Check my setup, from the last day's "mic" events (newest first:
 /// when, title). Nothing when NVIDIA's clean-up isn't set up and hasn't fallen behind.
-fn mic_gpu_check(events: &[(u64, String)], nvidia: bool, now_ms: u64) -> Option<(&'static str, String)> {
+fn mic_gpu_check(
+    events: &[(u64, String)],
+    nvidia: bool,
+    now_ms: u64,
+) -> Option<(&'static str, String)> {
     let behind: Vec<u64> = events
         .iter()
         .filter(|(_, t)| EVENTS_BEHIND.contains(&t.as_str()))
@@ -29,7 +74,10 @@ fn mic_gpu_check(events: &[(u64, String)], nvidia: bool, now_ms: u64) -> Option<
         .collect();
     let Some(&last) = behind.first() else {
         return nvidia.then(|| {
-            ("ok", "Hasn't fallen behind in the last 24 hours.".to_string())
+            (
+                "ok",
+                "Hasn't fallen behind in the last 24 hours.".to_string(),
+            )
         });
     };
     let mins = now_ms.saturating_sub(last) / 60_000;
@@ -183,9 +231,13 @@ pub fn run(app: &AppHandle) -> Vec<Value> {
 
     // NVIDIA's mic clean-up falling behind because a game used nearly all of the GPU
     // (gpuload.rs records each time in Audio Event History).
-    let nvidia = crate::micfx::chains_json(&settings["micFx"]).iter().any(|c| {
-        c["stereo"] != true && ((c["on"] == true && c["engine"] != "cpu") || c["aec"] == true)
-    });
+    let nvidia = crate::micfx::chains_json(&settings["micFx"])
+        .iter()
+        .any(|c| {
+            c["stereo"] != true
+                && ((c["on"] == true && c["engine"] != "cpu")
+                    || (c["aec"] == true && c["aecEngine"] != "cpu"))
+        });
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
@@ -193,6 +245,19 @@ pub fn run(app: &AppHandle) -> Vec<Value> {
     let events = crate::audio_events::recent("mic", now.saturating_sub(DAY_MS));
     if let Some((state, detail)) = mic_gpu_check(&events, nvidia, now) {
         let mut it = item(state, "NVIDIA mic clean-up", &detail);
+        if state != "ok" {
+            it["action"] = json!("micfx");
+        }
+        out.push(it);
+    }
+
+    // Speaker echo removal set up but not running: no speakers output picked, another app on
+    // Voicemeeter's output insert, not 48 kHz, NVIDIA missing…
+    if let Some((state, detail)) = echo_check(
+        &crate::micfx::chains_json(&settings["micFx"]),
+        &crate::micfx::status(),
+    ) {
+        let mut it = item(state, "Speaker echo removal", &detail);
         if state != "ok" {
             it["action"] = json!("micfx");
         }
@@ -269,6 +334,46 @@ pub fn run(app: &AppHandle) -> Vec<Value> {
 }
 
 #[cfg(test)]
+mod echo_tests {
+    use super::*;
+
+    #[test]
+    fn echo_check_says_where_it_runs_or_why_not() {
+        let chains = vec![
+            json!({ "id": "c1", "aec": true }),
+            json!({ "id": "c2", "aec": false }),
+        ];
+        // Not set up anywhere, or mic clean-up hasn't reported yet: no line.
+        assert!(echo_check(&chains[1..], &json!({})).is_none());
+        assert!(echo_check(&chains, &json!({ "chains": {} })).is_none());
+        let st = |v: Value| json!({ "chains": { "c1": v } });
+        assert_eq!(
+            echo_check(&chains, &st(json!({ "running": true, "echo": "cpu" }))).unwrap(),
+            ("ok", "Running on the CPU.".into())
+        );
+        assert_eq!(
+            echo_check(&chains, &st(json!({ "running": true, "echo": "nvidia" })))
+                .unwrap()
+                .1,
+            "Running on NVIDIA."
+        );
+        let (state, why) = echo_check(
+            &chains,
+            &st(json!({ "running": true, "echo": null,
+            "message": "Pick the output your speakers are on." })),
+        )
+        .unwrap();
+        assert_eq!(state, "warn");
+        assert!(
+            why.ends_with("Pick the output your speakers are on."),
+            "{why}"
+        );
+        // Switched off on purpose (a shortcut or scene): not a problem.
+        assert!(echo_check(&chains, &st(json!({ "off": true, "running": false }))).is_none());
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -309,7 +414,10 @@ mod tests {
         let events = [ev(3, "Noise removal moved to the CPU")];
         let (state, detail) = mic_gpu_check(&events, false, NOW).unwrap();
         assert_eq!(state, "warn", "shown even after switching NVIDIA off");
-        assert!(detail.contains("once") && detail.contains("3 minutes ago"), "{detail}");
+        assert!(
+            detail.contains("once") && detail.contains("3 minutes ago"),
+            "{detail}"
+        );
         assert!(detail.contains("eased off"), "{detail}");
     }
 }

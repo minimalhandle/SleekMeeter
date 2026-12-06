@@ -41,6 +41,19 @@ pub fn guided(source: &str, stream: &str, monitor: &str, kind: &str) -> Result<S
     }
 }
 
+/// Turns Windows' "device in use" error into words; other errors pass through.
+pub fn busy_message(error: &str, device: &str) -> String {
+    if !error.to_ascii_uppercase().contains("8889000A") {
+        return error.to_string();
+    }
+    let name = if device.is_empty() {
+        "That output"
+    } else {
+        device
+    };
+    format!("{name} is in use by another program, usually Voicemeeter (WDM or KS mode keeps it to itself), so Sleekmeeter can't play on it. Pick other headphones or speakers, or set that A output to MME in Voicemeeter.")
+}
+
 pub fn play_mic(output: &str, channels: u16, rate: u32, samples: Vec<f32>) -> Result<(), String> {
     #[cfg(windows)]
     {
@@ -76,6 +89,25 @@ pub fn live_stop(owner: Option<&str>) {
     imp::live_stop(owner);
     #[cfg(not(windows))]
     let _ = owner;
+}
+
+#[cfg(test)]
+mod busy_tests {
+    #[test]
+    fn device_in_use_is_explained_and_other_errors_pass_through() {
+        let m = super::busy_message(
+            "A backend-specific error has occurred: 0x8889000A",
+            "Headphones (Arctis)",
+        );
+        assert!(
+            m.starts_with("Headphones (Arctis) is in use by another program, usually Voicemeeter")
+        );
+        assert_eq!(
+            super::busy_message("Device not found", "X"),
+            "Device not found"
+        );
+        assert!(super::busy_message("0x8889000a", "").starts_with("That output is in use"));
+    }
 }
 
 #[cfg(windows)]
@@ -273,8 +305,8 @@ mod imp {
                     );
                 }
                 let device = monitor_device(&output)?;
-                let (playback, handle) =
-                    OutputStream::try_from_device(&device).map_err(|e| e.to_string())?;
+                let (playback, handle) = OutputStream::try_from_device(&device)
+                    .map_err(|e| busy(e.to_string(), &device))?;
                 let sink = Sink::try_new(&handle).map_err(|e| e.to_string())?;
                 let (send, blocks) = mpsc::sync_channel(3);
                 let on_error = lost.clone();
@@ -403,11 +435,18 @@ mod imp {
         rate: u32,
         samples: Vec<f32>,
     ) -> Result<(), String> {
-        let (_stream, handle) = OutputStream::try_from_device(device).map_err(|e| e.to_string())?;
+        let (_stream, handle) =
+            OutputStream::try_from_device(device).map_err(|e| busy(e.to_string(), device))?;
         let sink = Sink::try_new(&handle).map_err(|e| e.to_string())?;
         sink.append(SamplesBuffer::new(channels, rate, samples));
         sink.sleep_until_end();
         Ok(())
+    }
+
+    /// Windows' "device in use" (AUDCLNT_E_DEVICE_IN_USE) in words: another program,
+    /// nearly always Voicemeeter itself, has the output to itself.
+    fn busy(error: String, device: &rodio::cpal::Device) -> String {
+        super::busy_message(&error, &device.name().unwrap_or_default())
     }
 
     pub fn monitor(

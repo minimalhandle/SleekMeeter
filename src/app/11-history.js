@@ -119,13 +119,21 @@ async function refreshHistory() {
 /* ---------- listening summary (listening.rs) ---------- */
 $("#listenOn").addEventListener("change", (e) => { HI().listening = e.target.checked; saveSettings(); refreshListening(); });
 const fmtListen = (s) => (s < 60 ? (s ? "under 1 min" : "none") : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${String(Math.round((s % 3600) / 60)).padStart(2, "0")} min`);
+const LOUD_LEVELS = [-20, -15, -10, -6];
+$("#listenLoud").addEventListener("change", (e) => { HI().loudDb = Number(e.target.value); saveSettings(); refreshListening(); });
 function renderListening(d) {
   $("#listenOn").checked = HI().listening !== false;
+  // Which of the counted levels is "loud": seconds at or above each are kept (listening.rs).
+  const loudDb = LOUD_LEVELS.includes(HI().loudDb) ? HI().loudDb : -10;
+  $("#listenLoud").value = String(loudDb);
+  const at = 1 + LOUD_LEVELS.indexOf(loudDb);
+  const pick = (c) => [c?.[0] || 0, c?.[at] || 0];
   const table = $("#listenStats"), note = $("#listenNote");
   table.textContent = "";
-  const today = (d.days || []).find((x) => x.day === d.today)?.outputs || {};
+  const today = Object.fromEntries(Object.entries((d.days || []).find((x) => x.day === d.today)?.outputs || {}).map(([k, c]) => [k, pick(c)]));
   const week = {};
-  for (const day of d.days || []) for (const [k, [s, l]] of Object.entries(day.outputs || {})) {
+  for (const day of d.days || []) for (const [k, c] of Object.entries(day.outputs || {})) {
+    const [s, l] = pick(c);
     week[k] = week[k] || [0, 0]; week[k][0] += s; week[k][1] += l;
   }
   const keys = Object.keys(week).sort((a, b) => week[b][0] - week[a][0]);

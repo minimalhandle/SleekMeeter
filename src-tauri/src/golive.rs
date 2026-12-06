@@ -289,8 +289,14 @@ pub fn run(app: &AppHandle) -> Vec<Value> {
     }
     // NVIDIA's mic clean-up and a GPU the game is already filling: a robotic voice on stream.
     let chains = crate::micfx::chains_json(&s["micFx"]);
-    let nvidia = |c: &Value| c["stereo"] != true && ((c["on"] == true && c["engine"] != "cpu") || c["aec"] == true);
-    let noise_on_nvidia = chains.iter().any(|c| c["stereo"] != true && c["on"] == true && c["engine"] != "cpu");
+    let nvidia = |c: &Value| {
+        c["stereo"] != true
+            && ((c["on"] == true && c["engine"] != "cpu")
+                || (c["aec"] == true && c["aecEngine"] != "cpu"))
+    };
+    let noise_on_nvidia = chains
+        .iter()
+        .any(|c| c["stereo"] != true && c["on"] == true && c["engine"] != "cpu");
     if chains.iter().any(nvidia) {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -317,7 +323,11 @@ pub fn run(app: &AppHandle) -> Vec<Value> {
 /// The go-live check's NVIDIA item: how busy the GPU is now (%), how many minutes ago the
 /// clean-up last fell behind (within 2 hours), and whether noise removal could move to the CPU.
 /// (state, detail, offer the switch).
-fn gpu_check(util: Option<u32>, behind_mins: Option<u64>, can_switch: bool) -> Option<(&'static str, String, bool)> {
+fn gpu_check(
+    util: Option<u32>,
+    behind_mins: Option<u64>,
+    can_switch: bool,
+) -> Option<(&'static str, String, bool)> {
     let fix = if can_switch {
         " Switch noise removal to CPU · RNNoise for the stream, or cap your game's frame rate."
     } else {
@@ -400,10 +410,16 @@ mod tests {
         assert!(detail.contains("40%"));
         let (state, detail, offer) = gpu_check(Some(97), None, true).unwrap();
         assert_eq!((state, offer), ("warn", true));
-        assert!(detail.contains("97%") && detail.contains("CPU · RNNoise"), "{detail}");
+        assert!(
+            detail.contains("97%") && detail.contains("CPU · RNNoise"),
+            "{detail}"
+        );
         let (state, detail, offer) = gpu_check(Some(50), Some(12), false).unwrap();
         assert_eq!((state, offer), ("warn", false));
-        assert!(detail.contains("12 minutes ago") && detail.contains("frame rate"), "{detail}");
+        assert!(
+            detail.contains("12 minutes ago") && detail.contains("frame rate"),
+            "{detail}"
+        );
     }
 
     #[test]

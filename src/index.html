@@ -740,10 +740,11 @@
     <p class="hint">Each line is the loudest reading of that channel in every few seconds. The red line is 0 dB: above it a channel distorts. History is only kept while Sleekmeeter runs.</p>
     <h3 class="hist-sub">Listening summary</h3>
     <label class="check"><input type="checkbox" id="listenOn"><span>Keep a daily listening summary: how long each output played sound and how long it was loud, for the last 7 days. It's saved on this PC only and never sent anywhere.</span></label>
+    <div class="field wide"><label for="listenLoud">Count as loud above</label><select id="listenLoud"><option value="-20">−20 dB (stricter)</option><option value="-15">−15 dB</option><option value="-10">−10 dB</option><option value="-6">−6 dB (only very loud)</option></select></div>
     <div class="hist-table listen-table" id="listenStats"></div>
     <p class="hint obs-status" id="listenNote" role="status"></p>
     <div class="btn-row"><button class="btn" id="listenClear" type="button">Clear summary</button></div>
-    <p class="hint">Counts while Sleekmeeter is open and Level history is on. Loud means the output's meter was above −10 dB. How loud that is in your ears also depends on Windows' volume and your headphones.</p>
+    <p class="hint">Counts while Sleekmeeter is open and Level history is on. Loud means the output's meter was above the level you choose, −10 dB unless you change it. How loud that is in your ears also depends on Windows' volume and your headphones.</p>
   </dialog>
 
   <dialog class="dlg apps-dlg" id="appsDlg" aria-labelledby="appsTitle">
@@ -1361,6 +1362,7 @@
               <button class="btn" id="micSoundClean" type="button" disabled>Play with clean-up</button>
               <select id="micSoundOut" aria-label="Play it on"></select>
             </div>
+            <p class="hint" id="micSoundOff" hidden>Switch on noise removal, echo removal, level riding or a plugin for this mic first: the comparison records what mic clean-up hears.</p>
             <p class="hint obs-status" id="micSoundStatus" role="status"></p>
             <p class="hint">On an input, all of this happens inside Voicemeeter before its fader, gate and compressor, so it reaches every output. On an output, it happens just before the sound leaves. Either way it adds a little delay (shown above). It runs while Sleekmeeter is open; if Sleekmeeter closes, your mic carries on without it. NVIDIA's clean-up needs Voicemeeter at 48 kHz. Plugins run in a separate helper, so one that crashes doesn't take Sleekmeeter with it. Switch a mic's clean-up off and on with a shortcut, a Stream Deck key, Sleekmeeter Remote or a chat command, and scenes remember it.</p>
           </div>

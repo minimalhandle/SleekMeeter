@@ -320,6 +320,14 @@ function soundFxSection(ch) {
   paintSoundFx();
   fetchMicFxStatus().then(paintSoundFx);
 }
+function refreshSoundFxFields() {
+  if (!drawerCh) return;
+  for (const [id, key] of [["sfxEq", "eq"], ["sfxLevel", "level"], ["sfxLimit", "limit"]]) {
+    const el = $(`#${id}`);
+    if (el) el.value = soundFxOf(drawerCh)[key] || "off";
+  }
+  paintSoundFx();
+}
 function paintSoundFx() {
   const about = $("#sfxAbout"), status = $("#sfxStatus");
   if (!about || !drawerCh) return;
@@ -328,13 +336,16 @@ function paintSoundFx() {
   if (eq !== "off") parts.push(SOUND_EQ_HINT[eq] || "");
   if (level === "gentle") parts.push("Gentle evens out big jumps in volume.");
   if (level === "night") parts.push("Night mode brings loud explosions down and quiet dialogue up, so you can keep the volume low.");
-  if (limit !== "off") parts.push(`Volume limit stops anything going over ${limit.replace("-", "−")} dB, so a jump scare or someone shouting into their mic can't blast your ears. Anything quieter is left alone.`);
+  if (limit !== "off") parts.push(`Volume limit stops anything going over ${limit.replace("-", "−")} dB, so a jump scare or someone shouting into their mic can't blast your ears. Anything quieter is left alone. It adds 1 ms of delay.`);
   about.textContent = parts.length ? parts.join(" ")
     : `Shape how ${drawerCh.kind === "bus" ? "this output sounds" : "this input sounds everywhere it goes"}. Runs inside Voicemeeter with no added delay while Sleekmeeter is open.`;
   const st = (micFxLast.soundFx || {})[drawerCh.prefix];
   const on = !soundFxOff(v);
-  status.textContent = !on ? "" : st ? (st.running ? "On" : st.message || "Starting…") : connected ? "Starting…" : "Waiting for Voicemeeter";
-  status.dataset.ok = st && st.running ? "1" : "";
+  const cut = limit !== "off" && st?.running ? Number(st.limitDb || 0) : 0;
+  status.textContent = !on ? "" : st ? (st.running ? (cut >= 1 ? `On · the volume limit is turning it down by ${Math.round(cut)} dB` : "On") : st.message || "Starting…") : connected ? "Starting…" : "Waiting for Voicemeeter";
+  if (cut >= 10) status.textContent += ". That's a lot: turn the game or app itself down a little and it will sound cleaner.";
+  status.dataset.ok = st && st.running && cut < 10 ? "1" : "";
+  status.dataset.warn = cut >= 10 ? "1" : "";
 }
 
 function fillDevices() {

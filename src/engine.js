@@ -29,7 +29,7 @@
  *   twitchStatus() / onTwitchStatus(cb)   {connected, message, last, reward: {id, user, text, at}|null} of the Twitch chat link
  *   remoteStatus() -> {running, message, urls}   Sleekmeeter Remote
  *   historyGet(minutes) -> {keys, series, stats, ...} / historyClear()   level history
- *   listeningGet() -> {today, loudDb, days: [{day, outputs: {"Bus[0]": [soundSecs, loudSecs]}}]} / listeningClear()   listening summary
+ *   listeningGet() -> {today, loudDb, days: [{day, outputs: {"Bus[0]": [soundSecs, secs at or above each of loudDb]}}]} / listeningClear()   listening summary
  *   appRouteDevices() -> [{id, name}] / appRouteSet(pids, deviceId)   send an app to another output
  *   appRouteStored(pids) -> [deviceId]   the output Windows has stored for those processes (ones with sound open)
  *   appRouteNudge() -> bool   switch Windows' output away and back so apps that follow it reopen on their routes
@@ -274,6 +274,7 @@
     micFxStatus() { return this.invoke("micfx_status"); }
     micEngine(target, engine) { return this.invoke("mic_engine", { target: target || "", engine: engine || "" }); }
     onMicEngine(cb) { return this.listen("mic-engine", (e) => cb(e.payload)); }
+    onSoundFx(cb) { return this.listen("sound-fx", (e) => cb(e.payload)); }
     vstScan() { return this.invoke("vst_scan"); }
     vstBrowse() { return this.invoke("vst_browse"); }
     vstEditor(id) { return this.invoke("vst_editor", { id }); }
@@ -875,11 +876,11 @@
     historyClear() { return Promise.resolve(); }
     listeningGet() {
       const today = new Date().toISOString().slice(0, 10);
-      return Promise.resolve(this.listening || { today, loudDb: -10, on: true, days: [
-        { day: today, outputs: { "Bus[0]": [8100, 4200], "Bus[1]": [1500, 0] } },
-        { day: "2000-01-01", outputs: { "Bus[0]": [3600, 600] } }] });
+      return Promise.resolve(this.listening || { today, loudDb: [-20, -15, -10, -6], on: true, days: [
+        { day: today, outputs: { "Bus[0]": [8100, 6000, 5000, 4200, 900], "Bus[1]": [1500, 300, 0, 0, 0] } },
+        { day: "2000-01-01", outputs: { "Bus[0]": [3600, 1200, 900, 600, 100] } }] });
     }
-    listeningClear() { this.listening = { today: new Date().toISOString().slice(0, 10), loudDb: -10, on: true, days: [] }; return Promise.resolve(); }
+    listeningClear() { this.listening = { today: new Date().toISOString().slice(0, 10), loudDb: [-20, -15, -10, -6], on: true, days: [] }; return Promise.resolve(); }
     appRouteDefaults() { return Promise.resolve(["{0.0.0.00000000}.{aaaa}", "{0.0.0.00000000}.{bbbb}"]); }
     appRouteDevices() {
       const endpoints = [{ id: "{0.0.0.00000000}.{aaaa}", name: "Voicemeeter Input (VB-Audio Voicemeeter VAIO)" },
@@ -1095,6 +1096,7 @@
       if (want !== !!st.musicGuard) this.guard(want);
     }
     onMicEngine() { return Promise.resolve(); }
+    onSoundFx() { return Promise.resolve(); }
     micEngine(target, engine) {
       const chains = (this.settings.micFx || {}).chains || [];
       const hit = chains.filter((c) => c.on && !c.stereo && (!target || c.target === target));

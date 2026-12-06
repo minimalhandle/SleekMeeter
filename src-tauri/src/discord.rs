@@ -154,7 +154,10 @@ mod pipe {
             }
             let mut body = vec![0u8; len];
             self.0.read_exact(&mut body)?;
-            Ok((op, serde_json::from_slice(&body).unwrap_or(serde_json::Value::Null)))
+            Ok((
+                op,
+                serde_json::from_slice(&body).unwrap_or(serde_json::Value::Null),
+            ))
         }
     }
 }
@@ -184,10 +187,20 @@ fn token_request(form: &[(&str, &str)]) -> Result<Value, String> {
     let agent = ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(10))
         .build();
-    match agent.post("https://discord.com/api/oauth2/token").send_form(form) {
-        Ok(r) => r.into_string().map_err(|e| e.to_string()).and_then(|t| serde_json::from_str::<Value>(&t).map_err(|e| e.to_string())),
+    match agent
+        .post("https://discord.com/api/oauth2/token")
+        .send_form(form)
+    {
+        Ok(r) => r
+            .into_string()
+            .map_err(|e| e.to_string())
+            .and_then(|t| serde_json::from_str::<Value>(&t).map_err(|e| e.to_string())),
         Err(ureq::Error::Status(code, r)) => {
-            let v: Value = r.into_string().ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
+            let v: Value = r
+                .into_string()
+                .ok()
+                .and_then(|t| serde_json::from_str(&t).ok())
+                .unwrap_or(Value::Null);
             Err(format!(
                 "Discord refused the sign-in ({code}: {}). Check the client secret and that http://localhost is a redirect of your Discord application.",
                 v["error_description"].as_str().or(v["error"].as_str()).unwrap_or("unknown")
@@ -205,7 +218,8 @@ fn store_token(app: &AppHandle, t: &Value) {
         + t["expires_in"].as_u64().unwrap_or(604_800);
     let st = app.state::<Settings>();
     let mut s = st.0.locked();
-    s["discordToken"] = json!({ "access": t["access_token"], "refresh": t["refresh_token"], "expires": expires });
+    s["discordToken"] =
+        json!({ "access": t["access_token"], "refresh": t["refresh_token"], "expires": expires });
     crate::save_soon(app);
 }
 
@@ -290,7 +304,9 @@ impl Voice {
             return std::mem::replace(&mut self.self_speaking, speaking) != speaking;
         }
         if speaking {
-            self.speaking.insert(id.to_owned(), Instant::now()).is_none()
+            self.speaking
+                .insert(id.to_owned(), Instant::now())
+                .is_none()
         } else {
             self.speaking.remove(id).is_some()
         }
@@ -351,7 +367,10 @@ fn set_status(app: &AppHandle, v: Value) {
 
 fn idle(app: &AppHandle, message: &str) {
     SPEAKING.store(false, Ordering::Relaxed);
-    set_status(app, json!({ "on": true, "connected": false, "ready": false, "message": message }));
+    set_status(
+        app,
+        json!({ "on": true, "connected": false, "ready": false, "message": message }),
+    );
 }
 
 /// Run one connection until it breaks or the settings change. Returns a message to show.
@@ -378,23 +397,39 @@ fn session(app: &AppHandle, c: &Cfg) -> Result<(), String> {
         let (sync, mic) = {
             let st = app.state::<Settings>();
             let s = st.0.locked();
-            (s["discord"]["muteSync"] == true, crate::settings::my_mic(&s))
+            (
+                s["discord"]["muteSync"] == true,
+                crate::settings::my_mic(&s),
+            )
         };
         let muted = app.state::<Vm>().last.locked()["strips"][mic]["mute"].as_bool();
-        if sync && v.ready && muted.is_some() && mic_seen.is_some() && muted != mic_seen && muted != Some(v.mute) {
+        if sync
+            && v.ready
+            && muted.is_some()
+            && mic_seen.is_some()
+            && muted != mic_seen
+            && muted != Some(v.mute)
+        {
             p.send(1, &json!({ "cmd": "SET_VOICE_SETTINGS", "args": { "mute": muted }, "nonce": nonce() }))
                 .map_err(|e| e.to_string())?;
         }
         mic_seen = muted;
         SPEAKING.store(v.friend_ducking(), Ordering::Relaxed);
-        let avail = p.available().map_err(|_| "Discord closed the connection".to_string())?;
+        let avail = p
+            .available()
+            .map_err(|_| "Discord closed the connection".to_string())?;
         if avail < 8 {
             std::thread::sleep(Duration::from_millis(25));
             continue;
         }
         let (op, msg) = p.recv().map_err(|e| e.to_string())?;
         match op {
-            2 => return Err(format!("Discord ended the connection: {}", msg["message"].as_str().unwrap_or("closed"))),
+            2 => {
+                return Err(format!(
+                    "Discord ended the connection: {}",
+                    msg["message"].as_str().unwrap_or("closed")
+                ))
+            }
             3 => {
                 p.send(4, &msg).map_err(|e| e.to_string())?; // ping → pong
                 continue;
@@ -419,10 +454,15 @@ fn session(app: &AppHandle, c: &Cfg) -> Result<(), String> {
                 .map_err(|e| e.to_string())?;
             }
             ("AUTHORIZE", "ERROR") => {
-                return Err(format!("Not allowed: {}", data["message"].as_str().unwrap_or("Discord said no")));
+                return Err(format!(
+                    "Not allowed: {}",
+                    data["message"].as_str().unwrap_or("Discord said no")
+                ));
             }
             ("AUTHORIZE", _) => {
-                let code = data["code"].as_str().ok_or("Discord didn't send a sign-in code")?;
+                let code = data["code"]
+                    .as_str()
+                    .ok_or("Discord didn't send a sign-in code")?;
                 let t = token_request(&[
                     ("client_id", &c.client_id),
                     ("client_secret", &c.secret),
@@ -431,7 +471,9 @@ fn session(app: &AppHandle, c: &Cfg) -> Result<(), String> {
                     ("redirect_uri", REDIRECT),
                 ])?;
                 store_token(app, &t);
-                let token = t["access_token"].as_str().ok_or("No access token from Discord")?;
+                let token = t["access_token"]
+                    .as_str()
+                    .ok_or("No access token from Discord")?;
                 p.send(1, &json!({ "cmd": "AUTHENTICATE", "args": { "access_token": token }, "nonce": nonce() }))
                     .map_err(|e| e.to_string())?;
             }
@@ -458,15 +500,21 @@ fn session(app: &AppHandle, c: &Cfg) -> Result<(), String> {
                     ("GET_VOICE_SETTINGS", json!({})),
                     ("GET_SELECTED_VOICE_CHANNEL", json!({})),
                 ] {
-                    p.send(1, &json!({ "cmd": c2, "args": args, "nonce": nonce() })).map_err(|e| e.to_string())?;
+                    p.send(1, &json!({ "cmd": c2, "args": args, "nonce": nonce() }))
+                        .map_err(|e| e.to_string())?;
                 }
                 for e in ["VOICE_SETTINGS_UPDATE", "VOICE_CHANNEL_SELECT"] {
-                    p.send(1, &json!({ "cmd": "SUBSCRIBE", "evt": e, "args": {}, "nonce": nonce() }))
-                        .map_err(|e| e.to_string())?;
+                    p.send(
+                        1,
+                        &json!({ "cmd": "SUBSCRIBE", "evt": e, "args": {}, "nonce": nonce() }),
+                    )
+                    .map_err(|e| e.to_string())?;
                 }
                 set_status(app, v.view("Connected"));
             }
-            ("GET_VOICE_SETTINGS", _) | ("DISPATCH", "VOICE_SETTINGS_UPDATE") | ("SET_VOICE_SETTINGS", "") => {
+            ("GET_VOICE_SETTINGS", _)
+            | ("DISPATCH", "VOICE_SETTINGS_UPDATE")
+            | ("SET_VOICE_SETTINGS", "") => {
                 if let Some(m) = data["mute"].as_bool() {
                     v.mute = m;
                 }
@@ -511,7 +559,10 @@ fn session(app: &AppHandle, c: &Cfg) -> Result<(), String> {
                 v.remember_states(&json!([data]));
                 set_status(app, v.view("Connected"));
             }
-            (_, "ERROR") => log_warn!("Discord: {cmd}: {}", data["message"].as_str().unwrap_or("error")),
+            (_, "ERROR") => log_warn!(
+                "Discord: {cmd}: {}",
+                data["message"].as_str().unwrap_or("error")
+            ),
             _ => {}
         }
     }
@@ -549,6 +600,56 @@ fn switch_channel(p: &mut pipe::Pipe, v: &mut Voice, id: &str) -> Result<(), Str
     Ok(())
 }
 
+pub fn spawn(app: AppHandle) {
+    std::thread::spawn(move || {
+        let mut wait;
+        loop {
+            let mut gen = crate::settings::generation();
+            let c = cfg(&app.state::<Settings>().0.locked());
+            if !c.on {
+                SPEAKING.store(false, Ordering::Relaxed);
+                OUTBOX.locked().clear();
+                set_status(
+                    &app,
+                    json!({ "on": false, "connected": false, "message": "Off" }),
+                );
+                // Off: wait for a settings change (settings::wait_changed) instead of looking every second.
+                crate::settings::wait_changed(&mut gen, Duration::from_secs(30));
+                continue;
+            }
+            if c.client_id.is_empty() || c.secret.is_empty() {
+                idle(
+                    &app,
+                    "Paste your Discord application's client ID and secret",
+                );
+                crate::settings::wait_changed(&mut gen, Duration::from_secs(30));
+                continue;
+            }
+            match session(&app, &c) {
+                Ok(()) => wait = Duration::from_secs(1),
+                Err(e) => {
+                    log_info!("Discord: {e}");
+                    idle(&app, &e);
+                    wait = if e == "Discord isn't running" {
+                        Duration::from_secs(10)
+                    } else {
+                        Duration::from_secs(15)
+                    };
+                }
+            }
+            // Wait, but notice a settings change straight away (woken by settings::changed).
+            let until = Instant::now() + wait;
+            loop {
+                let left = until.saturating_duration_since(Instant::now());
+                if left.is_zero() || cfg(&app.state::<Settings>().0.locked()) != c {
+                    break;
+                }
+                crate::settings::wait_changed(&mut gen, left);
+            }
+        }
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -562,7 +663,9 @@ mod tests {
         let friend = json!({ "user_id": "friend", "channel_id": "chat" });
         voice.names.insert("friend".into(), "Alex".into());
         assert!(voice.update_speaking(&friend, true));
-        voice.speaking.insert("friend".into(), Instant::now() - DUCKING_SPEECH_LIMIT);
+        voice
+            .speaking
+            .insert("friend".into(), Instant::now() - DUCKING_SPEECH_LIMIT);
         assert!(!voice.friend_ducking());
         assert_eq!(voice.view("Connected")["speaking"], json!(["Alex"]));
         assert!(!voice.member_left(&json!({ "user_id": "friend", "channel_id": "old" })));
@@ -596,48 +699,4 @@ mod tests {
         voice.mute = false;
         assert!(!voice.update_speaking(&json!({ "user_id": "me", "channel_id": "old" }), true));
     }
-}
-
-pub fn spawn(app: AppHandle) {
-    std::thread::spawn(move || {
-        let mut wait;
-        loop {
-            let mut gen = crate::settings::generation();
-            let c = cfg(&app.state::<Settings>().0.locked());
-            if !c.on {
-                SPEAKING.store(false, Ordering::Relaxed);
-                OUTBOX.locked().clear();
-                set_status(&app, json!({ "on": false, "connected": false, "message": "Off" }));
-                // Off: wait for a settings change (settings::wait_changed) instead of looking every second.
-                crate::settings::wait_changed(&mut gen, Duration::from_secs(30));
-                continue;
-            }
-            if c.client_id.is_empty() || c.secret.is_empty() {
-                idle(&app, "Paste your Discord application's client ID and secret");
-                crate::settings::wait_changed(&mut gen, Duration::from_secs(30));
-                continue;
-            }
-            match session(&app, &c) {
-                Ok(()) => wait = Duration::from_secs(1),
-                Err(e) => {
-                    log_info!("Discord: {e}");
-                    idle(&app, &e);
-                    wait = if e == "Discord isn't running" {
-                        Duration::from_secs(10)
-                    } else {
-                        Duration::from_secs(15)
-                    };
-                }
-            }
-            // Wait, but notice a settings change straight away (woken by settings::changed).
-            let until = Instant::now() + wait;
-            loop {
-                let left = until.saturating_duration_since(Instant::now());
-                if left.is_zero() || cfg(&app.state::<Settings>().0.locked()) != c {
-                    break;
-                }
-                crate::settings::wait_changed(&mut gen, left);
-            }
-        }
-    });
 }

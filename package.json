@@ -10,7 +10,8 @@
     "package:dev": "powershell -ExecutionPolicy Bypass -File scripts/package-dev.ps1",
     "preview": "python -m http.server 8000 --directory src",
     "test": "node streamdeck/tests/plugin.test.cjs && node streamdeck/tests/studio.test.cjs && node streamdeck/tests/media-worker.test.cjs && node tests/migration-ui.test.cjs && node tests/ui-smoke.mjs && node tests/settings-tools.mjs",
-    "test:rust": "cd src-tauri && cargo test --release"
+    "test:rust": "cd src-tauri && cargo test --release",
+    "test:live": "node tests/live.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2"

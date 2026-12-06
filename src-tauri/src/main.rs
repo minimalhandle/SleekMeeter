@@ -33,27 +33,27 @@ mod crackle;
 mod devnotify;
 mod devwatch;
 mod discord;
+mod echo;
 mod endpoints;
 mod fades;
 mod files;
 mod gain;
 mod golive;
-mod echo;
 mod gpuload;
 mod health;
 mod history;
-mod listening;
-mod hooks;
 mod hold;
+mod hooks;
 mod layers;
+mod listening;
 mod loudness;
 mod mic_tune;
 mod micfx;
 mod micpreset;
 mod midi;
-mod nvhost;
 mod migration;
 mod notes;
+mod nvhost;
 mod obs;
 mod outputs;
 mod partial_scene;
@@ -70,8 +70,8 @@ mod routing;
 mod selftest;
 mod settings;
 mod soundfx;
-mod spectrum;
 mod sounds;
+mod spectrum;
 mod streamdeck;
 mod twitch;
 mod update;
@@ -98,6 +98,35 @@ use tauri::{
 };
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use vm::{Api, Layout};
+
+/// `SLEEKMEETER_DEVTOOLS_PORT=9333`: every window opens WebView2's DevTools on that port, on this
+/// PC only, so tests/live.mjs can drive the real app. Off unless the variable is set. (WebView2's
+/// own WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS is ignored, because wry sets the arguments itself.)
+fn devtools_port() -> Option<u16> {
+    std::env::var("SLEEKMEETER_DEVTOOLS_PORT")
+        .ok()?
+        .trim()
+        .parse()
+        .ok()
+        .filter(|p| *p > 1024)
+}
+
+/// A window with DevTools on when asked for (see devtools_port). Every window must get the same
+/// browser arguments, because they share one WebView2 environment.
+fn with_devtools<'a, R: tauri::Runtime, M: Manager<R>>(
+    b: WebviewWindowBuilder<'a, R, M>,
+) -> WebviewWindowBuilder<'a, R, M> {
+    match devtools_port() {
+        // wry's defaults, which these replace, plus the port. In a WebView2 data folder of its own
+        // (next to the settings), so it never joins another copy's browser, whose arguments would win.
+        Some(port) => b
+            .additional_browser_args(&format!(
+                "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}"
+            ))
+            .data_directory(settings::app_dir().join("EBWebView")),
+        None => b,
+    }
+}
 
 /// Shared between the poll thread and the command handlers.
 struct Vm {
@@ -1146,7 +1175,8 @@ pub(crate) fn sync_discord_osd(app: &AppHandle, refresh: bool) {
     on_osd_thread(app, move |app| {
         let vm = app.state::<Vm>();
         let mut state = vm.osd.locked();
-        let speakers = discord_osd_speakers(&app.state::<Settings>().0.locked(), &discord::status());
+        let speakers =
+            discord_osd_speakers(&app.state::<Settings>().0.locked(), &discord::status());
         let cleared = if osd_on(app) {
             state.expire_notice(Instant::now())
         } else {
@@ -1169,7 +1199,10 @@ mod osd_tests {
         let mut status = json!({
             "ready": true, "channel": "Squad", "selfSpeaking": true, "speaking": ["Alex", "Sam"]
         });
-        assert_eq!(discord_osd_speakers(&settings, &status), ["You", "Alex", "Sam"]);
+        assert_eq!(
+            discord_osd_speakers(&settings, &status),
+            ["You", "Alex", "Sam"]
+        );
         status["selfSpeaking"] = json!(false);
         assert_eq!(discord_osd_speakers(&settings, &status), ["Alex", "Sam"]);
         settings["osdOn"] = json!(false);
@@ -1252,8 +1285,7 @@ fn show_osd(app: &AppHandle, snap: &Value, kind: &str, i: usize) {
     } else {
         &snap["buses"][i]
     };
-    let look =
-        app.state::<Settings>().0.locked()["appearance"][format!("{kind}-{i}")].clone();
+    let look = app.state::<Settings>().0.locked()["appearance"][format!("{kind}-{i}")].clone();
     let edition = snap["edition"].as_i64().unwrap_or(2) as i32;
     let l = Layout::for_edition(edition);
     let fallback = if kind == "strip" {
@@ -1446,15 +1478,14 @@ fn spawn_poller(app: AppHandle, api: Arc<Api>) {
 /// Show the overlay when one or two channels change while the mixer isn't in front.
 /// Bigger jumps (scene loads, startup) are skipped.
 fn maybe_osd(app: &AppHandle, prev: &Value, next: &Value, settling: bool) {
-    if settling
-        || !osd_on(app)
-        || !settings::flag(&app.state::<Settings>().0.locked(), "overlay")
-    {
+    if settling || !osd_on(app) || !settings::flag(&app.state::<Settings>().0.locked(), "overlay") {
         return;
     }
     // Asked of Windows directly, like visible_windows, so the meter loop doesn't wait.
     let [main, flyout, _] = window_handles(app);
-    let focused = [main, flyout].into_iter().any(|h| is_foreground(h) && on_screen(h));
+    let focused = [main, flyout]
+        .into_iter()
+        .any(|h| is_foreground(h) && on_screen(h));
     if focused {
         return;
     }
@@ -1553,7 +1584,11 @@ fn window_handles(app: &AppHandle) -> [isize; 3] {
             return h;
         }
     }
-    let h = [hwnd_of(app, "main"), hwnd_of(app, FLYOUT), hwnd_of(app, MIXWIN)];
+    let h = [
+        hwnd_of(app, "main"),
+        hwnd_of(app, FLYOUT),
+        hwnd_of(app, MIXWIN),
+    ];
     *HWNDS.locked() = Some((Instant::now(), gen, h));
     h
 }
@@ -1739,7 +1774,11 @@ fn spawn_background_jobs(app: AppHandle, api: Arc<Api>) {
                 let osd = vm.osd.locked().notice.is_some();
                 osd || vm.hide_vm_until.locked().is_some()
             };
-            let tick = if connected || timed { busy_tick } else { idle_tick };
+            let tick = if connected || timed {
+                busy_tick
+            } else {
+                idle_tick
+            };
             if let Some(rest) = tick.checked_sub(started.elapsed()) {
                 std::thread::sleep(rest);
             }
@@ -1956,7 +1995,13 @@ fn panel_size_for_settings(s: &Value) -> (f64, f64) {
     };
     let zoom = s["panelScale"].as_f64().unwrap_or(100.0).clamp(60.0, 100.0) / 100.0;
     let (width, content) = if s["panelLayout"] == "columns" {
-        let columns = |n: f64| if n == 0.0 { 0.0 } else { 12.0 + n * 104.0 + (n - 1.0) * 4.0 };
+        let columns = |n: f64| {
+            if n == 0.0 {
+                0.0
+            } else {
+                12.0 + n * 104.0 + (n - 1.0) * 4.0
+            }
+        };
         let content = if ins + outs > 0.0 { 284.0 } else { 0.0 };
         (24.0 + columns(ins) + gap + columns(outs), content)
     } else {
@@ -1964,7 +2009,9 @@ fn panel_size_for_settings(s: &Value) -> (f64, f64) {
     };
     (
         (width * zoom).ceil().clamp(200.0, 1800.0),
-        ((50.0 + content + 14.0 + footer) * zoom).ceil().clamp(36.0, 2000.0),
+        ((50.0 + content + 14.0 + footer) * zoom)
+            .ceil()
+            .clamp(36.0, 2000.0),
     )
 }
 
@@ -1977,8 +2024,12 @@ mod tray_panel_tests {
     fn startup_requires_the_opt_in_and_a_previously_open_panel() {
         assert!(!restore_flyout_on_start(&json!({})));
         assert!(!restore_flyout_on_start(&json!({"panelWasOpen": true})));
-        assert!(!restore_flyout_on_start(&json!({"panelRestore": true, "panelWasOpen": false})));
-        assert!(restore_flyout_on_start(&json!({"panelRestore": true, "panelWasOpen": true})));
+        assert!(!restore_flyout_on_start(
+            &json!({"panelRestore": true, "panelWasOpen": false})
+        ));
+        assert!(restore_flyout_on_start(
+            &json!({"panelRestore": true, "panelWasOpen": true})
+        ));
     }
 
     #[test]
@@ -2191,22 +2242,31 @@ fn show_flyout(app: &AppHandle, anchor: Option<PhysicalPosition<f64>>, focus: bo
     let (lw, lh) = flyout_size(app);
     let see_through = flyout_see_through(app);
     FLYOUT_BUILT_SEE_THROUGH.store(see_through, std::sync::atomic::Ordering::Relaxed);
-    let built = WebviewWindowBuilder::new(app, FLYOUT, WebviewUrl::App("index.html".into()))
-        .title("Sleekmeeter volume")
-        .initialization_script("window.SLEEK_FLYOUT = true;")
-        .inner_size(lw, lh)
-        .resizable(false)
-        .maximizable(false)
-        .minimizable(false)
-        .decorations(false)
-        // See-through only when Settings → Tray volume panel → Opacity is below 100%.
-        .transparent(see_through)
-        .background_color(tauri::window::Color(17, 17, 20, if see_through { 0 } else { 255 }))
-        .always_on_top(true)
-        .skip_taskbar(true)
-        .focused(focus)
-        .visible(false)
-        .build();
+    let built = with_devtools(WebviewWindowBuilder::new(
+        app,
+        FLYOUT,
+        WebviewUrl::App("index.html".into()),
+    ))
+    .title("Sleekmeeter volume")
+    .initialization_script("window.SLEEK_FLYOUT = true;")
+    .inner_size(lw, lh)
+    .resizable(false)
+    .maximizable(false)
+    .minimizable(false)
+    .decorations(false)
+    // See-through only when Settings → Tray volume panel → Opacity is below 100%.
+    .transparent(see_through)
+    .background_color(tauri::window::Color(
+        17,
+        17,
+        20,
+        if see_through { 0 } else { 255 },
+    ))
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .focused(focus)
+    .visible(false)
+    .build();
     if let Ok(w) = built {
         recover::watch(&w);
         place_flyout(app, &w, anchor);
@@ -2259,15 +2319,19 @@ fn open_mix_window(app: &AppHandle) {
         return;
     }
     let saved = app.state::<Settings>().0.locked()["mixWin"].clone();
-    let built = WebviewWindowBuilder::new(app, MIXWIN, WebviewUrl::App("index.html".into()))
-        .title("Sleekmeeter output mix")
-        .initialization_script("window.SLEEK_MIXWIN = true;")
-        .inner_size(1180.0, 520.0)
-        .min_inner_size(MIXWIN_MIN.0, MIXWIN_MIN.1)
-        .decorations(false)
-        .background_color(tauri::window::Color(17, 17, 20, 255))
-        .visible(false)
-        .build();
+    let built = with_devtools(WebviewWindowBuilder::new(
+        app,
+        MIXWIN,
+        WebviewUrl::App("index.html".into()),
+    ))
+    .title("Sleekmeeter output mix")
+    .initialization_script("window.SLEEK_MIXWIN = true;")
+    .inner_size(1180.0, 520.0)
+    .min_inner_size(MIXWIN_MIN.0, MIXWIN_MIN.1)
+    .decorations(false)
+    .background_color(tauri::window::Color(17, 17, 20, 255))
+    .visible(false)
+    .build();
     match built {
         Ok(w) => {
             recover::watch(&w);
@@ -2365,11 +2429,7 @@ fn panel_fit(
         return Ok(());
     }
     // Docked: stay snug in the corner at the new size.
-    let docked = settings::flag_or(
-        &app.state::<Settings>().0.locked(),
-        "panelDocked",
-        true,
-    );
+    let docked = settings::flag_or(&app.state::<Settings>().0.locked(), "panelDocked", true);
     if docked {
         let (nw, nh) = (
             (width * scale).round() as i32,
@@ -3380,7 +3440,12 @@ fn spawn_scene_rules(app: AppHandle) {
             // Kept in step every pass, so ticking or unticking the option applies at once, and a
             // game already running when Sleekmeeter starts keeps the GPU free too.
             let top = active.last().and_then(|t| rule_for(t.as_str()));
-            micfx::set_rule_gpu_off(top.filter(|r| r.mic_cpu).map(|r| r.app).as_deref().unwrap_or(""));
+            micfx::set_rule_gpu_off(
+                top.filter(|r| r.mic_cpu)
+                    .map(|r| r.app)
+                    .as_deref()
+                    .unwrap_or(""),
+            );
             prev = Some(running);
         }
     });
@@ -3563,7 +3628,11 @@ fn hooks_status() -> Value {
 
 #[tauri::command]
 fn hooks_test(app: AppHandle) {
-    hooks::fire(&app, "test", json!({ "message": "Sleekmeeter can reach you" }));
+    hooks::fire(
+        &app,
+        "test",
+        json!({ "message": "Sleekmeeter can reach you" }),
+    );
 }
 
 #[tauri::command]
@@ -3571,7 +3640,13 @@ async fn template_save(template: Value) -> Result<Option<String>, String> {
     let name = template["name"].as_str().unwrap_or("My setup").to_string();
     let safe: String = name
         .chars()
-        .map(|c| if c.is_alphanumeric() || matches!(c, ' ' | '-' | '_') { c } else { '_' })
+        .map(|c| {
+            if c.is_alphanumeric() || matches!(c, ' ' | '-' | '_') {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect();
     tauri::async_runtime::spawn_blocking(move || {
         let Some(path) = files::template_dialog(true, &format!("{safe}.sleektemplate")) else {
@@ -3597,8 +3672,8 @@ async fn template_open() -> Result<Option<Value>, String> {
             return Err("That file is too big to be a Sleekmeeter template".into());
         }
         let text = std::fs::read_to_string(&path).map_err(|e| format!("Couldn't read it: {e}"))?;
-        let v: Value =
-            serde_json::from_str(&text).map_err(|_| "That isn't a Sleekmeeter template".to_string())?;
+        let v: Value = serde_json::from_str(&text)
+            .map_err(|_| "That isn't a Sleekmeeter template".to_string())?;
         if v["kind"] != "sleekmeeter-template" {
             return Err("That isn't a Sleekmeeter template".into());
         }
@@ -3617,14 +3692,22 @@ fn lang_files() -> Value {
     };
     for entry in dir.flatten().take(40) {
         let path = entry.path();
-        let code = path.file_stem().and_then(|s| s.to_str()).unwrap_or("").to_string();
+        let code = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("")
+            .to_string();
         let ok_code = !code.is_empty()
             && code.len() <= 12
             && code.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
         if !ok_code || path.extension().and_then(|e| e.to_str()) != Some("json") {
             continue;
         }
-        if entry.metadata().map(|m| m.len() > 1024 * 1024).unwrap_or(true) {
+        if entry
+            .metadata()
+            .map(|m| m.len() > 1024 * 1024)
+            .unwrap_or(true)
+        {
             continue;
         }
         match std::fs::read_to_string(&path).map(|t| serde_json::from_str::<Value>(&t)) {
@@ -3709,6 +3792,12 @@ fn main() {
         // desktop shortcut) brings the running one's window back instead of opening another.
         // Registered first, so a second copy quits before it creates any windows.
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            // `sleekmeeter.exe --quit`: close the running copy cleanly (scripts, tests).
+            if args.iter().any(|a| a == "--quit") {
+                log_info!("Asked to quit by `--quit`");
+                app.exit(0);
+                return;
+            }
             log_info!("Sleekmeeter was started again; showing this copy instead");
             if !args.iter().any(|a| a == "--autostart") {
                 show_main(app);
@@ -3893,6 +3982,19 @@ fn main() {
             lang_files
         ])
         .setup(move |app| {
+            // `--quit` with no copy running: nothing to close, so don't start one.
+            if std::env::args().any(|a| a == "--quit") {
+                log_info!("`--quit`: Sleekmeeter wasn't running");
+                std::process::exit(0);
+            }
+            // The main window and the overlay, from tauri.conf.json ("create": false there, so
+            // they can get DevTools when asked for).
+            if let Some(port) = devtools_port() {
+                log_warn!("DevTools are on, on port {port} (SLEEKMEETER_DEVTOOLS_PORT)");
+            }
+            for w in app.config().app.windows.clone() {
+                with_devtools(WebviewWindowBuilder::from_config(app.handle(), &w)?).build()?;
+            }
             // Tray icon: click shows/hides the mixer, double-click opens the volume panel,
             // right-click for the menu.
             let show = MenuItem::with_id(app, "show", "Show Sleekmeeter", true, None::<&str>)?;

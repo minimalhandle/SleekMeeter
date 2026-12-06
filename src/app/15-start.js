@@ -290,6 +290,8 @@ async function init() {
     }).catch(() => {});
     // A shortcut, Stream Deck key, the phone or the go-live check switched the noise removal engine.
     engine.onMicEngine((m) => { if (m) { settings.micFx = m; if (settingsDlg.open) syncMicFx(); } }).catch(() => {});
+    // A scene put back the Sound tab settings (EQ preset, Steadier volume, Volume limit).
+    engine.onSoundFx((fx) => { if (fx) { settings.soundFx = fx; refreshSoundFxFields(); } }).catch(() => {});
     engine.onFileDrop(onFilesDropped).catch(() => {});
     engine.onMidiLearned(onMidiLearned).catch(() => {});
   }

@@ -21,24 +21,6 @@ struct Pending {
 
 static PENDING: Mutex<Option<Pending>> = Mutex::new(None);
 
-#[cfg(test)]
-mod voice_tests {
-    use super::*;
-    #[test]
-    fn portable_cpu_settings_keep_rider_and_legacy_defaults() {
-        let (cpu, rider) = portable_voice(
-            &json!({"engine":"cpu","rider":{"on":true,"maxBoostDb":6,"targetDb":-24}}),
-        )
-        .unwrap();
-        assert!(cpu);
-        assert_eq!(rider["on"], true);
-        assert_eq!(rider["maxBoostDb"], 6.0);
-        assert_eq!(rider["targetDb"], -24.0);
-        assert!(!portable_voice(&json!({})).unwrap().0);
-        assert!(portable_voice(&json!({"engine":"unknown"})).is_err());
-    }
-}
-
 pub fn clear() {
     *PENDING.locked() = None;
 }
@@ -97,6 +79,7 @@ pub fn export(app: &AppHandle, id: &str) -> Result<bool, String> {
         "stereo": chain["stereo"] == true,
         "effect": chain["effect"].as_str().unwrap_or("denoiser"),
         "engine": chain["engine"].as_str().unwrap_or("nvidia"),
+        "aecEngine": if chain["aecEngine"] == "cpu" { "cpu" } else { "nvidia" },
         "rider": chain["rider"],
         "strength": chain["strength"].as_f64().unwrap_or(100.0),
         "plugins": plugins
@@ -187,7 +170,9 @@ pub fn preview(app: &AppHandle, id: &str) -> Result<Option<Value>, String> {
         }
     }
     let stereo = preset["stereo"] == true;
-    let wants_nvidia = !stereo && ((!cpu && preset["on"] == true) || preset["aec"] == true);
+    let aec_cpu = preset["aecEngine"] == "cpu";
+    let wants_nvidia =
+        !stereo && ((!cpu && preset["on"] == true) || (preset["aec"] == true && !aec_cpu));
     let nvidia = micfx::available();
     if wants_nvidia {
         notes.push(if nvidia {
@@ -204,7 +189,13 @@ pub fn preview(app: &AppHandle, id: &str) -> Result<Option<Value>, String> {
     if cpu || preset["rider"]["on"] == true {
         notes.push("CPU noise removal and mic level riding require Voicemeeter at 48 kHz.".into());
     }
-    replacement["aec"] = json!(nvidia && preset["aec"] == true);
+    // Speaker echo removal has a CPU version, so it comes across even without NVIDIA.
+    replacement["aec"] = json!(preset["aec"] == true);
+    let echo_on_cpu = aec_cpu || !nvidia;
+    replacement["aecEngine"] = json!(if echo_on_cpu { "cpu" } else { "nvidia" });
+    if preset["aec"] == true && !aec_cpu && !nvidia {
+        notes.push("Speaker echo removal will run on the CPU, because NVIDIA's runtime isn't installed here.".into());
+    }
     replacement["effect"] = json!(effect.0);
     replacement["strength"] = json!(strength);
     let mut imported = Vec::new();
@@ -287,4 +278,22 @@ pub fn apply(app: &AppHandle, id: &str) -> Result<Value, String> {
     drop(s);
     let _ = app.emit("settings-changed", next);
     Ok(result)
+}
+
+#[cfg(test)]
+mod voice_tests {
+    use super::*;
+    #[test]
+    fn portable_cpu_settings_keep_rider_and_legacy_defaults() {
+        let (cpu, rider) = portable_voice(
+            &json!({"engine":"cpu","rider":{"on":true,"maxBoostDb":6,"targetDb":-24}}),
+        )
+        .unwrap();
+        assert!(cpu);
+        assert_eq!(rider["on"], true);
+        assert_eq!(rider["maxBoostDb"], 6.0);
+        assert_eq!(rider["targetDb"], -24.0);
+        assert!(!portable_voice(&json!({})).unwrap().0);
+        assert!(portable_voice(&json!({"engine":"unknown"})).is_err());
+    }
 }

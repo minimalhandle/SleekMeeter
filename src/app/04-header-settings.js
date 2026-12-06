@@ -535,7 +535,7 @@ const ACTIONS = [["mute", "Mute or unmute"], ["ptt", "Push to talk (hold)"], ["p
   ["window", "Show or hide Sleekmeeter"], ["duck", "Talk-over ducking on or off"], ["record", "Start or stop recording"],
   ["brb", "Be right back on or off"], ["scene", "Load a scene"], ["sound", "Play a sound"], ["soundstop", "Stop all sounds"],
   ["replay", "Save an instant replay"], ["musicguard", "Music off stream on or off"],
-  ["micfx", "Mic clean-up on or off"], ["micengine", "Noise removal: NVIDIA or CPU"], ["chatgame", "Game / Chat toward game"],
+  ["micfx", "Mic clean-up on or off"], ["micengine", "Noise removal: NVIDIA or CPU"], ["volumelimit", "Volume limit on or off"], ["chatgame", "Game / Chat toward game"],
   ["chatchat", "Game / Chat toward chat"], ["chatcentre", "Game / Chat restore centre"],
   ["discordmute", "Discord mute on or off"], ["discorddeaf", "Discord deafen on or off"], ["vban", "Send a VBAN command"]];
 // Mic clean-up targets: every mic, or one hardware input. [label, target] pairs.
@@ -568,6 +568,14 @@ function fillTarget(tgt, h) {
     for (const [l, v] of micTargets()) tgt.appendChild(new Option(l, v));
     if (![...tgt.options].some((o) => o.value === (h.target || ""))) h.target = "";
     tgt.value = h.target || "";
+    return;
+  }
+  if (h.action === "volumelimit") {
+    // Outputs first: the limit is mostly for headphones.
+    tgt.setAttribute("aria-label", "Channel");
+    for (const ch of [...chans.filter((c) => c.kind === "bus"), ...chans.filter((c) => c.kind !== "bus")]) tgt.appendChild(new Option(displayName(ch), ch.prefix));
+    if (!/^(Strip|Bus)\[/.test(h.target || "")) h.target = "Bus[0]";
+    tgt.value = h.target;
     return;
   }
   tgt.setAttribute("aria-label", "Channel");

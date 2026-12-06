@@ -37,6 +37,7 @@ const ALLOWED: &[&str] = &[
     "partmute",
     "micfx",
     "micengine",
+    "volumelimit",
     "chatgame",
     "chatchat",
     "chatcentre",
@@ -395,6 +396,7 @@ fn state_json(app: &AppHandle) -> Value {
         "balanceSet": balance_set,
         // Mics with clean-up or plugins set up, and whether each is on: { "Strip[0]": { "on" } }.
         "micFx": crate::micfx::api_state(app),
+        "soundLimit": crate::soundfx::limits_state(&app.state::<Settings>().0.locked()["soundFx"]),
         "strips": list("strips", "Strip", "Input"),
         "buses": list("buses", "Bus", "Output"),
         "scenes": crate::scene_list().unwrap_or_default(),
@@ -590,8 +592,9 @@ fn serve(app: &AppHandle, c: &Cfg) -> Result<(), String> {
                 std::thread::sleep(Duration::from_secs(1));
                 ticks += 1;
                 // A network that becomes (or stops being) Public changes who may connect.
-                let network_changed =
-                    c.scope == "private" && ticks.is_multiple_of(10) && on_public_network() != public;
+                let network_changed = c.scope == "private"
+                    && ticks.is_multiple_of(10)
+                    && on_public_network() != public;
                 if cfg(&app) != c || network_changed {
                     stop.store(true, Ordering::Release);
                     let _ = std::net::TcpStream::connect_timeout(

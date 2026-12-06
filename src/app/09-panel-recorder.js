@@ -500,6 +500,11 @@ function paintPanelMic(st) {
   const text = !on ? "Off" : !noise.length ? "On" : eased ? "On · CPU for now (GPU busy)" : nvidia ? "On · NVIDIA RTX" : "On · CPU · RNNoise";
   const label = $("#panelMicText");
   if (label.textContent !== text) label.textContent = text;
+  // The buttons work on every mic at once, so say so when there is more than one.
+  const many = chains.length > 1;
+  row.querySelector("b").textContent = many ? "Mic clean-up · all mics" : "Mic clean-up";
+  $("#panelMicToggle").title = many ? "Switch clean-up off or on for every mic" : "";
+  $("#panelMicEngine").title = many ? "Swap noise removal between NVIDIA and the CPU for every mic" : "";
   const toggle = $("#panelMicToggle");
   toggle.textContent = on ? "Switch off" : "Switch on";
   const swap = $("#panelMicEngine");

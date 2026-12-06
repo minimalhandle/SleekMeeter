@@ -163,6 +163,14 @@ async function openScenePreview(name) {
     }
     for (const [key, target] of Object.entries(saved.mics || {})) {
       const live = saved.currentMics?.[key];
+      if (key === "_soundFx") {
+        // The Sound tab of every channel (EQ preset, Steadier volume, Volume limit).
+        for (const prefix of new Set([...Object.keys(target || {}), ...Object.keys(live || {})])) {
+          const ch = chans.find((c) => c.prefix === prefix);
+          if (JSON.stringify(live?.[prefix] || {}) !== JSON.stringify(target?.[prefix] || {})) add(`${ch ? displayName(ch) : prefix} · EQ preset, Steadier volume or Volume limit will change`);
+        }
+        continue;
+      }
       const ch = chans.find((c) => c.prefix === key);
       const label = ch ? displayName(ch) : key;
       if (saved.partial) {

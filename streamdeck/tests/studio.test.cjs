@@ -136,6 +136,13 @@ test('Noise removal engine key shows NVIDIA, CPU and setup states',()=>{
  e.st.micFx={'Strip[1]':{on:true,engine:'nvidia'}};assert.match(decode(studio.renderKey(one,e)),/NVIDIA RTX/);
  e.st.micFx['Strip[1]'].engine='cpu';assert.match(decode(studio.renderKey(all,e)),/CPU RNNOISE/);
 });
+test('Volume limit key shows the limit, off and update states',()=>{
+ const e=environment(),k={action:'volumelimit',settings:{}};
+ assert.match(decode(studio.renderKey(k,e)),/Update Sleekmeeter/);
+ e.st.soundLimit={};assert.match(decode(studio.renderKey(k,e)),/NO LIMIT/);
+ e.st.soundLimit={'Bus[0]':'-12'};assert.match(decode(studio.renderKey(k,e)),/LIMIT −12 DB/);
+ e.st.soundLimit={'Bus[0]':'off'};assert.match(decode(studio.renderKey(k,e)),/NO LIMIT/);
+});
 test('Mic clean-up key shows on, off, every mic and setup states',()=>{
  const e=environment(),one={action:'micfx',settings:{channel:'Strip[1]'}},all={action:'micfx',settings:{}};
  assert.match(decode(studio.renderKey(one,e)),/Update Sleekmeeter/);

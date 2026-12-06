@@ -502,7 +502,7 @@ mod tests {
             let t = i as f32 / RATE as f32;
             let k = (t / 0.3) as usize;
             let into = t - k as f32 * 0.3;
-            if k % 3 == 0 && into < 0.04 {
+            if k.is_multiple_of(3) && into < 0.04 {
                 0.6 * (2.0 * std::f32::consts::PI * 40.0 * into).sin()
             } else {
                 0.0
@@ -519,7 +519,7 @@ mod tests {
         let mut hp = Biquad::new(true, 5500.0, RATE as f32);
         let a = voice(20.0, 0.05, |i, rng| {
             let t = i as f32 / RATE as f32;
-            let s = (t % 0.3) >= 0.22 && (t % 0.3) < 0.29 && ((t / 0.3) as usize) % 2 == 0;
+            let s = (t % 0.3) >= 0.22 && (t % 0.3) < 0.29 && ((t / 0.3) as usize).is_multiple_of(2);
             let x = hp.run(rng.next());
             if s {
                 0.5 * x

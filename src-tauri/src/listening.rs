@@ -18,15 +18,18 @@ use std::sync::Mutex;
 
 /// At or above this a second counts as sound.
 const SOUND_DB: f32 = -50.0;
-/// At or above this a second counts as loud.
-pub const LOUD_DB: f32 = -10.0;
+/// What can count as loud (Settings picks one; −10 dB unless changed). Seconds at or above each
+/// are kept separately, so changing it applies to the days already counted too.
+pub const LOUD_DB: [f32; 4] = [-20.0, -15.0, -10.0, -6.0];
+/// Seconds kept per output and day: with sound, then at or above each of LOUD_DB.
+const SLOTS: usize = 1 + LOUD_DB.len();
 /// Days kept.
 const KEEP_DAYS: usize = 7;
 /// Save after this many counted seconds.
 const SAVE_EVERY: u32 = 60;
 
-/// day → output ("Bus[0]") → [seconds with sound, seconds loud]
-type Days = BTreeMap<String, BTreeMap<String, [u64; 2]>>;
+/// day → output ("Bus[0]") → [seconds with sound, seconds at or above each of LOUD_DB]
+type Days = BTreeMap<String, BTreeMap<String, [u64; SLOTS]>>;
 
 struct Store {
     days: Days,
@@ -56,7 +59,13 @@ fn parse(v: &Value) -> Days {
         let mut m = BTreeMap::new();
         for (key, t) in outs.as_object().into_iter().flatten() {
             let n = |i: usize| t[i].as_u64().unwrap_or(0);
-            m.insert(key.clone(), [n(0), n(1)]);
+            let counts = if t.as_array().is_some_and(|a| a.len() == 2) {
+                // Saved by 0.23.0-beta.6 before the loud level could be chosen: loud was −10 dB.
+                [n(0), 0, 0, n(1), 0]
+            } else {
+                std::array::from_fn(n)
+            };
+            m.insert(key.clone(), counts);
         }
         days.insert(day.clone(), m);
     }
@@ -74,10 +83,11 @@ fn load(store: &mut Store) {
             // Readings already counted this run come first.
             for (day, outs) in std::mem::take(&mut store.days) {
                 let into = days.entry(day).or_default();
-                for (k, [s, l]) in outs {
-                    let t = into.entry(k).or_insert([0, 0]);
-                    t[0] += s;
-                    t[1] += l;
+                for (k, counts) in outs {
+                    let t = into.entry(k).or_insert([0; SLOTS]);
+                    for (a, b) in t.iter_mut().zip(counts) {
+                        *a += b;
+                    }
                 }
             }
             store.days = days;
@@ -113,10 +123,12 @@ fn count(days: &mut Days, day: &str, outputs: &[(String, f32)]) -> bool {
             .entry(day.to_string())
             .or_default()
             .entry(key.clone())
-            .or_insert([0, 0]);
+            .or_insert([0; SLOTS]);
         t[0] += 1;
-        if *db >= LOUD_DB {
-            t[1] += 1;
+        for (i, loud) in LOUD_DB.iter().enumerate() {
+            if *db >= *loud {
+                t[1 + i] += 1;
+            }
         }
         any = true;
     }
@@ -151,7 +163,7 @@ pub fn flush() {
     }
 }
 
-/// The last week, newest day first: `{ today, loudDb, days: [{ day, outputs: { key: [sound, loud] } }] }`.
+/// The last week, newest day first: `{ today, loudDb, days: [{ day, outputs: { key: [sound, …at or above each of loudDb] } }] }`.
 pub fn get() -> Value {
     let mut store = STORE.locked();
     load(&mut store);
@@ -182,11 +194,21 @@ mod tests {
         let outs = |a: f32, b: f32| vec![("Bus[0]".to_string(), a), ("Bus[1]".to_string(), b)];
         assert!(count(&mut days, "2026-12-06", &outs(-20.0, -80.0)));
         assert!(count(&mut days, "2026-12-06", &outs(-5.0, -45.0)));
-        assert!(!count(&mut days, "2026-12-06", &outs(-70.0, -90.0)), "silence isn't counted");
-        assert_eq!(days["2026-12-06"]["Bus[0]"], [2, 1]);
-        assert_eq!(days["2026-12-06"]["Bus[1]"], [1, 0]);
+        assert!(
+            !count(&mut days, "2026-12-06", &outs(-70.0, -90.0)),
+            "silence isn't counted"
+        );
+        assert_eq!(days["2026-12-06"]["Bus[0]"], [2, 2, 1, 1, 1]);
+        assert_eq!(days["2026-12-06"]["Bus[1]"], [1, 0, 0, 0, 0]);
+        // A day saved before the loud level could be chosen counts as loud at −10 dB.
+        let old = parse(&json!({ "days": { "2026-12-01": { "Bus[0]": [60, 30] } } }));
+        assert_eq!(old["2026-12-01"]["Bus[0]"], [60, 0, 0, 30, 0]);
         for d in 1..=9 {
-            count(&mut days, &format!("2026-12-{:02}", 6 + d), &outs(-20.0, -20.0));
+            count(
+                &mut days,
+                &format!("2026-12-{:02}", 6 + d),
+                &outs(-20.0, -20.0),
+            );
         }
         assert_eq!(days.len(), KEEP_DAYS);
         assert!(!days.contains_key("2026-12-06"));

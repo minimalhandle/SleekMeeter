@@ -118,6 +118,12 @@ function renderKey(c,e) {
       const gpu=keys.some(k=>mf[k].engine==='nvidia');
       return draw({name:s.channel&&ch?ch.name:'ALL MICS',icon:'mic',caption:gpu?'NVIDIA RTX':'CPU RNNOISE',color:gpu?C.green:C.cyan,active:true});
     }
+    case 'volumelimit':{
+      // Volume limit (ear protection) on one output: its level, or off (press to switch).
+      const lim=st.soundLimit;if(!lim)return tile({name:'VOLUME LIMIT',icon:'speaker',caption:'Update Sleekmeeter',color:C.muted});
+      const key=s.channel||'Bus[0]',level=lim[key]&&lim[key]!=='off'?lim[key]:'';
+      return draw({name:ch?ch.name:'VOLUME LIMIT',icon:'speaker',caption:level?'LIMIT '+level.replace('-','−')+' DB':'NO LIMIT',color:level?C.green:C.muted,active:!!level});
+    }
     case 'brb':return draw({name:'STREAM MODE',icon:'coffee',caption:st.brb?'BACK LIVE':st.brbSet?'GO BRB':'Not set up',color:st.brb?C.amber:C.cyan,active:!!st.brb});
     case 'record':return draw({name:'RECORDER',icon:'record',caption:st.recording?'RECORDING':'START RECORD',color:st.recording?C.red:C.cyan,active:!!st.recording});
     case 'replay':return st.replay===undefined?tile({name:'REPLAY',icon:'replay',caption:'Update Sleekmeeter',color:C.muted}):st.replay?draw({name:'INSTANT REPLAY',icon:'replay',caption:'SAVE REPLAY',color:C.green,active:true}):tile({name:'INSTANT REPLAY',icon:'settings',caption:'Turn on in app',color:C.amber});

@@ -126,7 +126,7 @@ function paintEasedNote(st) {
 function applyMicFxStatus(st) {
   if (!st) return micFxLast;
   micFxLast = st;
-  if (settingsDlg.open) paintEasedNote(st);
+  if (settingsDlg.open) { paintEasedNote(st); paintSoundCheck(); }
   paintInputWarnings(st);
   paintDuckSpeechStatus(st);
   if (drawerCh) paintSoundFx();
@@ -453,8 +453,12 @@ micPresetDlg.addEventListener("close", () => { micPresetTarget = ""; engine.micP
 let soundTake = "", soundBusy = false;
 const soundStatus = (t) => { $("#micSoundStatus").textContent = t; };
 function paintSoundCheck() {
-  const out = $("#micSoundOut").value;
-  $("#micSoundRecord").disabled = soundBusy;
+  const out = $("#micSoundOut").value, cs = micFxLast?.chains?.[CH().id];
+  const running = !!cs?.running && !cs.off;
+  $("#micSoundRecord").disabled = soundBusy || !running;
+  $("#micSoundRecord").title = running ? "" : "Switch mic clean-up on for this mic first";
+  const hint = $("#micSoundOff");
+  if (hint) hint.hidden = running || soundBusy;
   $("#micSoundRaw").disabled = $("#micSoundClean").disabled = soundBusy || soundTake !== CH().id || !out;
 }
 async function loadSoundCheck() {

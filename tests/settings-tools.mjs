@@ -508,15 +508,19 @@ try {
     const eased = text();
     paintPanelMic({ chains: { c1: { running: false, off: true } } });
     const off = { text: text(), toggle: document.querySelector('#panelMicToggle').textContent };
-    settings.panelMicFx = false; applyPanelOptions();
+    settings.micFx.chains.push({ id: 'c2', target: 'Strip[1]', on: true, engine: 'cpu' });
+    paintPanelMic({ chains: { c1: { running: true }, c2: { running: true } } });
+    const many = row.querySelector('b').textContent;
+        settings.panelMicFx = false; applyPanelOptions();
     const hidden = row.hidden;
-    return { nvidia, eased, off, hidden };
+    return { nvidia, eased, off, hidden, many };
   })()`);
   assert.deepEqual(panelMic, {
     nvidia: { shown: true, text: 'On · NVIDIA RTX', swap: 'Use CPU' },
     eased: 'On · CPU for now (GPU busy)',
     off: { text: 'Off', toggle: 'Switch on' },
     hidden: true,
+    many: 'Mic clean-up · all mics',
   });
   console.log('ok - the panel shows mic clean-up, its engine and a busy GPU, and hides when switched off');
   await send('Emulation.clearDeviceMetricsOverride');
@@ -552,6 +556,11 @@ try {
     aecEngine.value = 'cpu'; aecEngine.dispatchEvent(new Event('change'));
     out.aecEngineSaved = CH().aecEngine;
     out.soundOut = document.querySelector('#micSoundOut').options.length > 0;
+    // Clean-up off on this mic: Record is off too, and says why.
+    applyMicFxStatus({ available: true, chains: { [CH().id]: { running: false, off: true } } });
+    out.recordWhenOff = document.querySelector('#micSoundRecord').disabled && !document.querySelector('#micSoundOff').hidden;
+    applyMicFxStatus({ available: true, chains: { [CH().id]: { running: true, off: false } } });
+    out.recordWhenOn = !document.querySelector('#micSoundRecord').disabled && document.querySelector('#micSoundOff').hidden;
     out.playBefore = document.querySelector('#micSoundClean').disabled;
     document.querySelector('#micSoundRecord').click();
     await new Promise((r) => setTimeout(r, 300));
@@ -570,10 +579,58 @@ try {
   assert.equal(beta6.aecEngineShown, true);
   assert.equal(beta6.aecEngineSaved, 'cpu');
   assert.equal(beta6.soundOut, true);
+  assert.equal(beta6.recordWhenOff, true, 'Record waits for mic clean-up to run, and says so');
+  assert.equal(beta6.recordWhenOn, true);
   assert.equal(beta6.playBefore, true);
   assert.equal(beta6.playAfter, false, 'a recorded take can be played back');
   assert.match(beta6.soundStatus, /Got it/);
   console.log('ok - volume limit, listening summary, CPU echo removal and How do I sound?');
+  const fixes = await run(`(async () => {
+    const out = {};
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    // Volume limit working hard: the Sound tab says by how much, in amber past 10 dB.
+    settings.soundFx = { 'Bus[0]': { limit: '-12' } };
+    openDrawer(chans.find((c) => c.prefix === 'Bus[0]'));
+    await wait(200);
+    applyMicFxStatus({ ...micFxLast, soundFx: { 'Bus[0]': { running: true, limitDb: 3.2 } } });
+    out.gentle = document.querySelector('#sfxStatus').textContent;
+    applyMicFxStatus({ ...micFxLast, soundFx: { 'Bus[0]': { running: true, limitDb: 14 } } });
+    out.hard = document.querySelector('#sfxStatus').textContent;
+    out.hardWarn = document.querySelector('#sfxStatus').dataset.warn;
+    // A scene putting back the Sound tab updates the open drawer.
+    settings.soundFx = { 'Bus[0]': { limit: '-18', eq: 'bass' } };
+    refreshSoundFxFields();
+    out.sceneLimit = document.querySelector('#sfxLimit').value + '|' + document.querySelector('#sfxEq').value;
+    closeDrawer();
+    // Choosing what counts as loud re-reads the counts already kept.
+    openHistory();
+    await wait(300);
+    const loud = document.querySelector('#listenLoud');
+    out.loudDefault = loud.value;
+    loud.value = '-6'; loud.dispatchEvent(new Event('change'));
+    await wait(200);
+    out.loudSaved = settings.history.loudDb;
+    out.loudRow = document.querySelector('#listenStats .hist-row:not(.head)').textContent;
+    out.loudNote = document.querySelector('#listenNote').textContent;
+    historyDlg.close();
+    // A shortcut can switch the volume limit, defaulting to the first output.
+    out.action = ACTIONS.find(([k]) => k === 'volumelimit')?.[1];
+    const sel = document.createElement('select'), h = { action: 'volumelimit', target: '' };
+    fillTarget(sel, h);
+    out.actionTarget = h.target + '|' + sel.options[0].value;
+    return out;
+  })()`);
+  assert.match(fixes.gentle, /turning it down by 3 dB/);
+  assert.match(fixes.hard, /by 14 dB.*turn the game or app itself down/);
+  assert.equal(fixes.hardWarn, '1');
+  assert.equal(fixes.sceneLimit, '-18|bass');
+  assert.equal(fixes.loudDefault, '-10');
+  assert.equal(fixes.loudSaved, -6);
+  assert.match(fixes.loudRow, /15 min/, 'Loud today at -6 dB comes from its own count');
+  assert.equal(fixes.loudNote, '', 'Under an hour that loud: no warning');
+  assert.equal(fixes.action, 'Volume limit on or off');
+  assert.equal(fixes.actionTarget, 'Bus[0]|Bus[0]');
+  console.log('ok - volume limit status, scene restore, loud level choice and shortcut');
 
   await send('Emulation.setDeviceMetricsOverride', { width: 340, height: 120, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url: `http://127.0.0.1:${port}/osd.html` });

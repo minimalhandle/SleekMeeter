@@ -188,6 +188,10 @@ pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> 
         "micengine" => {
             crate::micfx::switch_engine(app, target, "")?;
         }
+        // Volume limit (ear protection) on one output or input, off or back on (soundfx.rs).
+        "volumelimit" => {
+            crate::soundfx::toggle_limit(app, target)?;
+        }
         // Discord's own mute and deafen (discord.rs).
         "discordmute" | "discorddeaf" => {
             let what = if kind == "discordmute" {

@@ -159,6 +159,10 @@ function buildFields() {
     const strips = (lists ? lists.strips : []).map((c) => ({ v: c.key, t: c.name }));
     h += row("Mic", `<select data-k="channel">${opts(strips, settings.channel || "", "Every mic")}</select>`);
     h += `<p class="hint">Swaps the mic's noise removal between NVIDIA RTX (on your graphics card) and CPU · RNNoise, for example before a heavy game. Set up noise removal first in Sleekmeeter: Settings → Microphone → Clean-up and plugins.</p>`;
+  } else if (action === "volumelimit") {
+    const chans = (lists ? [...lists.buses, ...lists.strips] : []).map((c) => ({ v: c.key, t: c.name }));
+    h += row("Channel", `<select data-k="channel">${opts(chans, settings.channel || "Bus[0]")}</select>`);
+    h += `<p class="hint">Switches the volume limit on this output off, and back on at its level with the next press, so a jump scare or someone shouting can't blast your ears. Pick the level first in Sleekmeeter: click the output's icon, then Sound → Volume limit. Green means on.</p>`;
   } else if (action === "balance") {
     h += row("When pressed", `<select data-k="mode">${opts([{ v: "game", t: "More game" }, { v: "chat", t: "More chat" }, { v: "centre", t: "Back to centre" }], settings.mode || "centre")}</select>`);
     if ((settings.mode || "centre") !== "centre") h += row("Step", `<select data-k="step">${opts([{ v: "5", t: "5 per press" }, { v: "10", t: "10 per press" }, { v: "20", t: "20 per press" }], String(settings.step || "10"))}</select>`);

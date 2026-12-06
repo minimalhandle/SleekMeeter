@@ -521,7 +521,13 @@ fn run_lanes(sh: &Shared, b: &AudioBuffer, output: bool) {
         }
         let left = unsafe { std::slice::from_raw_parts(b.r[c0], n) };
         let right = unsafe { std::slice::from_raw_parts(b.r[c0 + 1], n) };
-        for ((pair, left), right) in a.input[..n * 2].as_chunks_mut::<2>().0.iter_mut().zip(left).zip(right) {
+        for ((pair, left), right) in a.input[..n * 2]
+            .as_chunks_mut::<2>()
+            .0
+            .iter_mut()
+            .zip(left)
+            .zip(right)
+        {
             pair.copy_from_slice(&[*left, *right]);
         }
         l.inq.push(&a.input[..n * 2]);
@@ -806,7 +812,13 @@ pub(crate) mod nv {
             let ins = [near.as_ptr(), far.as_ptr()];
             let mut o = output.as_mut_ptr();
             let r = unsafe {
-                (self.f.run)(self.h, ins.as_ptr(), &mut o, near.len() as u32, AEC_CHANNELS)
+                (self.f.run)(
+                    self.h,
+                    ins.as_ptr(),
+                    &mut o,
+                    near.len() as u32,
+                    AEC_CHANNELS,
+                )
             };
             if r == 0 {
                 Ok(())
@@ -963,7 +975,11 @@ impl Worker {
                 let cpu = key.cpu;
                 let rider = key.rider.clone();
                 let (aec, aec_cpu) = (key.aec, key.aec_cpu);
-                move || work(lane, nvfx, aec, aec_cpu, frame, stereo, strength, stop2, cpu, rider)
+                move || {
+                    work(
+                        lane, nvfx, aec, aec_cpu, frame, stereo, strength, stop2, cpu, rider,
+                    )
+                }
             })
             .map_err(|e| e.to_string())?;
         Ok(Worker {
@@ -1043,7 +1059,13 @@ fn work(
             l.outq.push(if bypass { &input } else { &stereo_out });
             continue;
         }
-        for ((pair, left), right) in input.as_chunks::<2>().0.iter().zip(&mut left).zip(&mut right) {
+        for ((pair, left), right) in input
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .zip(&mut left)
+            .zip(&mut right)
+        {
             *left = pair[0];
             *right = pair[1];
         }
@@ -1089,11 +1111,11 @@ fn work(
             capture_frame(lane, 1, aligned_raw, &mid);
         }
         // Compare: the raw mic, just as late, so switching back and forth doesn't jump.
-        for (pair, &sample) in
-            stereo_out
-                .as_chunks_mut::<2>().0.iter_mut()
-                .zip(if bypass { aligned_raw } else { &mid })
-        {
+        for (pair, &sample) in stereo_out.as_chunks_mut::<2>().0.iter_mut().zip(if bypass {
+            aligned_raw
+        } else {
+            &mid
+        }) {
             pair.fill(sample);
         }
         l.outq.push(&stereo_out);
@@ -1154,7 +1176,7 @@ pub fn record_take(app: &AppHandle, id: &str) -> Result<(), String> {
     let channel = state.channel.load(Ordering::Relaxed);
     if !state.active.load(Ordering::Acquire) || rate == 0 || channel == usize::MAX {
         return Err(
-            "Start an effect or VST3 plugin on this mic before recording a comparison.".into(),
+            "Mic clean-up isn't running on this mic. Switch on noise removal, echo removal, level riding or a plugin first, then record.".into(),
         );
     }
     let started = Instant::now();
@@ -1579,7 +1601,10 @@ pub fn switch_engine(app: &AppHandle, target: &str, want: &str) -> Result<&'stat
     if to == "nvidia" && !available() {
         drop(s);
         show_osd_text(app, "Noise removal", "NVIDIA not installed", false, "mic");
-        return Err("NVIDIA's Audio Effects runtime isn't installed (it needs an NVIDIA RTX graphics card)".into());
+        return Err(
+            "NVIDIA's Audio Effects runtime isn't installed (it needs an NVIDIA RTX graphics card)"
+                .into(),
+        );
     }
     for &i in &hit {
         chains[i]["engine"] = json!(to);
@@ -1593,7 +1618,11 @@ pub fn switch_engine(app: &AppHandle, target: &str, want: &str) -> Result<&'stat
     crate::save_soon(app);
     // Its own event: settings-changed carries every setting, and the mixer only takes a few.
     let _ = app.emit("mic-engine", mic_fx);
-    let label = if to == "cpu" { "CPU · RNNoise" } else { "NVIDIA RTX" };
+    let label = if to == "cpu" {
+        "CPU · RNNoise"
+    } else {
+        "NVIDIA RTX"
+    };
     show_osd_text(app, "Noise removal", label, to == "nvidia", "mic");
     log_info!("Mic clean-up: noise removal engine set to {label} by request");
     Ok(to)
@@ -1712,8 +1741,20 @@ pub fn scene_snapshot(app: &AppHandle) -> Value {
             json!({ "off": is_off(&c.live, &ch.id), "strength": strength }),
         );
     }
+    // Every channel's Sound tab too: EQ preset, Steadier volume and Volume limit (soundfx.rs).
+    out.insert(
+        SCENE_SOUND_FX.into(),
+        if c.sound.is_object() {
+            c.sound.clone()
+        } else {
+            json!({})
+        },
+    );
     Value::Object(out)
 }
+
+/// Where a scene keeps the Sound tab settings, among its mics (which are keyed by channel).
+pub const SCENE_SOUND_FX: &str = "_soundFx";
 
 /// A scene loaded: put back what it saved (mics it doesn't mention stay as they are).
 pub fn scene_apply(app: &AppHandle, saved: &Value) {
@@ -1724,6 +1765,23 @@ pub fn scene_apply(app: &AppHandle, saved: &Value) {
     } else {
         json!({})
     };
+    // Scenes saved since 0.23.0-beta.6 put back the Sound tab: the window is told, since it owns it.
+    if let Some(fx) = map.get(SCENE_SOUND_FX).filter(|v| v.is_object()) {
+        let changed = {
+            let st = app.state::<Settings>();
+            let mut s = st.0.locked();
+            let changed = s["soundFx"] != *fx
+                && !(s["soundFx"].is_null() && fx.as_object().is_some_and(|m| m.is_empty()));
+            if changed {
+                s["soundFx"] = fx.clone();
+            }
+            changed
+        };
+        if changed {
+            crate::save_soon(app);
+            let _ = app.emit("sound-fx", fx.clone());
+        }
+    }
     for ch in &c.chains {
         if let Some(v) = map.get(&ch.target) {
             live[&ch.id]["off"] = json!(v["off"].as_bool().unwrap_or(false));
@@ -2058,7 +2116,11 @@ pub fn spawn(app: AppHandle) {
                 if fell_back {
                     eased_notes.push("Noise removal is on CPU · RNNoise meanwhile.".into());
                 }
-                if ch.on && !ch.cpu && ch.effect.starts_with("dereverb") && (paused || (fell_back && ch.effect == "dereverb_denoiser")) {
+                if ch.on
+                    && !ch.cpu
+                    && ch.effect.starts_with("dereverb")
+                    && (paused || (fell_back && ch.effect == "dereverb_denoiser"))
+                {
                     eased_notes.push("Room echo removal is paused meanwhile.".into());
                 }
                 // NVIDIA's speaker echo removal moves to the CPU rather than stopping.
@@ -2068,11 +2130,19 @@ pub fn spawn(app: AppHandle) {
                 }
                 let mut rider_cfg = ch.rider.clone();
                 rider_cfg.on &= !stereo && rate == RATE;
-                if !stereo && rate != RATE && ((ch.on && ch.cpu) || ch.rider.on || (ch.aec && ch.aec_cpu)) {
-                    notes.push(rate_note("CPU clean-up and mic level riding need 48 kHz", rate, preferred));
+                if !stereo
+                    && rate != RATE
+                    && ((ch.on && ch.cpu) || ch.rider.on || (ch.aec && ch.aec_cpu))
+                {
+                    notes.push(rate_note(
+                        "CPU clean-up and mic level riding need 48 kHz",
+                        rate,
+                        preferred,
+                    ));
                 }
                 let mut aec_ok = ch.aec && !ch.aec_cpu && nv_can && !paused;
-                let mut aec_cpu_ok = ch.aec && !stereo && rate == RATE && (ch.aec_cpu || aec_to_cpu);
+                let mut aec_cpu_ok =
+                    ch.aec && !stereo && rate == RATE && (ch.aec_cpu || aec_to_cpu);
                 if (aec_ok || aec_cpu_ok) && !ref_ok {
                     aec_ok = false;
                     aec_cpu_ok = false;
@@ -2241,6 +2311,8 @@ pub fn spawn(app: AppHandle) {
                         "running": running,
                         "off": off,
                         "message": message,
+                        // Where speaker echo removal runs right now, for Check my setup (health.rs).
+                        "echo": if running && key.aec { Value::from("nvidia") } else if running && key.aec_cpu { Value::from("cpu") } else { Value::Null },
                         "gpuWarning": gpu_warning,
                         "gpuSerious": gpu_serious,
                         // What is eased off on this mic right now, for the note under the engine.
@@ -2356,7 +2428,8 @@ pub fn spawn(app: AppHandle) {
                 };
                 fx_status.insert(
                     w.target.clone(),
-                    json!({ "running": running, "message": message }),
+                    json!({ "running": running, "message": message,
+                        "limitDb": crate::soundfx::limit_reduction(&w.target) }),
                 );
             }
             *STATUS.locked() = json!({

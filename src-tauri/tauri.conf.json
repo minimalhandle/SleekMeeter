@@ -11,6 +11,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "Sleekmeeter",
         "width": 1400,
         "height": 800,
@@ -22,6 +23,7 @@
       },
       {
         "label": "osd",
+        "create": false,
         "title": "Sleekmeeter overlay",
         "url": "osd.html",
         "width": 340,

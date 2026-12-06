@@ -350,6 +350,11 @@ pub fn open_page(page: &str) -> Result<(), String> {
         .map_err(|e| format!("Couldn't open Windows settings: {e}"))
 }
 
+#[cfg(test)]
+pub fn power_plan_for_test() -> Option<String> {
+    power_plan()
+}
+
 #[cfg(not(windows))]
 pub fn open_page(_: &str) -> Result<(), String> {
     Err("Windows settings open on Windows".into())
@@ -416,13 +421,8 @@ mod tests {
     fn worst_state_wins() {
         let ok = item("ok", "a", "");
         let warn = item("warn", "b", "");
-        assert_eq!(worst(&[ok.clone()]), "ok");
+        assert_eq!(worst(std::slice::from_ref(&ok)), "ok");
         assert_eq!(worst(&[ok.clone(), warn.clone()]), "warn");
         assert_eq!(worst(&[warn, item("bad", "c", "")]), "bad");
     }
-}
-
-#[cfg(test)]
-pub fn power_plan_for_test() -> Option<String> {
-    power_plan()
 }

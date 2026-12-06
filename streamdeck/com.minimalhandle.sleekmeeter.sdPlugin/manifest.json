@@ -186,6 +186,23 @@
       ]
     },
     {
+      "Name": "Volume limit",
+      "UUID": "com.minimalhandle.sleekmeeter.volumelimit",
+      "Icon": "imgs/actions/level",
+      "Tooltip": "Switch the volume limit on an output on or off, to protect your ears.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/keys/level",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
       "Name": "Level step",
       "UUID": "com.minimalhandle.sleekmeeter.level",
       "Icon": "imgs/actions/level",

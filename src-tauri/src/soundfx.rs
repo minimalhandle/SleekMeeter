@@ -14,7 +14,8 @@
 use crate::LockExt;
 
 use serde_json::Value;
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
 
 /// EQ presets Settings offers: (id, name).
 pub const EQ_PRESETS: &[(&str, &str)] = &[
@@ -44,6 +45,68 @@ pub const LIMITS: &[(&str, &str)] = &[
     ("-18", "Quiet (−18 dB)"),
     ("-24", "Very quiet (−24 dB)"),
 ];
+
+/// Switch the volume limit on `target` ("Bus[0]") off, or back on at the level it had (−12 dB
+/// the first time). For shortcuts, MIDI, Sleekmeeter Remote and the Stream Deck. Returns whether
+/// it's on now.
+pub fn toggle_limit(app: &tauri::AppHandle, target: &str) -> Result<bool, String> {
+    use tauri::{Emitter, Manager};
+    let target = if target.is_empty() { "Bus[0]" } else { target };
+    let valid_target = ["Strip[", "Bus["].iter().any(|p| {
+        target
+            .strip_prefix(p)
+            .and_then(|t| t.strip_suffix(']'))
+            .is_some_and(|n| n.parse::<u8>().is_ok())
+    });
+    if !valid_target {
+        return Err(format!("{target} isn't a channel"));
+    }
+    let (on, level, fx) = {
+        let state = app.state::<crate::Settings>();
+        let mut s = state.0.locked();
+        if !s["soundFx"].is_object() {
+            s["soundFx"] = serde_json::json!({});
+        }
+        let entry = &mut s["soundFx"][target];
+        if !entry.is_object() {
+            *entry = serde_json::json!({});
+        }
+        let now = valid(entry["limit"].as_str().unwrap_or("off"), LIMITS);
+        let (on, level) = if now != "off" {
+            entry["limitWas"] = Value::from(now.clone());
+            entry["limit"] = Value::from("off");
+            (false, now)
+        } else {
+            let was = valid(entry["limitWas"].as_str().unwrap_or("-12"), LIMITS);
+            let level = if was == "off" { "-12".to_string() } else { was };
+            entry["limit"] = Value::from(level.clone());
+            (true, level)
+        };
+        (on, level, s["soundFx"].clone())
+    };
+    crate::save_soon(app);
+    let _ = app.emit("sound-fx", fx);
+    let text = if on {
+        format!("On · {} dB", level.replace('-', "−"))
+    } else {
+        "Off".into()
+    };
+    crate::show_osd_text(app, "Volume limit", &text, on, "speaker");
+    log_info!("Volume limit on {target}: {text}");
+    Ok(on)
+}
+
+/// Each channel's volume limit for Sleekmeeter Remote and the Stream Deck: { "Bus[0]": "-12" }.
+pub fn limits_state(sound_fx: &Value) -> Value {
+    let mut out = serde_json::Map::new();
+    for (target, v) in sound_fx.as_object().into_iter().flatten() {
+        out.insert(
+            target.clone(),
+            Value::from(valid(v["limit"].as_str().unwrap_or("off"), LIMITS)),
+        );
+    }
+    Value::Object(out)
+}
 
 /// Most channels one target can have: virtual strips and buses are 8 (7.1).
 const MAX_CH: usize = 8;
@@ -232,32 +295,74 @@ impl Leveller {
     }
 }
 
-/// Ear protection: a stereo-linked peak limiter. The gain drops on the very sample that would go
-/// over the ceiling, so nothing ever does, then recovers over about a third of a second. Audio
-/// below the ceiling is left alone.
+/// Look-ahead for the volume limit: 1 ms at 48 kHz. Everything on that channel plays this much
+/// later, so the level can come down smoothly just before a peak instead of on it (no click).
+const LOOK: usize = 48;
+
+/// Ear protection: a stereo-linked look-ahead peak limiter. Nothing ever goes over the ceiling:
+/// the gain for each sample is the lowest any sample in the next millisecond needs, averaged over
+/// that millisecond, so it glides down before a peak and every sample still stays under. It then
+/// recovers over about a third of a second. Audio below the ceiling is left alone.
+///
+/// (A sliding minimum, then a moving average of the same length, delayed by that length: each
+/// averaged value covers the sample leaving the delay, so it can't let it through too loud.)
 struct Limiter {
     ceiling: f32,
-    gain: f32,
     release: f32,
+    /// Released gain, after the minimum.
+    held: f32,
+    /// The gain each of the last LOOK samples needs.
+    need: [f32; LOOK],
+    /// The last LOOK released minimums, and their sum.
+    mins: [f32; LOOK],
+    sum: f32,
+    delay: [[f32; LOOK]; MAX_CH],
+    pos: usize,
 }
 
 impl Limiter {
     fn new(limit: &str, rate: f32) -> Option<Limiter> {
-        let db: f32 = limit.parse().ok().filter(|d: &f32| (-60.0..0.0).contains(d))?;
+        let db: f32 = limit
+            .parse()
+            .ok()
+            .filter(|d: &f32| (-60.0..0.0).contains(d))?;
         Some(Limiter {
             ceiling: 10f32.powf(db / 20.0),
-            gain: 1.0,
             release: (-1.0 / (0.3 * rate)).exp(),
+            held: 1.0,
+            need: [1.0; LOOK],
+            mins: [1.0; LOOK],
+            sum: LOOK as f32,
+            delay: [[0.0; LOOK]; MAX_CH],
+            pos: 0,
         })
     }
-    /// Gain (linear) for a sample whose loudest channel is `peak`.
+
+    /// One frame (a sample per channel), in place, played LOOK - 1 samples late.
     #[inline]
-    fn gain(&mut self, peak: f32) -> f32 {
-        self.gain = 1.0 + self.release * (self.gain - 1.0);
-        if peak * self.gain > self.ceiling {
-            self.gain = self.ceiling / peak;
+    fn run(&mut self, frame: &mut [f32]) -> f32 {
+        let peak = frame.iter().fold(0f32, |m, s| m.max(s.abs()));
+        self.need[self.pos] = if peak > self.ceiling {
+            self.ceiling / peak
+        } else {
+            1.0
+        };
+        let min = self.need.iter().fold(1f32, |m, &g| m.min(g));
+        self.held = min.min(1.0 + self.release * (self.held - 1.0));
+        self.sum += self.held - self.mins[self.pos];
+        self.mins[self.pos] = self.held;
+        let gain = (self.sum / LOOK as f32).min(1.0);
+        let oldest = (self.pos + 1) % LOOK;
+        for (c, s) in frame.iter_mut().enumerate().take(MAX_CH) {
+            self.delay[c][self.pos] = *s;
+            *s = self.delay[c][oldest] * gain;
         }
-        self.gain
+        self.pos = oldest;
+        if self.pos == 0 {
+            // Keep the running sum from drifting.
+            self.sum = self.mins.iter().sum();
+        }
+        gain
     }
 }
 
@@ -271,6 +376,21 @@ struct Target {
     filters: Vec<Vec<Biquad>>,
     level: Option<Leveller>,
     limit: Option<Limiter>,
+    /// The lowest volume limit gain since Settings last asked (f32 bits).
+    worst: Arc<AtomicU32>,
+}
+
+/// Each channel with a volume limit, and how far it has turned it down since last asked. Read
+/// without the audio thread's lock, so asking never holds up the audio.
+static REDUCTION: Mutex<Vec<(String, Arc<AtomicU32>)>> = Mutex::new(Vec::new());
+
+/// How much the volume limit on `target` turned it down since the last call, in dB (0 when it
+/// didn't), or None without a limit there.
+pub fn limit_reduction(target: &str) -> Option<f32> {
+    let list = REDUCTION.locked();
+    let (_, worst) = list.iter().find(|(t, _)| t == target)?;
+    let gain = f32::from_bits(worst.swap(1f32.to_bits(), Ordering::Relaxed));
+    Some((-20.0 * gain.max(1e-6).log10()).max(0.0))
 }
 
 struct Bank {
@@ -365,7 +485,7 @@ pub fn sync(wants: &[Want], rate: u32) {
         return;
     }
     let r = rate.max(8000) as f32;
-    let targets = wants
+    let targets: Vec<Target> = wants
         .iter()
         .map(|w| Target {
             output: w.output,
@@ -376,7 +496,14 @@ pub fn sync(wants: &[Want], rate: u32) {
                 .collect(),
             level: Leveller::new(&w.level, r),
             limit: Limiter::new(&w.limit, r),
+            worst: Arc::new(AtomicU32::new(1f32.to_bits())),
         })
+        .collect();
+    *REDUCTION.locked() = wants
+        .iter()
+        .zip(&targets)
+        .filter(|(_, t)| t.limit.is_some())
+        .map(|(w, t)| (w.target.clone(), t.worst.clone()))
         .collect();
     *BANK.locked() = Some(Bank { rate, key, targets });
 }
@@ -433,14 +560,21 @@ pub unsafe fn process(w: &[*mut f32], chans: usize, n: usize, output: bool) {
         }
         // Last, so nothing before it can push past the limit.
         if let Some(lim) = &mut t.limit {
+            let mut frame = [0f32; MAX_CH];
+            let mut lowest = 1f32;
             for k in 0..n {
-                let peak = bufs.iter().flatten().fold(0f32, |m, b| m.max(b[k].abs()));
-                let g = lim.gain(peak);
-                if g < 1.0 {
-                    for b in bufs.iter_mut().flatten() {
-                        b[k] *= g;
+                for (c, b) in bufs.iter().enumerate() {
+                    frame[c] = b.as_ref().map_or(0.0, |b| b[k]);
+                }
+                lowest = lowest.min(lim.run(&mut frame[..t.nch]));
+                for (c, b) in bufs.iter_mut().enumerate() {
+                    if let Some(b) = b {
+                        b[k] = frame[c];
                     }
                 }
+            }
+            if lowest < f32::from_bits(t.worst.load(Ordering::Relaxed)) {
+                t.worst.store(lowest.to_bits(), Ordering::Relaxed);
             }
         }
     }
@@ -506,26 +640,53 @@ mod tests {
     }
 
     #[test]
-    fn volume_limit_never_goes_over_and_leaves_quiet_audio_alone() {
+    fn volume_limit_never_goes_over_glides_and_leaves_quiet_audio_alone() {
         let rate = 48_000.0;
         let mut lim = Limiter::new("-12", rate).unwrap();
         let ceiling = 10f32.powf(-12.0 / 20.0);
-        // A quiet passage, then a sudden full-scale blast (a jump scare), then quiet again.
+        // A quiet passage, then a sudden full-scale blast (a jump scare), on two channels.
         let quiet = sine(440.0, rate, 24_000, 0.1);
         let blast = sine(440.0, rate, 4_800, 1.0);
-        let mut out = Vec::new();
-        for s in quiet.iter().chain(blast.iter()) {
-            out.push(s * lim.gain(s.abs()));
+        let input: Vec<f32> = quiet.iter().chain(blast.iter()).copied().collect();
+        let (mut out, mut gains) = (Vec::new(), Vec::new());
+        for &s in &input {
+            let mut frame = [s, -s];
+            gains.push(lim.run(&mut frame));
+            assert_eq!(frame[0], -frame[1], "both channels get the same gain");
+            out.push(frame[0]);
         }
-        assert!(out.iter().all(|s| s.abs() <= ceiling + 1e-6), "never above the limit");
-        assert!((out[..24_000].iter().zip(&quiet).all(|(a, b)| (a - b).abs() < 1e-6)), "untouched below it");
-        let blast_peak = out[24_000..].iter().fold(0f32, |m, s| m.max(s.abs()));
-        assert!(blast_peak > ceiling * 0.95, "loud audio is held at the limit, not muted");
+        assert!(
+            out.iter().all(|s| s.abs() <= ceiling * 1.0001),
+            "never above the limit"
+        );
+        // Quiet audio comes out untouched, just 1 ms later.
+        let late = LOOK - 1;
+        assert!(
+            out[late..20_000]
+                .iter()
+                .zip(&input)
+                .all(|(a, b)| (a - b).abs() < 1e-6),
+            "untouched below it"
+        );
+        let blast_peak = out[24_000 + late..]
+            .iter()
+            .fold(0f32, |m, s| m.max(s.abs()));
+        assert!(
+            blast_peak > ceiling * 0.9,
+            "loud audio is held near the limit, not muted"
+        );
+        // No click: the gain never jumps, it glides down over the look-ahead.
+        let step = gains
+            .windows(2)
+            .map(|w| (w[1] - w[0]).abs())
+            .fold(0f32, f32::max);
+        assert!(step <= 1.0 / LOOK as f32 + 1e-4, "largest gain step {step}");
         // It recovers: two seconds later quiet audio is back to full level.
+        let mut g = 0.0;
         for s in sine(440.0, rate, 96_000, 0.1) {
-            lim.gain(s.abs());
+            g = lim.run(&mut [s]);
         }
-        assert!(lim.gain(0.1) > 0.99);
+        assert!(g > 0.99, "gain {g}");
         assert!(Limiter::new("off", rate).is_none() && Limiter::new("5", rate).is_none());
     }
 
@@ -546,7 +707,10 @@ mod tests {
             (w[0].target.as_str(), w[0].output, w[0].ch0, w[0].nch),
             ("Bus[1]", true, 8, 8)
         );
-        assert_eq!((w[1].target.as_str(), w[1].limit.as_str()), ("Bus[2]", "-18"));
+        assert_eq!(
+            (w[1].target.as_str(), w[1].limit.as_str()),
+            ("Bus[2]", "-18")
+        );
         assert_eq!(
             (w[2].target.as_str(), w[2].output, w[2].ch0, w[2].nch),
             ("Strip[3]", false, 6, 8)

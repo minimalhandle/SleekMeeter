@@ -56,7 +56,9 @@ $zip = Join-Path $out "Sleekmeeter-$ver-portable.zip"
 try {
     Copy-Item -LiteralPath 'src-tauri\target\release\sleekmeeter.exe' -Destination $files[0]
     Copy-Item -LiteralPath 'docs\dev-build-readme.md' -Destination $files[1]
-    Copy-Item -LiteralPath 'docs\third-party\nnnoiseless.txt' -Destination $files[2]
+    # One notices file: nnnoiseless (CPU noise removal), then sonora (CPU echo removal).
+    $notices = (Get-Content -Raw -LiteralPath 'docs\third-party\nnnoiseless.txt') + "`r`n`r`n----------------------------------------`r`n`r`n" + (Get-Content -Raw -LiteralPath 'docs\third-party\sonora.txt')
+    [IO.File]::WriteAllText($files[2], $notices)
     Copy-Item -LiteralPath LICENSE -Destination $files[3]
     Compress-Archive -LiteralPath $files -DestinationPath $zip -Force
 } finally {

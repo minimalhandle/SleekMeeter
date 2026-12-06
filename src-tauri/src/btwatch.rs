@@ -250,6 +250,11 @@ pub fn spawn(app: AppHandle) {
 }
 
 #[cfg(test)]
+pub fn scan_for_test() -> Vec<User> {
+    scan(&bluetooth_mics())
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -285,14 +290,12 @@ mod tests {
             device: "Buds".into(),
             app: "Chrome".into(),
         };
-        assert_eq!(arrived(&[], &[a.clone()]), vec![a.clone()]);
-        assert!(arrived(&[a.clone()], &[a.clone()]).is_empty());
-        assert_eq!(arrived(&[a.clone()], &[a.clone(), b.clone()]), vec![b]);
+        assert_eq!(arrived(&[], std::slice::from_ref(&a)), vec![a.clone()]);
+        assert!(arrived(std::slice::from_ref(&a), std::slice::from_ref(&a)).is_empty());
+        assert_eq!(
+            arrived(std::slice::from_ref(&a), &[a.clone(), b.clone()]),
+            vec![b]
+        );
         assert!(arrived(&[a], &[]).is_empty());
     }
-}
-
-#[cfg(test)]
-pub fn scan_for_test() -> Vec<User> {
-    scan(&bluetooth_mics())
 }
