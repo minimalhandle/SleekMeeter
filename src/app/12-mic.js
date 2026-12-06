@@ -108,9 +108,23 @@ function paintInputWarnings(st) {
     el.setAttribute("aria-label", `${displayName(ch)} effects warning. ${warning.text} Open input effects`);
   }
 }
+// While Sleekmeeter eases off a busy GPU, the engine choice stays as saved: say what runs now.
+function paintEasedNote(st) {
+  const note = $("#micFxEasedNote"), c = CH(), e = st?.chains?.[c.id]?.gpuEased;
+  note.hidden = !e;
+  if (!e) return;
+  const nvidia = c.on && c.engine !== "cpu", effect = c.effect || "denoiser";
+  const room = nvidia && effect.startsWith("dereverb") && (e.paused || (e.noiseOnCpu && effect === "dereverb_denoiser"));
+  const speaker = e.paused && c.aec;
+  const paused = speaker && room ? "speaker and room echo removal are paused" : speaker ? "speaker echo removal is paused"
+    : room ? "room echo removal is paused" : "";
+  const parts = [e.noiseOnCpu ? "noise removal is on CPU · RNNoise" : "", paused].filter(Boolean);
+  note.textContent = `Right now ${parts.join(" and ")}, because your GPU is too busy. Everything goes back to NVIDIA once it has had room for 30 seconds.`;
+}
 function applyMicFxStatus(st) {
   if (!st) return micFxLast;
   micFxLast = st;
+  if (settingsDlg.open) paintEasedNote(st);
   paintInputWarnings(st);
   paintDuckSpeechStatus(st);
   if (drawerCh) paintSoundFx();
@@ -171,6 +185,7 @@ async function refreshMicFx() {
   text.textContent = cs.off ? "" : set(c) ? (cs.message || st.message || "") + extra : "";
   text.dataset.ok = cs.running && !cs.gpuWarning ? "1" : "";
   text.dataset.warn = cs.running && cs.gpuWarning ? "1" : "";
+  paintEasedNote(st);
   // Tabs: a green dot on mics that are running.
   document.querySelectorAll("#micTabs [data-chain]").forEach((b) => {
     const d = b.querySelector(".dot");

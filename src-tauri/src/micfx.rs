@@ -2141,6 +2141,8 @@ pub fn spawn(app: AppHandle) {
                         "message": message,
                         "gpuWarning": gpu_warning,
                         "gpuSerious": gpu_serious,
+                        // What is eased off on this mic right now, for the note under the engine.
+                        "gpuEased": if eased && !off { json!({ "noiseOnCpu": fell_back, "paused": paused }) } else { Value::Null },
                         "latencyMs": if running { ((latency_ms(sh, l) + if key.cpu || key.rider.on { 10.0 } else { 0.0 } + NVIDIA_MODEL_MS * (key.aec as u8 + key.effect.is_some() as u8) as f32) * 10.0).round() / 10.0 } else { 0.0 },
                         "riderGainDb": if running && key.rider.on { f32::from_bits(l.rider_gain.load(Ordering::Relaxed)) } else { 0.0 },
                         "underruns": l.underruns.load(Ordering::Relaxed),

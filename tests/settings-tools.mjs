@@ -301,12 +301,21 @@ try {
       const shownForEcho = !row.hidden;
       c.aec = false; syncMicFx();
       const hiddenForCpu = row.hidden;
+      // The "Right now" note while Sleekmeeter eases off a busy GPU.
+      Object.assign(c, { on: true, engine: 'nvidia', effect: 'dereverb_denoiser', aec: true }); syncMicFx();
+      const note = document.querySelector('#micFxEasedNote');
+      applyMicFxStatus({ chains: { [c.id]: { running: true, gpuEased: { noiseOnCpu: true, paused: true } } } });
+      const easedBoth = note.hidden ? '' : note.textContent;
+      applyMicFxStatus({ chains: { [c.id]: { running: true, gpuEased: { noiseOnCpu: true, paused: false } } } });
+      const easedStep1 = note.textContent;
+      applyMicFxStatus({ chains: { [c.id]: { running: true } } });
+      const noteGone = note.hidden;
       settingsDlg.close();
 
       const p = { ...(await engine.perfStats()), nvidiaGpu: { watching: true, gpuPercent: 98, framesLastMinute: 6000, lateLastMinute: 240,
         framesSinceStart: 9000, lateSinceStart: 300, cpuFallback: true, nvidiaPaused: true, fallbacks: 1 } };
       paintPerf(p);
-      return { busyQuiet, badge, title, toastText, toastedOnce, cleared, shown, onByDefault, saved, shownForRoomEcho, shownForEcho, hiddenForCpu,
+      return { busyQuiet, badge, title, toastText, toastedOnce, cleared, shown, onByDefault, saved, shownForRoomEcho, shownForEcho, hiddenForCpu, easedBoth, easedStep1, noteGone,
         performance: document.querySelector('#perfSummary').textContent, report: perfReport(p),
         filter: [...document.querySelectorAll('#audioEventFilter option')].some((o) => o.value === 'mic') };
     } finally {
@@ -326,6 +335,9 @@ try {
   assert.equal(gpu.shownForRoomEcho, true, 'Room echo removal can pause too');
   assert.equal(gpu.shownForEcho, true, 'Speaker echo removal can pause too');
   assert.equal(gpu.hiddenForCpu, true);
+  assert.equal(gpu.easedBoth, 'Right now noise removal is on CPU · RNNoise and speaker and room echo removal are paused, because your GPU is too busy. Everything goes back to NVIDIA once it has had room for 30 seconds.');
+  assert.match(gpu.easedStep1, /^Right now noise removal is on CPU · RNNoise and room echo removal is paused, because/);
+  assert.equal(gpu.noteGone, true);
   assert.match(gpu.performance, /NVIDIA GPU use98 %/);
   assert.match(gpu.performance, /240 of 6000 in the last minute · 300 since start · moved to the CPU 1 time/);
   assert.match(gpu.performance, /Easing off the GPUNoise removal on the CPU, echo removal paused/);

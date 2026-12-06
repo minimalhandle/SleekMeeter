@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.23.0-beta.6
+This test version keeps your voice steady in heavy games when NVIDIA's speaker echo removal is on.
+
+- **Echo removal pauses when the GPU is still too busy:** in 0.23.0-beta.5, noise removal moved to **CPU · RNNoise** when a game left NVIDIA too little of the graphics card. Speaker echo removal has no CPU version, though, so it stayed on NVIDIA, kept falling behind, and your voice could still sound robotic. Now, if frames are still late a few seconds after noise removal moves, speaker echo and room echo removal pause too. They come back with noise removal once the graphics card has been under 85% use for 30 seconds. A mic with only speaker echo removal or only room echo removal pauses it straight away. While echo removal is paused, people may hear your speakers through your mic if you don't wear headphones. The volume overlay says so, and **Check my setup** and **Audio Event History** include it.
+- **See what's running right now:** while Sleekmeeter eases off the GPU, **Settings → Microphone** shows a note under **Noise removal engine** saying what has moved or paused. Your saved choice stays as it is, so the engine no longer looks as if it didn't switch. **Performance** also says when echo removal is paused.
+- **The option covers both steps:** it's now called **When a game leaves NVIDIA too little of the GPU, ease off it until it has room again**, and shows for any mic using NVIDIA's effects, including speaker echo removal on its own.
+
 ## 0.23.0-beta.5
 This test version keeps your voice clear when a game leaves NVIDIA's mic clean-up too little of the graphics card.
 

@@ -355,7 +355,7 @@ With an NVIDIA RTX graphics card, **Settings → Microphone → Clean-up and plu
 
 If a game uses nearly all of the graphics card, NVIDIA's clean-up can fall behind and your voice can sound robotic or choppy. Sleekmeeter warns you when that happens. The volume overlay says so over your game, the mic's channel shows a warning badge, a message pops up in Sleekmeeter, and the mic's status in Settings explains what to do. If the graphics card just stays at 95% use or more, the mic's status in Settings warns ahead, without the badge. **Check my setup** says if it fell behind in the last 24 hours. Cap the game's frame rate or lower its graphics settings, or switch the noise removal engine to **CPU · RNNoise**.
 
-By default, noise removal also moves to **CPU · RNNoise** by itself while NVIDIA's clean-up is falling behind. It goes back once the graphics card has been under 85% use for 30 seconds. Room echo removal on its own and speaker echo removal have no CPU version, so they stay on NVIDIA. Switch this off with the option under **Noise removal engine**. **Performance** shows the graphics card's use and how many of the mic's frames came back late.
+By default, noise removal also moves to **CPU · RNNoise** by itself while NVIDIA's clean-up is falling behind. It goes back once the graphics card has been under 85% use for 30 seconds. Speaker echo and room echo removal have no CPU version, so if frames are still late after that, they pause until the graphics card has room. A mic with only echo removal pauses it straight away. Your saved choice under **Noise removal engine** doesn't change; a note under it says what's running right now. Switch this off with the option under **Noise removal engine**. **Performance** shows the graphics card's use and how many of the mic's frames came back late.
 
 It runs inside Voicemeeter, before the fader, gate and compressor, so every output gets the clean voice. Sleekmeeter does the work, so it only runs while Sleekmeeter is open; if Sleekmeeter closes, your mic carries on without it. It needs:
 
@@ -540,7 +540,7 @@ Push this folder to a GitHub repository. The included workflow (`.github/workflo
    npm run build
    ```
 3. The app is at `dist\release\Sleekmeeter\Sleekmeeter.exe`.
-4. For a local test build, run `npm run package:dev`. The per-user installer and portable zip land in `dist\release`, with a `-dev` suffix such as `0.23.0-beta.5-dev`.
+4. For a local test build, run `npm run package:dev`. The per-user installer and portable zip land in `dist\release`, with a `-dev` suffix such as `0.23.0-beta.6-dev`.
 5. To package a release, run `npm run package`. The installer and portable zip land in `dist\release`, along with an MSI when the version supports it.
 
 For live development with Voicemeeter running: `npm run dev`.
