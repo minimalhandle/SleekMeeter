@@ -353,6 +353,8 @@ Turn on **Settings → Streaming → Instant replay** and Sleekmeeter keeps the 
 
 With an NVIDIA RTX graphics card, **Settings → Microphone → Clean-up and plugins** removes background noise (keyboard, fans, the dog), room echo, or both from your mic using NVIDIA's AI on the graphics card. It's much stronger than Voicemeeter's own denoiser. Pick the mic (one of Voicemeeter's hardware inputs) and how strong it should be; Settings shows whether it's running and how much delay it adds (about 25 ms).
 
+If a game uses nearly all of the graphics card, NVIDIA's clean-up can fall behind and your voice can sound robotic or choppy. Sleekmeeter warns you when that happens. The mic's channel shows a warning badge, a message pops up in Sleekmeeter, and the mic's status in Settings explains what to do. It also warns earlier if the graphics card stays at 95% use or more. Cap the game's frame rate or lower its graphics settings, or switch the noise removal engine to **CPU · RNNoise**.
+
 It runs inside Voicemeeter, before the fader, gate and compressor, so every output gets the clean voice. Sleekmeeter does the work, so it only runs while Sleekmeeter is open; if Sleekmeeter closes, your mic carries on without it. It needs:
 
 - NVIDIA's free **Audio Effects SDK** runtime for your card, from NVIDIA's Maxine developer site. Sleekmeeter doesn't include or download it, and only loads it while mic clean-up is on (it uses some memory on the graphics card).
@@ -536,7 +538,7 @@ Push this folder to a GitHub repository. The included workflow (`.github/workflo
    npm run build
    ```
 3. The app is at `dist\release\Sleekmeeter\Sleekmeeter.exe`.
-4. For a local test build, run `npm run package:dev`. The per-user installer and portable zip land in `dist\release`, with a `-dev` suffix such as `0.23.0-beta.4-dev`.
+4. For a local test build, run `npm run package:dev`. The per-user installer and portable zip land in `dist\release`, with a `-dev` suffix such as `0.23.0-beta.5-dev`.
 5. To package a release, run `npm run package`. The installer and portable zip land in `dist\release`, along with an MSI when the version supports it.
 
 For live development with Voicemeeter running: `npm run dev`.

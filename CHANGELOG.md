@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.23.0-beta.5
+This test version warns you when a game leaves NVIDIA's mic clean-up too little of the graphics card.
+
+- **Warning when your GPU is too busy for NVIDIA's mic clean-up.** When a game uses nearly all of your NVIDIA graphics card, the clean-up can fall behind and your voice can sound robotic or choppy. Sleekmeeter now notices when that happens and shows a warning badge on the mic's channel. A message with **Details** also pops up in Sleekmeeter, and the mic's status in **Settings → Microphone** turns amber and says what to do: cap the game's frame rate, lower its graphics settings, or switch **Noise removal engine** to **CPU · RNNoise**. It also warns earlier if the graphics card stays at 95% use or more for a few seconds.
+
 ## 0.23.0-beta.4
 This test version makes it easier to check where apps are playing, set up the tray panel, and report audio problems.
 
