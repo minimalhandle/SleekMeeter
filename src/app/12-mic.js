@@ -89,7 +89,9 @@ function paintInputWarnings(st) {
   const gpu = [...warnings.entries()].find(([, w]) => st.chains?.[w.id]?.gpuWarning);
   if (gpu && !gpuWarned) {
     const ch = chans.find((x) => x.prefix === gpu[0]);
-    toast("Your NVIDIA GPU is too busy for mic clean-up. Your voice may sound robotic",
+    toast(st.chains[gpu[1].id].gpuWarning.includes("moved to CPU")
+      ? "Your NVIDIA GPU is too busy, so noise removal moved to the CPU for now"
+      : "Your NVIDIA GPU is too busy for mic clean-up. Your voice may sound robotic",
       ch ? { label: "Details", run: () => openInputEffects(ch, gpu[1].id) } : null, 10000);
   }
   gpuWarned = !!gpu;
@@ -511,6 +513,9 @@ function syncMicFx() {
   $("#micFxEngine").value = cpu ? "cpu" : "nvidia";
   $("#micFxEngineRow").hidden = !!c.stereo;
   $("#micFxGpuHint").hidden = !!c.stereo || cpu;
+  // Room echo removal on its own has no CPU version to move to.
+  $("#micFxGpuFallbackRow").hidden = !!c.stereo || cpu || !c.on || c.effect === "dereverb";
+  $("#micFxGpuFallback").checked = MF().gpuFallback !== false;
   $("#micFxOnText").textContent = cpu ? "Remove background noise with CPU RNNoise (48 kHz, no GPU required)" : "Remove background noise with NVIDIA RTX";
   $("#micFxEffect").closest(".field").hidden = cpu;
   $("#micRiderSection").hidden = !!c.stereo || kind !== "hw";
@@ -552,6 +557,7 @@ function syncMicFx() {
 }
 $("#micFxOn").addEventListener("change", (e) => { CH().on = e.target.checked; saveSettings(); syncMicFx(); });
 $("#micFxEngine").addEventListener("change", (e) => { CH().engine = e.target.value; saveSettings(); syncMicFx(); });
+$("#micFxGpuFallback").addEventListener("change", (e) => { MF().gpuFallback = e.target.checked; saveSettings(); });
 $("#micRiderOn").addEventListener("change", (e) => { RIDER().on = e.target.checked; saveSettings(); syncMicFx(); });
 $("#micFxMode").addEventListener("change", (e) => {
   stopListening();
@@ -569,7 +575,11 @@ $("#micFxTarget").addEventListener("change", (e) => {
   if (wasBus && fxKind(c.target) !== "bus") c.stereo = false;
   saveSettings(); syncMicFx(); setTimeout(refreshMicFx, 800);
 });
-$("#micFxEffect").addEventListener("change", (e) => { CH().effect = e.target.value; saveSettings(); setTimeout(refreshMicFx, 800); });
+$("#micFxEffect").addEventListener("change", (e) => {
+  CH().effect = e.target.value;
+  $("#micFxGpuFallbackRow").hidden = !!CH().stereo || CH().engine === "cpu" || !CH().on || CH().effect === "dereverb";
+  saveSettings(); setTimeout(refreshMicFx, 800);
+});
 
 const levelOf = (lv, prefix) => {
   const m = /^(Strip|Bus)\[(\d)\]$/.exec(prefix || "");

@@ -1397,6 +1397,14 @@ struct Cfg {
     /// Listening EQ and leveller per channel (soundfx.rs).
     sound: Value,
     ducking: Value,
+    /// Move NVIDIA noise removal to the CPU while the GPU is too busy (on unless switched off).
+    gpu_fallback: bool,
+}
+
+/// This mic's NVIDIA noise removal could run on the CPU (RNNoise) instead. Room echo removal
+/// on its own has no CPU version.
+fn can_fall_back(ch: &Chain) -> bool {
+    ch.on && !ch.cpu && !ch.stereo && ch.effect != "dereverb"
 }
 
 fn cfg(app: &AppHandle) -> Cfg {
@@ -1414,6 +1422,7 @@ fn cfg(app: &AppHandle) -> Cfg {
         states: s["vstState"].clone(),
         sound: s["soundFx"].clone(),
         ducking: s["ducking"].clone(),
+        gpu_fallback: m["gpuFallback"] != false,
     }
 }
 
@@ -1815,6 +1824,16 @@ pub fn spawn(app: AppHandle) {
                 .map(|v| v.round() as u32)
                 .filter(|&v| v >= 8000);
             let chains: Vec<&Chain> = c.chains.iter().take(LANES).collect();
+            // Noise removal may move to the CPU while a game leaves NVIDIA too little GPU
+            // (gpuload.rs), if the option is on and a mic has NVIDIA noise removal.
+            crate::gpuload::allow_fallback(
+                c.gpu_fallback
+                    && rate == RATE
+                    && chains
+                        .iter()
+                        .any(|ch| can_fall_back(ch) && !is_off(&c.live, &ch.id)),
+            );
+            let fallback = crate::gpuload::cpu_fallback();
 
             // Plugins, on every mic (they load whenever listed, so their editors open).
             let mut wants = Vec::new();
@@ -1936,8 +1955,13 @@ pub fn spawn(app: AppHandle) {
                     notes.push(rate_note("NVIDIA's effects need 48 kHz", rate, preferred));
                 }
                 let nv_can = !stereo && available() && rate == RATE;
-                let mut nv_ok = ch.on && !ch.cpu && nv_can;
-                let cpu_ok = !stereo && ch.on && ch.cpu && rate == RATE;
+                // The GPU is too busy: noise removal runs on the CPU for now.
+                let fell_back = fallback && can_fall_back(ch) && rate == RATE;
+                let mut nv_ok = ch.on && !ch.cpu && nv_can && !fell_back;
+                let cpu_ok = !stereo && ch.on && (ch.cpu || fell_back) && rate == RATE;
+                if fell_back && ch.effect == "dereverb_denoiser" {
+                    notes.push("Room echo removal is paused until then.".into());
+                }
                 let mut rider_cfg = ch.rider.clone();
                 rider_cfg.on &= !stereo && rate == RATE;
                 if !stereo && rate != RATE && ((ch.on && ch.cpu) || ch.rider.on) {
@@ -2057,13 +2081,16 @@ pub fn spawn(app: AppHandle) {
                     what.push("automatic mic level riding".into());
                 }
                 let mut gpu_warning = None;
-                if running && !off && (key.aec || key.effect.is_some()) {
-                    if let Some(p) = crate::nvhost::problem() {
-                        notes.push(p);
+                if running && !off && (key.aec || key.effect.is_some() || fell_back) {
+                    if key.aec || key.effect.is_some() {
+                        if let Some(p) = crate::nvhost::problem() {
+                            notes.push(p);
+                        }
                     }
                     // The game (or anything else) leaving NVIDIA's clean-up too little GPU.
                     if let Some(w) = crate::gpuload::warning() {
-                        notes.push(w.clone());
+                        // Before the room echo note, which follows on from it.
+                        notes.insert(0, w.clone());
                         gpu_warning = Some(w);
                     }
                 }

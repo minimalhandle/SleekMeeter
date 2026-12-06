@@ -1749,6 +1749,8 @@ fn perf_stats() -> Value {
     s["version"] = json!(update::CURRENT);
     // NVIDIA's mic clean-up runs in a helper process of its own (nvhost.rs), only while used.
     s["nvidiaHelperMb"] = json!(nvhost::memory_mb().map(|m| (m * 10.0).round() / 10.0));
+    // How busy the NVIDIA GPU is and how many of the mic's frames came back late (gpuload.rs).
+    s["nvidiaGpu"] = gpuload::perf();
     s
 }
 
@@ -3985,6 +3987,7 @@ fn main() {
                 replay::spawn(handle.clone());
                 loudness::spawn(handle.clone());
                 midi::spawn(handle.clone());
+                gpuload::spawn(handle.clone());
                 micfx::spawn(handle.clone());
                 devnotify::start();
                 spawn_window_janitor(handle.clone());

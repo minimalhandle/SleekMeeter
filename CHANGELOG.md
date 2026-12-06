@@ -1,9 +1,13 @@
 # Changelog
 
 ## 0.23.0-beta.5
-This test version warns you when a game leaves NVIDIA's mic clean-up too little of the graphics card.
+This test version keeps your voice clear when a game leaves NVIDIA's mic clean-up too little of the graphics card.
 
-- **Warning when your GPU is too busy for NVIDIA's mic clean-up.** When a game uses nearly all of your NVIDIA graphics card, the clean-up can fall behind and your voice can sound robotic or choppy. Sleekmeeter now notices when that happens and shows a warning badge on the mic's channel. A message with **Details** also pops up in Sleekmeeter, and the mic's status in **Settings → Microphone** turns amber and says what to do: cap the game's frame rate, lower its graphics settings, or switch **Noise removal engine** to **CPU · RNNoise**. It also warns earlier if the graphics card stays at 95% use or more for a few seconds.
+- **Warning when your GPU is too busy for NVIDIA's mic clean-up.** When a game uses nearly all of your NVIDIA graphics card, the clean-up can fall behind and your voice can sound robotic or choppy. Sleekmeeter now notices within a few seconds and shows a warning badge on the mic's channel. A message with **Details** also pops up in Sleekmeeter, and the mic's status in **Settings → Microphone** turns amber and says what to do: cap the game's frame rate, lower its graphics settings, or switch **Noise removal engine** to **CPU · RNNoise**. It also warns earlier if the graphics card stays at 95% use or more for a few seconds.
+- **See it over your game.** The volume overlay, which shows over full-screen games, now says when the GPU is too busy for mic clean-up, at most once every 2 minutes. It's off when the volume overlay is off.
+- **Noise removal moves to the CPU by itself.** When NVIDIA's clean-up falls behind, noise removal switches to **CPU · RNNoise** so your voice stays clear. It goes back to NVIDIA once the graphics card has been under 85% use for 30 seconds, and stays on the CPU for at least a minute. With **Noise and room echo removal**, room echo removal pauses until then. Room echo removal on its own and speaker echo removal stay on NVIDIA, as they have no CPU version. It's on by default; switch it off under **Noise removal engine** in **Settings → Microphone**.
+- **GPU numbers in Performance.** While NVIDIA's clean-up runs, **Performance** shows the graphics card's use, how many of the mic's frames came back late in the last minute and since start, and whether noise removal is on the CPU for now. **Copy report** includes them.
+- **Audio Event History** records when the clean-up falls behind and when noise removal moves to the CPU and back, under a new **Mic clean-up** filter.
 
 ## 0.23.0-beta.4
 This test version makes it easier to check where apps are playing, set up the tray panel, and report audio problems.

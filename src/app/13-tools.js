@@ -133,7 +133,7 @@ function audioReport(info, windows, events, apps, devices, formats, options) {
   const recent = (events || []).filter(event => Number.isFinite(event.at) && !Number.isNaN(new Date(event.at).getTime())).slice(0, 15);
   if (!recent.length) lines.push(events ? "No recent events." : "Audio Event History is unavailable.");
   for (const event of recent) {
-    const detail = ["device", "fallback", "routing"].includes(event.kind) ? event.detail : "";
+    const detail = ["device", "fallback", "routing", "mic"].includes(event.kind) ? event.detail : "";
     lines.push(`- ${date.format(event.at)} · ${event.title}${detail ? ` · ${detail}` : ""}`);
   }
   // Use the audio data above and redact configured secrets if they appear in free-form labels.
@@ -179,6 +179,11 @@ function perfUptime(secs) {
   const h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60);
   return h ? `${h} h ${m} min` : m ? `${m} min` : `${secs} s`;
 }
+// NVIDIA's frames that came back too late and went out uncleaned (they make a voice robotic).
+function perfLate(g) {
+  return `${g.lateLastMinute} of ${g.framesLastMinute} in the last minute · ${g.lateSinceStart} since start`
+    + (g.fallbacks ? ` · moved to the CPU ${g.fallbacks} ${g.fallbacks === 1 ? "time" : "times"}` : "");
+}
 function paintPerf(p) {
   perfLast = p;
   const summary = $("#perfSummary");
@@ -189,6 +194,10 @@ function paintPerf(p) {
   cell("Sleekmeeter's CPU", p.cpuPercent == null ? "–" : `${p.cpuPercent.toFixed(1)} %`);
   cell("Memory", p.memoryMb == null ? "–" : `${Math.round(p.memoryMb)} MB`);
   if (p.nvidiaHelperMb != null) cell("NVIDIA clean-up", `${Math.round(p.nvidiaHelperMb)} MB`);
+  const gpu = p.nvidiaGpu;
+  if (gpu?.watching && gpu.gpuPercent != null) cell("NVIDIA GPU use", `${gpu.gpuPercent} %`);
+  if (gpu?.framesSinceStart) cell("Late NVIDIA clean-up frames", perfLate(gpu));
+  if (gpu?.cpuFallback) cell("Noise removal", "On the CPU for now (GPU too busy)");
   cell("Meter updates", meter ? `${Math.round(meter.perSecond)} a second` : "–");
   cell("App session lookups", appDiscovery ? `${perfRate(appDiscovery.perSecond)}/s · ${appDiscovery.total.all.count} since start` : "No lookups yet");
   cell("Running for", perfUptime(p.uptimeSecs || 0));
@@ -215,6 +224,10 @@ function paintPerf(p) {
 function perfReport(p) {
   const lines = [`Sleekmeeter ${p.version || ""} performance, running for ${perfUptime(p.uptimeSecs || 0)}`,
     `CPU ${p.cpuPercent == null ? "?" : p.cpuPercent.toFixed(1) + " %"}, memory ${p.memoryMb == null ? "?" : Math.round(p.memoryMb) + " MB"}${p.nvidiaHelperMb != null ? `, NVIDIA clean-up helper ${Math.round(p.nvidiaHelperMb)} MB` : ""}`];
+  const gpu = p.nvidiaGpu;
+  if (gpu?.watching || gpu?.framesSinceStart) {
+    lines.push(`NVIDIA GPU use ${gpu.gpuPercent == null ? "?" : gpu.gpuPercent + " %"}, late clean-up frames: ${perfLate(gpu)}${gpu.cpuFallback ? ", noise removal on the CPU for now" : ""}`);
+  }
   for (const l of p.loops || []) {
     lines.push(`${l.name}: ${perfRate(l.perSecond)}/s, ${l.total.all.count} since start, budget ${l.budgetMs} ms, slow ${l.slow.now} now / ${l.slow.all} total, avg ${perfMs(l.total.now.avgMs)}, max ${perfMs(l.total.all.maxMs)}`);
     for (const part of l.parts || []) lines.push(`  ${part.name}: avg ${perfMs(part.now.avgMs)}, max now ${perfMs(part.now.maxMs)}, max ever ${perfMs(part.all.maxMs)}`);
@@ -793,7 +806,8 @@ function showAudioEvent(e) {
     const ch = chans.find((c) => c.prefix === e.target && isHw(c));
     if (ch && settings.micFx?.chains?.some((c) => c.target === ch.prefix)) openInputEffects(ch);
     else openSettings("microphone");
-  } else if (e.kind === "routing") {
+  } else if (e.kind === "mic") openSettings("microphone");
+  else if (e.kind === "routing") {
     routeInspectTarget = e.target;
     openAppVolumes("flow");
     const inspector = $("#routeInspector");
