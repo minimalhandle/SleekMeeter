@@ -38,6 +38,7 @@ mod fades;
 mod files;
 mod gain;
 mod golive;
+mod gpuload;
 mod health;
 mod history;
 mod hooks;

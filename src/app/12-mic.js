@@ -47,6 +47,7 @@ const micName = (c, i) => { const ch = chans.find((x) => x.prefix === c.target);
 let micFxTimer = null;
 let micFxLast = { chains: {}, plugins: {} };
 let micFxRequest = null;
+let gpuWarned = false; // NVIDIA's clean-up short of GPU, already said
 let vstFound = null; // last scan, for the Add list
 let listening = false;
 function openInputEffects(ch, preferred = "") {
@@ -79,7 +80,19 @@ function paintInputWarnings(st) {
     else if (chain && !chain.off && !chain.running && !c.stereo && (c.on || c.aec || c.rider?.on) && chain.message) {
       warnings.set(c.target, { id: c.id, text: chain.message });
     }
+    // NVIDIA's clean-up running short of GPU (usually a game using all of it).
+    else if (chain?.running && !chain.off && chain.gpuWarning) {
+      warnings.set(c.target, { id: c.id, text: chain.gpuWarning });
+    }
   }
+  // Say it once when it starts, not on every poll.
+  const gpu = [...warnings.entries()].find(([, w]) => st.chains?.[w.id]?.gpuWarning);
+  if (gpu && !gpuWarned) {
+    const ch = chans.find((x) => x.prefix === gpu[0]);
+    toast("Your NVIDIA GPU is too busy for mic clean-up. Your voice may sound robotic",
+      ch ? { label: "Details", run: () => openInputEffects(ch, gpu[1].id) } : null, 10000);
+  }
+  gpuWarned = !!gpu;
   for (const ch of chans) {
     const el = ch.fxWarning;
     if (!el) continue;
@@ -152,7 +165,8 @@ async function refreshMicFx() {
     ? ` Adds about ${Math.round(cs.latencyMs)} ms of delay${nvidia ? ", most of it from NVIDIA's AI itself. CPU noise removal adds much less" : ""}.`
     : "";
   text.textContent = cs.off ? "" : set(c) ? (cs.message || st.message || "") + extra : "";
-  text.dataset.ok = cs.running ? "1" : "";
+  text.dataset.ok = cs.running && !cs.gpuWarning ? "1" : "";
+  text.dataset.warn = cs.running && cs.gpuWarning ? "1" : "";
   // Tabs: a green dot on mics that are running.
   document.querySelectorAll("#micTabs [data-chain]").forEach((b) => {
     const d = b.querySelector(".dot");

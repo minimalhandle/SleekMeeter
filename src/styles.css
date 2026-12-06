@@ -1073,6 +1073,7 @@ body:has(#appTray:not([hidden])) .toast { bottom: 58px; }
 .field input:focus { box-shadow: inset 0 0 0 1px var(--amber); }
 .obs-status { color: var(--muted); }
 .obs-status[data-ok="1"] { color: color-mix(in srgb, var(--led-g) 70%, var(--ink)); }
+.obs-status[data-warn="1"] { color: var(--amber); }
 .rule-head.obs-head, .obs-rule { grid-template-columns: 1.25fr 1fr 1fr 32px; }
 .obs-rule { display: grid; gap: 6px; width: 100%; align-items: center; color: var(--ink-2); }
 .obs-rule select, .rule select { min-width: 0; }

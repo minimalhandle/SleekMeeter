@@ -277,6 +277,7 @@ impl Chain {
         let spec = json!({ "cmd": "create", "lane": lane, "effect": effect, "aec": aec,
                            "rate": rate, "frame": frame, "strength": strength });
         USERS.fetch_add(1, Ordering::AcqRel);
+        crate::gpuload::set_active(true);
         let made = create(&spec);
         let (gen, frame) = match made {
             Ok(v) => v,
@@ -317,6 +318,7 @@ impl Chain {
         let s = unsafe { &mut *l.shm };
         // Still busy with an earlier frame (running late): don't queue another.
         if s.done.load(Ordering::Acquire) != s.req.load(Ordering::Acquire) {
+            crate::gpuload::frame(true);
             return Err("NVIDIA's clean-up is running late".into());
         }
         s.near[..n].copy_from_slice(&near[..n]);
@@ -331,6 +333,7 @@ impl Chain {
         let until = Instant::now() + Duration::from_millis(WAIT_MS);
         loop {
             if s.done.load(Ordering::Acquire) == seq {
+                crate::gpuload::frame(false);
                 let code = s.status.load(Ordering::Relaxed);
                 if code != 0 {
                     return Err(crate::micfx::nv_error_text(code));
@@ -340,6 +343,7 @@ impl Chain {
             }
             let left = until.saturating_duration_since(Instant::now());
             if left.is_zero() {
+                crate::gpuload::frame(true);
                 return Err("NVIDIA's clean-up is running late".into());
             }
             sys::wait(l.done, left.as_millis().max(1) as u32);
@@ -388,6 +392,8 @@ fn release() {
     if USERS.fetch_sub(1, Ordering::AcqRel) != 1 {
         return;
     }
+    // Unless another mic started using it in between.
+    crate::gpuload::set_active(USERS.load(Ordering::Acquire) != 0);
     std::thread::spawn(|| {
         std::thread::sleep(IDLE_STOP);
         if USERS.load(Ordering::Acquire) == 0 {
