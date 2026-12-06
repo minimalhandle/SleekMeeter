@@ -346,6 +346,9 @@ pub fn spawn(app: AppHandle) {
         let mut due: Option<(Instant, String)> = None;
         let mut last_restart: Option<Instant> = None;
         let mut fallback_watches: BTreeMap<usize, FallbackWatch> = BTreeMap::new();
+        // An automatic switch made when a device connected: (device, its profile, the profile before),
+        // so unplugging that device goes back to what was in use.
+        let mut came_from: Option<(String, String, String)> = None;
         let mut seen = crate::devnotify::now();
         loop {
             let timed = due.is_some() || fallback_watches.values().any(|w| w.candidate.is_some());
@@ -399,6 +402,7 @@ pub fn spawn(app: AppHandle) {
                     .or_insert_with(|| present(name.as_str()));
             }
             let mut back = None;
+            let mut gone = Vec::new();
             watch.retain(|name, was| {
                 let now = present(name.as_str());
                 if now && !*was {
@@ -406,6 +410,7 @@ pub fn spawn(app: AppHandle) {
                     back = Some(name.clone());
                 } else if !now && *was {
                     log_info!("Audio device gone: {name}");
+                    gone.push(name.clone());
                 }
                 *was = now;
                 // Keep watching a missing device even if Voicemeeter blanks its name;
@@ -414,6 +419,24 @@ pub fn spawn(app: AppHandle) {
             });
             if let Some(name) = back {
                 due = Some((Instant::now() + SETTLE, name));
+            }
+            if let Some((device, profile, before)) = came_from.clone() {
+                if gone.contains(&device) {
+                    came_from = None;
+                    let current = app.state::<Vm>().last.locked().clone();
+                    let (still, exists) = {
+                        let state = app.state::<Settings>();
+                        let s = state.0.locked();
+                        (
+                            outputs::current(&s, &current).as_deref() == Some(profile.as_str()),
+                            outputs::profiles(&s).iter().any(|p| p["name"] == before.as_str()),
+                        )
+                    };
+                    // Only if nothing else changed the outputs since, and the old profile is still saved.
+                    if still && exists {
+                        outputs::switch_with_osd(&app, &before, &format!("{device} unplugged"));
+                    }
+                }
             }
             if let Some((when, name)) = due.clone() {
                 let cooled = last_restart
@@ -428,14 +451,15 @@ pub fn spawn(app: AppHandle) {
                     let mut switched = false;
                     if let Some((profile, _)) = auto.iter().find(|(_, d)| *d == name) {
                         let current = app.state::<Vm>().last.locked().clone();
-                        let already = {
+                        let before = {
                             let state = app.state::<Settings>();
                             let s = state.0.locked();
-                            outputs::current(&s, &current).as_deref() == Some(profile.as_str())
+                            outputs::current(&s, &current)
                         };
-                        if !already {
+                        if before.as_deref() != Some(profile.as_str()) {
                             outputs::switch_with_osd(&app, profile, &format!("{name} connected"));
                             switched = true;
+                            came_from = before.map(|b| (name.clone(), profile.clone(), b));
                         }
                     }
                     if !restart_on && !switched {

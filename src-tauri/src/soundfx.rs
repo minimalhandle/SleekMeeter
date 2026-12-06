@@ -36,6 +36,15 @@ pub const LEVELS: &[(&str, &str)] = &[
     ("night", "Night mode"),
 ];
 
+/// Volume limits (ear protection): (id, name). The id is the ceiling in dB below full scale.
+pub const LIMITS: &[(&str, &str)] = &[
+    ("off", "Off"),
+    ("-6", "Loud (−6 dB)"),
+    ("-12", "Medium (−12 dB)"),
+    ("-18", "Quiet (−18 dB)"),
+    ("-24", "Very quiet (−24 dB)"),
+];
+
 /// Most channels one target can have: virtual strips and buses are 8 (7.1).
 const MAX_CH: usize = 8;
 
@@ -223,6 +232,35 @@ impl Leveller {
     }
 }
 
+/// Ear protection: a stereo-linked peak limiter. The gain drops on the very sample that would go
+/// over the ceiling, so nothing ever does, then recovers over about a third of a second. Audio
+/// below the ceiling is left alone.
+struct Limiter {
+    ceiling: f32,
+    gain: f32,
+    release: f32,
+}
+
+impl Limiter {
+    fn new(limit: &str, rate: f32) -> Option<Limiter> {
+        let db: f32 = limit.parse().ok().filter(|d: &f32| (-60.0..0.0).contains(d))?;
+        Some(Limiter {
+            ceiling: 10f32.powf(db / 20.0),
+            gain: 1.0,
+            release: (-1.0 / (0.3 * rate)).exp(),
+        })
+    }
+    /// Gain (linear) for a sample whose loudest channel is `peak`.
+    #[inline]
+    fn gain(&mut self, peak: f32) -> f32 {
+        self.gain = 1.0 + self.release * (self.gain - 1.0);
+        if peak * self.gain > self.ceiling {
+            self.gain = self.ceiling / peak;
+        }
+        self.gain
+    }
+}
+
 /// One channel's processing.
 struct Target {
     /// Output insert (a bus) rather than the input insert (a strip).
@@ -232,6 +270,7 @@ struct Target {
     nch: usize,
     filters: Vec<Vec<Biquad>>,
     level: Option<Leveller>,
+    limit: Option<Limiter>,
 }
 
 struct Bank {
@@ -251,6 +290,7 @@ pub struct Want {
     pub nch: usize,
     pub eq: String,
     pub level: String,
+    pub limit: String,
 }
 
 fn valid(id: &str, list: &[(&str, &str)]) -> String {
@@ -271,7 +311,8 @@ pub fn wants(sound_fx: &Value, layout: &crate::vm::Layout) -> Vec<Want> {
     for (target, v) in map {
         let eq = valid(v["eq"].as_str().unwrap_or("off"), EQ_PRESETS);
         let level = valid(v["level"].as_str().unwrap_or("off"), LEVELS);
-        if eq == "off" && level == "off" {
+        let limit = valid(v["limit"].as_str().unwrap_or("off"), LIMITS);
+        if eq == "off" && level == "off" && limit == "off" {
             continue;
         }
         let idx = |p: &str| -> Option<usize> {
@@ -305,6 +346,7 @@ pub fn wants(sound_fx: &Value, layout: &crate::vm::Layout) -> Vec<Want> {
             nch,
             eq,
             level,
+            limit,
         });
     }
     out.sort_by(|a, b| a.target.cmp(&b.target));
@@ -333,6 +375,7 @@ pub fn sync(wants: &[Want], rate: u32) {
                 .map(|_| bands(&w.eq).iter().map(|b| Biquad::new(*b, r)).collect())
                 .collect(),
             level: Leveller::new(&w.level, r),
+            limit: Limiter::new(&w.limit, r),
         })
         .collect();
     *BANK.locked() = Some(Bank { rate, key, targets });
@@ -385,6 +428,18 @@ pub unsafe fn process(w: &[*mut f32], chans: usize, n: usize, output: bool) {
                 let g = lev.gain(peak);
                 for b in bufs.iter_mut().flatten() {
                     b[k] *= g;
+                }
+            }
+        }
+        // Last, so nothing before it can push past the limit.
+        if let Some(lim) = &mut t.limit {
+            for k in 0..n {
+                let peak = bufs.iter().flatten().fold(0f32, |m, b| m.max(b[k].abs()));
+                let g = lim.gain(peak);
+                if g < 1.0 {
+                    for b in bufs.iter_mut().flatten() {
+                        b[k] *= g;
+                    }
                 }
             }
         }
@@ -451,22 +506,49 @@ mod tests {
     }
 
     #[test]
+    fn volume_limit_never_goes_over_and_leaves_quiet_audio_alone() {
+        let rate = 48_000.0;
+        let mut lim = Limiter::new("-12", rate).unwrap();
+        let ceiling = 10f32.powf(-12.0 / 20.0);
+        // A quiet passage, then a sudden full-scale blast (a jump scare), then quiet again.
+        let quiet = sine(440.0, rate, 24_000, 0.1);
+        let blast = sine(440.0, rate, 4_800, 1.0);
+        let mut out = Vec::new();
+        for s in quiet.iter().chain(blast.iter()) {
+            out.push(s * lim.gain(s.abs()));
+        }
+        assert!(out.iter().all(|s| s.abs() <= ceiling + 1e-6), "never above the limit");
+        assert!((out[..24_000].iter().zip(&quiet).all(|(a, b)| (a - b).abs() < 1e-6)), "untouched below it");
+        let blast_peak = out[24_000..].iter().fold(0f32, |m, s| m.max(s.abs()));
+        assert!(blast_peak > ceiling * 0.95, "loud audio is held at the limit, not muted");
+        // It recovers: two seconds later quiet audio is back to full level.
+        for s in sine(440.0, rate, 96_000, 0.1) {
+            lim.gain(s.abs());
+        }
+        assert!(lim.gain(0.1) > 0.99);
+        assert!(Limiter::new("off", rate).is_none() && Limiter::new("5", rate).is_none());
+    }
+
+    #[test]
     fn wants_maps_channels_to_insert_positions() {
         let s = json!({
             "Bus[1]": { "eq": "footsteps", "level": "off" },
             "Strip[3]": { "eq": "off", "level": "night" },
             "Strip[0]": { "eq": "off", "level": "off" },
             "Bus[9]": { "eq": "bass" },
+            "Bus[2]": { "limit": "-18" },
+            "Bus[3]": { "limit": "-7" },
         });
         let layout = crate::vm::Layout::for_edition(2); // Banana: 3 hw strips, 5 buses
         let w = wants(&s, &layout);
-        assert_eq!(w.len(), 2);
+        assert_eq!(w.len(), 3);
         assert_eq!(
             (w[0].target.as_str(), w[0].output, w[0].ch0, w[0].nch),
             ("Bus[1]", true, 8, 8)
         );
+        assert_eq!((w[1].target.as_str(), w[1].limit.as_str()), ("Bus[2]", "-18"));
         assert_eq!(
-            (w[1].target.as_str(), w[1].output, w[1].ch0, w[1].nch),
+            (w[2].target.as_str(), w[2].output, w[2].ch0, w[2].nch),
             ("Strip[3]", false, 6, 8)
         );
         assert_eq!(needs(&w), (true, true));

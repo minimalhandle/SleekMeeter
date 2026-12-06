@@ -172,6 +172,7 @@ pub fn defaults() -> Value {
         "panelMeters": true,
         "panelRestore": false,
         "panelDiscord": false,
+        "panelMicFx": true,
         "panelWasOpen": false,
         "panelSize": null,
         // Saved sets of output devices: [{ "name": "Headphones", "auto": false,

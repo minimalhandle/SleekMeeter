@@ -181,6 +181,11 @@
     <div class="mini-list" id="miniInputs" aria-label="Inputs"></div>
     <div class="mini-list" id="miniOutputs" aria-label="Outputs"></div>
   </main>
+  <div class="panel-only panel-discord panel-mic" id="panelMic" hidden>
+    <b>Mic clean-up</b><span id="panelMicText" role="status"></span>
+    <button type="button" class="btn small" id="panelMicToggle"></button>
+    <button type="button" class="btn small" id="panelMicEngine" title="Swap noise removal between NVIDIA RTX and CPU · RNNoise"></button>
+  </div>
   <div class="panel-only panel-discord" id="panelDiscord" role="status" hidden>
     <b>Discord</b><span id="panelDiscordText"></span>
   </div>
@@ -733,6 +738,12 @@
     <p class="hint" id="histEmpty" hidden>Nothing recorded yet. Leave Sleekmeeter running and the graph fills in as sound plays.</p>
     <p class="hint" id="histOff" hidden>Turn on <b>Remember how loud each channel was</b> above to start recording levels.</p>
     <p class="hint">Each line is the loudest reading of that channel in every few seconds. The red line is 0 dB: above it a channel distorts. History is only kept while Sleekmeeter runs.</p>
+    <h3 class="hist-sub">Listening summary</h3>
+    <label class="check"><input type="checkbox" id="listenOn"><span>Keep a daily listening summary: how long each output played sound and how long it was loud, for the last 7 days. It's saved on this PC only and never sent anywhere.</span></label>
+    <div class="hist-table listen-table" id="listenStats"></div>
+    <p class="hint obs-status" id="listenNote" role="status"></p>
+    <div class="btn-row"><button class="btn" id="listenClear" type="button">Clear summary</button></div>
+    <p class="hint">Counts while Sleekmeeter is open and Level history is on. Loud means the output's meter was above −10 dB. How loud that is in your ears also depends on Windows' volume and your headphones.</p>
   </dialog>
 
   <dialog class="dlg apps-dlg" id="appsDlg" aria-labelledby="appsTitle">
@@ -1288,15 +1299,16 @@
             <div class="field wide" id="micFxEngineRow"><label for="micFxEngine">Noise removal engine</label><select id="micFxEngine"><option value="cpu">CPU · RNNoise (any PC, best for gaming)</option><option value="nvidia">NVIDIA RTX (uses the graphics card)</option></select></div>
             <p class="hint" id="micFxGpuHint" hidden>NVIDIA’s clean-up runs on your graphics card, so it takes some of the GPU from your games. CPU · RNNoise uses very little and is the better pick while you play.</p>
             <p class="hint obs-status" id="micFxEasedNote" data-warn="1" role="status" hidden></p>
-            <label class="check" id="micFxGpuFallbackRow" hidden><input type="checkbox" id="micFxGpuFallback"><span>When a game leaves NVIDIA too little of the GPU, ease off it until it has room again: move noise removal to CPU · RNNoise, and if that isn't enough, pause speaker and room echo removal</span></label>
+            <label class="check" id="micFxGpuFallbackRow" hidden><input type="checkbox" id="micFxGpuFallback"><span>When a game leaves NVIDIA too little of the GPU, ease off it until it has room again: move noise removal to CPU · RNNoise, and if that isn't enough, move speaker echo removal to the CPU too and pause room echo removal</span></label>
             <label class="check"><input type="checkbox" id="micFxOn"><span id="micFxOnText">Remove background noise from this mic</span></label>
             <p class="hint" id="micFxMissing" hidden>NVIDIA's clean-up needs an NVIDIA RTX graphics card and NVIDIA's free <b>Audio Effects SDK</b> runtime, which isn't installed. Get it from NVIDIA's Maxine Audio Effects page, then come back here.</p>
             <div class="fold-body" data-needs="micfx">
               <div class="field wide"><label for="micFxEffect">Remove</label><select id="micFxEffect"></select></div>
               <div class="field wide"><label for="micFxStrength">Strength</label><input type="range" id="micFxStrength" min="0" max="100" step="5"><output for="micFxStrength"></output></div>
             </div>
-            <label class="check"><input type="checkbox" id="micFxAec"><span>Remove my speakers from this mic, for when you don't wear headphones (NVIDIA)</span></label>
+            <label class="check"><input type="checkbox" id="micFxAec"><span>Remove my speakers from this mic, for when you don't wear headphones</span></label>
             <div class="field wide" data-needs="micaec"><label for="micFxAecRef">Speakers on</label><select id="micFxAecRef"></select></div>
+            <div class="field wide" data-needs="micaec"><label for="micFxAecEngine">Echo removal engine</label><select id="micFxAecEngine"><option value="nvidia">NVIDIA RTX (uses the graphics card)</option><option value="cpu">CPU · WebRTC (any PC, no GPU)</option></select></div>
             <div id="micRiderSection">
               <h4 class="fold-sub">Automatic mic level riding</h4>
               <label class="check"><input type="checkbox" id="micRiderOn"><span>Keep my speaking level steady as I move towards or away from the mic</span></label>
@@ -1341,6 +1353,15 @@
               <button class="btn" id="micFxCompare" type="button" title="Hold to hear this mic without clean-up or plugins, then let go to hear them again">Hold to hear it without</button>
               <button class="btn" id="micFxRemoveMic" type="button" hidden>Remove this mic</button>
             </div>
+            <h4 class="fold-sub">How do I sound?</h4>
+            <p class="hint">Record four seconds of yourself talking, then play the same take back without clean-up and with it, at the same loudness, to hear what your friends hear. The recording stays in memory and is never saved.</p>
+            <div class="btn-row sound-check">
+              <button class="btn" id="micSoundRecord" type="button">Record 4 seconds</button>
+              <button class="btn" id="micSoundRaw" type="button" disabled>Play without clean-up</button>
+              <button class="btn" id="micSoundClean" type="button" disabled>Play with clean-up</button>
+              <select id="micSoundOut" aria-label="Play it on"></select>
+            </div>
+            <p class="hint obs-status" id="micSoundStatus" role="status"></p>
             <p class="hint">On an input, all of this happens inside Voicemeeter before its fader, gate and compressor, so it reaches every output. On an output, it happens just before the sound leaves. Either way it adds a little delay (shown above). It runs while Sleekmeeter is open; if Sleekmeeter closes, your mic carries on without it. NVIDIA's clean-up needs Voicemeeter at 48 kHz. Plugins run in a separate helper, so one that crashes doesn't take Sleekmeeter with it. Switch a mic's clean-up off and on with a shortcut, a Stream Deck key, Sleekmeeter Remote or a chat command, and scenes remember it.</p>
           </div>
         </details>
@@ -1389,6 +1410,7 @@
         <label class="check"><input type="checkbox" id="setPanelMute"><span>Show mute buttons in the panel</span></label>
         <label class="check"><input type="checkbox" id="setPanelRestore"><span>Reopen the panel on startup if it was open when Sleekmeeter quit</span></label>
         <label class="check"><input type="checkbox" id="setPanelDiscord"><span>Show who’s talking in Discord in the panel</span></label>
+        <label class="check"><input type="checkbox" id="setPanelMicFx"><span>Show mic clean-up in the panel, with buttons to switch it off and to swap NVIDIA and CPU</span></label>
         <fieldset class="panel-channel-settings">
           <legend>Channels in the tray volume panel</legend>
           <div id="panelChannelChoices"></div>

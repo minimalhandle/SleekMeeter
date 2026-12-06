@@ -25,7 +25,7 @@ fn dir() -> PathBuf {
 }
 
 /// Local date and time from the Windows clock, without a date library: YYYY-MM-DD, HH.MM.
-fn now_local() -> (String, String) {
+pub(crate) fn now_local() -> (String, String) {
     #[cfg(windows)]
     {
         use windows_sys::Win32::System::SystemInformation::GetLocalTime;

@@ -54,9 +54,10 @@ static FALLBACK_ALLOWED: AtomicBool = AtomicBool::new(false);
 static CAN_MOVE_NOISE: AtomicBool = AtomicBool::new(false);
 /// Easing off the GPU right now: step 1 moves noise removal to the CPU…
 static FALLBACK: AtomicBool = AtomicBool::new(false);
-/// …step 2, if frames are still late after that, also pauses NVIDIA's other effects (speaker
-/// echo and room echo removal, which have no CPU version). Late frames go out without them
-/// anyway; pausing them keeps the voice steady instead of jumping between the two.
+/// …step 2, if frames are still late after that, also takes NVIDIA's other effects off the GPU:
+/// speaker echo removal moves to the CPU (echo.rs) and room echo removal, which has no CPU
+/// version, pauses. Late frames go out without them anyway; this keeps the voice steady instead
+/// of jumping between the two.
 static PAUSE_NVIDIA: AtomicBool = AtomicBool::new(false);
 /// What to tell the user, and whether it is serious (frames late, or noise removal moved) rather
 /// than only a busy GPU, which many games cause all the time without the voice suffering.
@@ -121,6 +122,24 @@ pub fn warning() -> Option<(String, bool)> {
     let w = WARNING.locked();
     (!w.0.is_empty()).then(|| w.clone())
 }
+
+/// NVIDIA's driver library, opened once and shared (None without an NVIDIA GPU).
+fn shared_nvml() -> Option<&'static Mutex<nvml::Nvml>> {
+    static NVML: OnceLock<Option<Mutex<nvml::Nvml>>> = OnceLock::new();
+    NVML.get_or_init(|| nvml::Nvml::open().map(Mutex::new)).as_ref()
+}
+
+/// How busy the NVIDIA GPU is right now (%), for the go-live check.
+pub fn gpu_use_now() -> Option<u32> {
+    shared_nvml().and_then(|n| n.locked().busiest())
+}
+
+/// Audio Event History titles (written here) that mean NVIDIA's clean-up fell behind.
+pub const EVENTS_BEHIND: [&str; 3] = [
+    "NVIDIA mic clean-up falling behind",
+    "Noise removal moved to the CPU",
+    "NVIDIA echo removal paused",
+];
 
 /// For the Performance window and its report.
 pub fn perf() -> Value {
@@ -303,7 +322,7 @@ fn announce(title: &str, overlay: Option<&str>, detail: &str, last_overlay: &mut
 }
 
 fn watch() {
-    let nvml = nvml::Nvml::open();
+    let nvml = shared_nvml();
     if nvml.is_none() {
         log_info!("Mic clean-up: NVIDIA's GPU use isn't available; only late frames are watched");
     }
@@ -324,7 +343,7 @@ fn watch() {
         std::thread::sleep(Duration::from_secs(1));
         let frames = FRAMES.swap(0, Ordering::Relaxed);
         let late = LATE.swap(0, Ordering::Relaxed);
-        let util = nvml.as_ref().and_then(|n| n.busiest());
+        let util = nvml.and_then(|n| n.locked().busiest());
         let now = Instant::now();
         let level = state.second(frames, late, util, now);
         let step = state.fallback(
@@ -353,12 +372,12 @@ fn watch() {
         }
         let gpu = util.map_or_else(|| "unknown".into(), |u| format!("{u}%"));
         if step == 2 && was.1 != 2 {
-            log_warn!("Mic clean-up: GPU still too busy ({late} of {frames} frames late, GPU {gpu}); NVIDIA's echo removal paused");
+            log_warn!("Mic clean-up: GPU still too busy ({late} of {frames} frames late, GPU {gpu}); NVIDIA's echo removal eased off (speaker echo removal on the CPU, room echo removal paused)");
             // More important than whatever the overlay said a moment ago: say it now.
             last_overlay = None;
             announce(
                 "NVIDIA echo removal paused",
-                Some("GPU too busy: NVIDIA's echo removal paused"),
+                Some("GPU too busy: echo removal off the GPU"),
                 &format!("Frames were still coming back late (GPU use {gpu})"),
                 &mut last_overlay,
             );

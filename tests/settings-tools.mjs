@@ -335,16 +335,62 @@ try {
   assert.equal(gpu.shownForRoomEcho, true, 'Room echo removal can pause too');
   assert.equal(gpu.shownForEcho, true, 'Speaker echo removal can pause too');
   assert.equal(gpu.hiddenForCpu, true);
-  assert.equal(gpu.easedBoth, 'Right now noise removal is on CPU · RNNoise and speaker and room echo removal are paused, because your GPU is too busy. Everything goes back to NVIDIA once it has had room for 30 seconds.');
+  assert.equal(gpu.easedBoth, 'Right now noise removal is on CPU · RNNoise, speaker echo removal is on the CPU and room echo removal is paused, because your GPU is too busy. Everything goes back to NVIDIA once it has had room for 30 seconds.');
   assert.match(gpu.easedStep1, /^Right now noise removal is on CPU · RNNoise and room echo removal is paused, because/);
   assert.equal(gpu.noteGone, true);
   assert.match(gpu.performance, /NVIDIA GPU use98 %/);
   assert.match(gpu.performance, /240 of 6000 in the last minute · 300 since start · moved to the CPU 1 time/);
-  assert.match(gpu.performance, /Easing off the GPUNoise removal on the CPU, echo removal paused/);
-  assert.match(gpu.report, /easing off the GPU: noise removal on the CPU, echo removal paused/);
+  assert.match(gpu.performance, /Easing off the GPUNoise and speaker echo removal on the CPU, room echo removal paused/);
+  assert.match(gpu.report, /easing off the GPU: noise and speaker echo removal on the CPU, room echo removal paused/);
   assert.match(gpu.report, /NVIDIA GPU use 98 %, late clean-up frames: 240 of 6000/);
   assert.equal(gpu.filter, true);
   console.log('ok - GPU too busy for NVIDIA clean-up: badge, toast once, CPU fallback option, Performance');
+
+  // Switch automatically rules can keep mic clean-up off the GPU while a game runs.
+  const ruleMic = await run(`(async () => {
+    const before = settings.sceneRules;
+    try {
+      settings.sceneRules = [{ app: "heavy.exe", scene: "", restore: "", outputs: "", theme: "" }];
+      await renderRules();
+      const select = document.querySelector('#ruleList select[aria-label="Mic clean-up while it runs"]');
+      const options = [...select.options].map((o) => o.textContent);
+      select.value = "cpu"; select.dispatchEvent(new Event("change"));
+      const saved = settings.sceneRules[0].micCpu;
+      // The note in Settings says why while the rule applies.
+      const c = MF().chains[0];
+      const was = { on: c.on, engine: c.engine, effect: c.effect, aec: c.aec };
+      Object.assign(c, { on: true, engine: "nvidia", effect: "denoiser", aec: false });
+      openSettings("microphone"); syncMicFx();
+      applyMicFxStatus({ chains: { [c.id]: { running: true, gpuEased: { noiseOnCpu: true, paused: false, rule: "heavy.exe" } } } });
+      const note = document.querySelector("#micFxEasedNote").textContent;
+      settingsDlg.close();
+      Object.assign(c, was);
+      return { options, saved, note };
+    } finally { settings.sceneRules = before; }
+  })()`);
+  assert.deepEqual(ruleMic.options, ['Mic clean-up as usual', 'Mic clean-up: keep it off the GPU']);
+  assert.equal(ruleMic.saved, true);
+  assert.equal(ruleMic.note, 'Right now noise removal is on CPU · RNNoise, because heavy.exe is running (Scenes → Switch automatically). Everything goes back to NVIDIA when it closes.');
+  console.log('ok - Switch automatically rules can keep mic clean-up off the GPU');
+
+  // Switch the noise removal engine: a shortcut action, and the go-live check's button.
+  const engineSwitch = await run(`(async () => {
+    const c = MF().chains[0], was = { on: c.on, engine: c.engine, stereo: c.stereo };
+    try {
+      Object.assign(c, { on: true, engine: "nvidia", stereo: false });
+      engine.settings.micFx = settings.micFx;
+      const shortcut = ACTIONS.find(([k]) => k === "micengine")?.[1];
+      paintGoLive([{ state: "warn", label: "NVIDIA mic clean-up", detail: "Your NVIDIA GPU is already at 97% use.", action: "micCpu", button: "Switch to CPU · RNNoise" }]);
+      const button = [...document.querySelectorAll("#goLiveList button")].find((b) => b.textContent === "Switch to CPU · RNNoise");
+      button.click();
+      await new Promise((r) => setTimeout(r, 50));
+      return { shortcut, hasButton: !!button, engineNow: c.engine };
+    } finally { Object.assign(c, was); }
+  })()`);
+  assert.equal(engineSwitch.shortcut, 'Noise removal: NVIDIA or CPU');
+  assert.equal(engineSwitch.hasButton, true);
+  assert.equal(engineSwitch.engineNow, 'cpu', 'The go-live button moves noise removal to the CPU');
+  console.log('ok - noise removal engine switch: shortcut action and go-live button');
 
   const recents = await run(`(() => {
     openQuickActions();
@@ -452,6 +498,82 @@ try {
   assert(await run(`document.querySelector('#panelDiscord').hidden`));
   assert((await run(measurePanel)).height < panelSize.height);
   console.log('ok - the panel shows live Discord speakers and clears them on leaving voice');
+
+  const panelMic = await run(`(async () => {
+    settings.micFx = { chains: [{ id: 'c1', target: 'Strip[0]', on: true, engine: 'nvidia', effect: 'denoiser' }] };
+    paintPanelMic({ chains: { c1: { running: true, off: false } } });
+    const row = document.querySelector('#panelMic'), text = () => document.querySelector('#panelMicText').textContent;
+    const nvidia = { shown: !row.hidden, text: text(), swap: document.querySelector('#panelMicEngine').textContent };
+    paintPanelMic({ chains: { c1: { running: true, off: false, gpuEased: { noiseOnCpu: true } } } });
+    const eased = text();
+    paintPanelMic({ chains: { c1: { running: false, off: true } } });
+    const off = { text: text(), toggle: document.querySelector('#panelMicToggle').textContent };
+    settings.panelMicFx = false; applyPanelOptions();
+    const hidden = row.hidden;
+    return { nvidia, eased, off, hidden };
+  })()`);
+  assert.deepEqual(panelMic, {
+    nvidia: { shown: true, text: 'On · NVIDIA RTX', swap: 'Use CPU' },
+    eased: 'On · CPU for now (GPU busy)',
+    off: { text: 'Off', toggle: 'Switch on' },
+    hidden: true,
+  });
+  console.log('ok - the panel shows mic clean-up, its engine and a busy GPU, and hides when switched off');
+  await send('Emulation.clearDeviceMetricsOverride');
+  await send('Page.navigate', { url: `http://127.0.0.1:${port}/index.html?edition=3` });
+  await sleep(1500);
+  const beta6 = await run(`(async () => {
+    const out = {};
+    // Volume limit in an output's drawer.
+    const bus = chans.find((c) => c.prefix === 'Bus[0]');
+    openDrawer(bus);
+    await new Promise((r) => setTimeout(r, 200));
+    const limit = document.querySelector('#sfxLimit');
+    out.limitOptions = [...limit.options].map((o) => o.value).join(',');
+    limit.value = '-12'; limit.dispatchEvent(new Event('change'));
+    out.limitSaved = settings.soundFx['Bus[0]'].limit;
+    out.limitHint = document.querySelector('#sfxAbout').textContent;
+    limit.value = 'off'; limit.dispatchEvent(new Event('change'));
+    out.limitCleared = !settings.soundFx || !settings.soundFx['Bus[0]'];
+    closeDrawer();
+    // Listening summary in Level history.
+    openHistory();
+    await new Promise((r) => setTimeout(r, 300));
+    out.listenRows = document.querySelectorAll('#listenStats .hist-row:not(.head)').length;
+    out.listenNote = document.querySelector('#listenNote').textContent;
+    out.listenFirst = document.querySelector('#listenStats .hist-row:not(.head)').textContent;
+    historyDlg.close();
+    // CPU speaker echo removal and How do I sound? in mic settings.
+    openSettings('microphone');
+    await new Promise((r) => setTimeout(r, 300));
+    CH().aec = true; syncMicFx();
+    const aecEngine = document.querySelector('#micFxAecEngine');
+    out.aecEngineShown = !aecEngine.closest('.field').hidden;
+    aecEngine.value = 'cpu'; aecEngine.dispatchEvent(new Event('change'));
+    out.aecEngineSaved = CH().aecEngine;
+    out.soundOut = document.querySelector('#micSoundOut').options.length > 0;
+    out.playBefore = document.querySelector('#micSoundClean').disabled;
+    document.querySelector('#micSoundRecord').click();
+    await new Promise((r) => setTimeout(r, 300));
+    out.playAfter = document.querySelector('#micSoundClean').disabled;
+    out.soundStatus = document.querySelector('#micSoundStatus').textContent;
+    settingsDlg.close();
+    return out;
+  })()`);
+  assert.equal(beta6.limitOptions, 'off,-6,-12,-18,-24');
+  assert.equal(beta6.limitSaved, '-12');
+  assert.match(beta6.limitHint, /never|over −12 dB/);
+  assert.equal(beta6.limitCleared, true);
+  assert.equal(beta6.listenRows, 2);
+  assert.match(beta6.listenNote, /has been loud for 1 h 10 min today/);
+  assert.match(beta6.listenFirst, /2 h 15 min/);
+  assert.equal(beta6.aecEngineShown, true);
+  assert.equal(beta6.aecEngineSaved, 'cpu');
+  assert.equal(beta6.soundOut, true);
+  assert.equal(beta6.playBefore, true);
+  assert.equal(beta6.playAfter, false, 'a recorded take can be played back');
+  assert.match(beta6.soundStatus, /Got it/);
+  console.log('ok - volume limit, listening summary, CPU echo removal and How do I sound?');
 
   await send('Emulation.setDeviceMetricsOverride', { width: 340, height: 120, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url: `http://127.0.0.1:${port}/osd.html` });

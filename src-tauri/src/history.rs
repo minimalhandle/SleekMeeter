@@ -95,7 +95,14 @@ impl Recorder {
             if store.samples.len() >= KEEP {
                 store.samples.pop_front();
             }
+            let outputs: Vec<(String, f32)> = db[inputs.min(db.len())..]
+                .iter()
+                .enumerate()
+                .map(|(j, v)| (format!("Bus[{j}]"), *v))
+                .collect();
             store.samples.push_back(Sample { t: now_secs(), db });
+            drop(store);
+            crate::listening::second(&outputs);
         }
     }
 }

@@ -184,6 +184,10 @@ pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> 
         "micfx" => {
             crate::micfx::toggle(app, target)?;
         }
+        // A mic's noise removal engine, NVIDIA or the CPU, swapped ("Strip[0]"; "" = every mic).
+        "micengine" => {
+            crate::micfx::switch_engine(app, target, "")?;
+        }
         // Discord's own mute and deafen (discord.rs).
         "discordmute" | "discorddeaf" => {
             let what = if kind == "discordmute" {

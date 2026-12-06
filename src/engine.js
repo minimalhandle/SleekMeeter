@@ -29,6 +29,7 @@
  *   twitchStatus() / onTwitchStatus(cb)   {connected, message, last, reward: {id, user, text, at}|null} of the Twitch chat link
  *   remoteStatus() -> {running, message, urls}   Sleekmeeter Remote
  *   historyGet(minutes) -> {keys, series, stats, ...} / historyClear()   level history
+ *   listeningGet() -> {today, loudDb, days: [{day, outputs: {"Bus[0]": [soundSecs, loudSecs]}}]} / listeningClear()   listening summary
  *   appRouteDevices() -> [{id, name}] / appRouteSet(pids, deviceId)   send an app to another output
  *   appRouteStored(pids) -> [deviceId]   the output Windows has stored for those processes (ones with sound open)
  *   appRouteNudge() -> bool   switch Windows' output away and back so apps that follow it reopen on their routes
@@ -44,6 +45,7 @@
  *   onAlert(cb)   cb({kind: mutedTalk|silent|clip, name, text}): talking while muted, a silent or clipping stream
  *   musicGuardToggle() -> bool   Music off stream on or off by hand (state.musicGuard tells which)
  *   replaySave() -> path / replayStatus() -> {running, message, device} / replayDevices() -> [names] / replayOpenFolder()   instant replay
+ *   micEngine(target, engine) -> "cpu" | "nvidia"   noise removal engine for a mic ("" = every mic; engine "" swaps)
  *   micFxStatus() -> {available, message, chains: {id: {running, off, message, latencyMs, underruns}}, plugins: {id: {loaded, error, editor}}, soundFx: {target: {running, message}}}   clean-up, plugins, listening EQ and leveller
  *   onMicFxStatus(cb)   the same, sent when it changes / onAppsChanged(cb)   an app opened sound or a device came or went
  *   perfStats() -> {uptimeSecs, cpuPercent, memoryMb, loops: [{name, budgetMs, perSecond, total, slow, parts}], saves}   Settings → About → Performance
@@ -235,6 +237,8 @@
     remoteStatus() { return this.invoke("remote_status"); }
     historyGet(minutes) { return this.invoke("history_get", { minutes }); }
     historyClear() { return this.invoke("history_clear"); }
+    listeningGet() { return this.invoke("listening_get"); }
+    listeningClear() { return this.invoke("listening_clear"); }
     appRouteDevices() { return this.invoke("app_route_devices"); }
     appRouteDefaults() { return this.invoke("app_route_defaults"); }
     appRouteSet(pids, device) { return this.invoke("app_route_set", { pids, device }); }
@@ -268,6 +272,8 @@
     midiLearn(on) { return this.invoke("midi_learn", { on: !!on }); }
     onMidiLearned(cb) { return this.listen("midi-learned", (e) => cb(e.payload)); }
     micFxStatus() { return this.invoke("micfx_status"); }
+    micEngine(target, engine) { return this.invoke("mic_engine", { target: target || "", engine: engine || "" }); }
+    onMicEngine(cb) { return this.listen("mic-engine", (e) => cb(e.payload)); }
     vstScan() { return this.invoke("vst_scan"); }
     vstBrowse() { return this.invoke("vst_browse"); }
     vstEditor(id) { return this.invoke("vst_editor", { id }); }
@@ -867,6 +873,13 @@
       return Promise.resolve({ from: now - minutes * 60, now, bucket, keys, series, stats });
     }
     historyClear() { return Promise.resolve(); }
+    listeningGet() {
+      const today = new Date().toISOString().slice(0, 10);
+      return Promise.resolve(this.listening || { today, loudDb: -10, on: true, days: [
+        { day: today, outputs: { "Bus[0]": [8100, 4200], "Bus[1]": [1500, 0] } },
+        { day: "2000-01-01", outputs: { "Bus[0]": [3600, 600] } }] });
+    }
+    listeningClear() { this.listening = { today: new Date().toISOString().slice(0, 10), loudDb: -10, on: true, days: [] }; return Promise.resolve(); }
     appRouteDefaults() { return Promise.resolve(["{0.0.0.00000000}.{aaaa}", "{0.0.0.00000000}.{bbbb}"]); }
     appRouteDevices() {
       const endpoints = [{ id: "{0.0.0.00000000}.{aaaa}", name: "Voicemeeter Input (VB-Audio Voicemeeter VAIO)" },
@@ -1080,6 +1093,15 @@
       if (this._guardAuto !== auto) { this._guardAuto = auto; this._guardManual = undefined; }
       const want = !!g.on && (this._guardManual ?? auto);
       if (want !== !!st.musicGuard) this.guard(want);
+    }
+    onMicEngine() { return Promise.resolve(); }
+    micEngine(target, engine) {
+      const chains = (this.settings.micFx || {}).chains || [];
+      const hit = chains.filter((c) => c.on && !c.stereo && (!target || c.target === target));
+      if (!hit.length) return Promise.reject(new Error("Switch on noise removal for that mic first (Settings → Microphone)"));
+      const to = engine || (hit.some((c) => c.engine !== "cpu") ? "cpu" : "nvidia");
+      for (const c of hit) c.engine = to;
+      return Promise.resolve(to);
     }
     micFxStatus() {
       const m = this.settings.micFx || {};

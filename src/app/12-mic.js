@@ -115,11 +115,13 @@ function paintEasedNote(st) {
   if (!e) return;
   const nvidia = c.on && c.engine !== "cpu", effect = c.effect || "denoiser";
   const room = nvidia && effect.startsWith("dereverb") && (e.paused || (e.noiseOnCpu && effect === "dereverb_denoiser"));
-  const speaker = e.paused && c.aec;
-  const paused = speaker && room ? "speaker and room echo removal are paused" : speaker ? "speaker echo removal is paused"
-    : room ? "room echo removal is paused" : "";
-  const parts = [e.noiseOnCpu ? "noise removal is on CPU · RNNoise" : "", paused].filter(Boolean);
-  note.textContent = `Right now ${parts.join(" and ")}, because your GPU is too busy. Everything goes back to NVIDIA once it has had room for 30 seconds.`;
+  const speaker = e.paused && c.aec && c.aecEngine !== "cpu";
+  const parts = [e.noiseOnCpu ? "noise removal is on CPU · RNNoise" : "", speaker ? "speaker echo removal is on the CPU" : "",
+    room ? "room echo removal is paused" : ""].filter(Boolean);
+  if (parts.length > 2) parts.splice(0, 2, parts.slice(0, 2).join(", "));
+  note.textContent = e.rule
+    ? `Right now ${parts.join(" and ")}, because ${e.rule} is running (Scenes → Switch automatically). Everything goes back to NVIDIA when it closes.`
+    : `Right now ${parts.join(" and ")}, because your GPU is too busy. Everything goes back to NVIDIA once it has had room for 30 seconds.`;
 }
 function applyMicFxStatus(st) {
   if (!st) return micFxLast;
@@ -170,7 +172,7 @@ async function refreshMicFx() {
   const set = (x) => (!x.stereo && (x.on || x.aec || x.rider?.on)) || (x.plugins || []).some((p) => p.on !== false);
   const runningCount = Object.values(st.chains || {}).filter((x) => x.running).length;
   const wanted = MF().chains.some(set);
-  $("#micFxMissing").hidden = !!c.stereo || !!st.available || !((c.on && c.engine !== "cpu") || c.aec);
+  $("#micFxMissing").hidden = !!c.stereo || !!st.available || !((c.on && c.engine !== "cpu") || (c.aec && c.aecEngine !== "cpu"));
   $("#micRiderStatus").textContent = c.rider?.on ? (cs.running && !cs.off ? `Current correction: ${Number(cs.riderGainDb || 0).toFixed(1)} dB` : cs.message || st.message || "Waiting for microphone processing…") : "";
   $("#micFxNote").textContent = !wanted ? "" : runningCount ? (MF().chains.length > 1 ? `On (${runningCount})` : "On") : "Not running";
   $("#micFxNote").dataset.ok = runningCount ? "1" : "";
@@ -178,7 +180,7 @@ async function refreshMicFx() {
   const text = $("#micFxStatusText");
   // NVIDIA's effects hold the audio back about 70 ms each by themselves; say so, and point to the
   // CPU option, which doesn't, for anyone who notices the delay.
-  const nvidia = (c.on && c.engine !== "cpu") || c.aec;
+  const nvidia = (c.on && c.engine !== "cpu") || (c.aec && c.aecEngine !== "cpu");
   const extra = cs.running && cs.latencyMs
     ? ` Adds about ${Math.round(cs.latencyMs)} ms of delay${nvidia ? ", most of it from NVIDIA's AI itself. CPU noise removal adds much less" : ""}.`
     : "";
@@ -447,6 +449,53 @@ $("#micPresetApply").addEventListener("click", async (e) => {
 });
 micPresetDlg.addEventListener("close", () => { micPresetTarget = ""; engine.micPresetClear().catch(fail); });
 
+// How do I sound? Record a take of this mic, then play it raw and cleaned up (micfx::record_take).
+let soundTake = "", soundBusy = false;
+const soundStatus = (t) => { $("#micSoundStatus").textContent = t; };
+function paintSoundCheck() {
+  const out = $("#micSoundOut").value;
+  $("#micSoundRecord").disabled = soundBusy;
+  $("#micSoundRaw").disabled = $("#micSoundClean").disabled = soundBusy || soundTake !== CH().id || !out;
+}
+async function loadSoundCheck() {
+  const sel = $("#micSoundOut"), keep = sel.value;
+  try {
+    const list = physicalPlayback((await engine.soundDevices()).devices || []);
+    const a1 = (chans.find((c) => c.prefix === "Bus[0]")?.data?.device || "").toLowerCase();
+    sel.replaceChildren(...(list.length ? list.map((d) => new Option(`Play on ${d}`, d)) : [new Option("No headphones or speakers found", "")]));
+    sel.value = list.includes(keep) ? keep : list.find((d) => a1 && (d.toLowerCase().includes(a1) || a1.includes(d.toLowerCase()))) || list[0] || "";
+  } catch (e) { soundStatus(String(e)); }
+  paintSoundCheck();
+}
+function clearSoundCheck() {
+  if (soundTake) engine.micTakeClear().catch(() => {});
+  soundTake = "";
+  if (!soundBusy) soundStatus("");
+  paintSoundCheck();
+}
+async function soundCheck(message, action) {
+  if (soundBusy) return;
+  soundBusy = true; soundStatus(message); paintSoundCheck();
+  try { soundStatus(await action()); } catch (e) { soundStatus(String(e)); }
+  finally { soundBusy = false; paintSoundCheck(); }
+}
+$("#micSoundRecord").addEventListener("click", () => soundCheck("Recording for four seconds. Talk the way you would in a game…", async () => {
+  if (!await saveNow()) throw new Error("Couldn't save the current mic settings.");
+  const id = CH().id;
+  soundTake = "";
+  await engine.micTakeRecord(id);
+  soundTake = id;
+  return "Got it. Play it back without clean-up, then with it.";
+}));
+for (const [id, processed] of [["micSoundRaw", false], ["micSoundClean", true]]) {
+  $(`#${id}`).addEventListener("click", () => soundCheck(processed ? "Playing it with clean-up…" : "Playing it without clean-up…", async () => {
+    await engine.micTakePlay($("#micSoundOut").value, processed);
+    return processed ? "That was with clean-up: what your friends hear." : "That was without clean-up: your mic as it is.";
+  }));
+}
+$("#micSoundOut").addEventListener("change", paintSoundCheck);
+settingsDlg.addEventListener("close", clearSoundCheck);
+
 // Listen (A1 on while you set it up) and hold-to-compare.
 function stopListening() {
   if (!listening) return;
@@ -497,10 +546,12 @@ $("#micFxRemoveMic").addEventListener("click", () => {
 // echo removal.
 function syncGpuFallbackRow() {
   const c = CH();
-  $("#micFxGpuFallbackRow").hidden = !!c.stereo || !((c.on && c.engine !== "cpu") || c.aec);
+  $("#micFxGpuFallbackRow").hidden = !!c.stereo || !((c.on && c.engine !== "cpu") || (c.aec && c.aecEngine !== "cpu"));
 }
 function syncMicFx() {
   const m = MF(), c = CH();
+  if (soundTake && soundTake !== c.id) clearSoundCheck();
+  if (!$("#micSoundOut").options.length) loadSoundCheck(); else paintSoundCheck();
   renderMicTabs();
   // Mics, chat and app inputs, and outputs, each in their own group.
   const sel = $("#micFxTarget");
@@ -553,6 +604,7 @@ function syncMicFx() {
   $("#micFxAec").closest("label").hidden = !!c.stereo || kind !== "hw";
   $('[data-needs="micfx"]').hidden = !!c.stereo || !c.on;
   $("#micFxAec").checked = !!c.aec;
+  $("#micFxAecEngine").value = c.aecEngine === "cpu" ? "cpu" : "nvidia";
   $('[data-needs="micaec"]').hidden = !!c.stereo || !c.aec || kind !== "hw";
   $("#micFxListen").hidden = kind === "bus";
   $("#micFxListen").textContent = listening ? "Stop listening" : kind === "hw" ? "Listen to this mic" : "Listen to this input";
@@ -588,6 +640,7 @@ $("#micFxMode").addEventListener("change", (e) => {
   syncMicFx();
 });
 $("#micFxAec").addEventListener("change", (e) => { CH().aec = e.target.checked; saveSettings(); syncMicFx(); });
+$("#micFxAecEngine").addEventListener("change", (e) => { CH().aecEngine = e.target.value; saveSettings(); syncMicFx(); setTimeout(refreshMicFx, 800); });
 $("#micFxAecRef").addEventListener("change", (e) => { MF().aecRef = e.target.value; saveSettings(); });
 $("#micFxTarget").addEventListener("change", (e) => {
   stopListening();

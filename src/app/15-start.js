@@ -225,6 +225,8 @@ async function init() {
     applyPanelOptions();
     engine.onDiscordStatus(paintDiscord)
       .then(() => engine.discordStatus()).then(paintDiscord).catch(() => {});
+    engine.onMicFxStatus(paintPanelMic).then(() => engine.micFxStatus()).then(paintPanelMic).catch(() => {});
+    engine.onMicEngine((m) => { if (m) { settings.micFx = m; paintPanelMic(); } }).catch(() => {});
     // Saved in the mixer (theme, colours, panel options): follow at once, even while open.
     engine.onSettingsChanged((s) => {
       if (!s) return;
@@ -286,6 +288,8 @@ async function init() {
       if (s && "panelDocked" in s) { settings.panelDocked = s.panelDocked; if (settingsDlg.open) syncChecks(); }
       if (settingsDlg.open) syncFadeDuck();
     }).catch(() => {});
+    // A shortcut, Stream Deck key, the phone or the go-live check switched the noise removal engine.
+    engine.onMicEngine((m) => { if (m) { settings.micFx = m; if (settingsDlg.open) syncMicFx(); } }).catch(() => {});
     engine.onFileDrop(onFilesDropped).catch(() => {});
     engine.onMidiLearned(onMidiLearned).catch(() => {});
   }

@@ -129,6 +129,13 @@ test('the media worker starts on PCs with Windows\' default script policy', () =
   assert.match(text(studio.renderNowPlayingKey({ settings: { mediaSource: 'auto' } }, { available: false, reason: 'Waiting for media' })), /Media unavailable/);
   assert.match(text(studio.renderNowPlayingKey({ settings: { mediaSource: 'auto' } }, { available: false, reason: 'No media session' })), /Nothing playing/);
 });
+test('Noise removal engine key shows NVIDIA, CPU and setup states',()=>{
+ const e=environment(),one={action:'micengine',settings:{channel:'Strip[1]'}},all={action:'micengine',settings:{}};
+ assert.match(decode(studio.renderKey(one,e)),/Update Sleekmeeter/);
+ e.st.micFx={'Strip[1]':{on:true,engine:null}};assert.match(decode(studio.renderKey(all,e)),/Set up in/);
+ e.st.micFx={'Strip[1]':{on:true,engine:'nvidia'}};assert.match(decode(studio.renderKey(one,e)),/NVIDIA RTX/);
+ e.st.micFx['Strip[1]'].engine='cpu';assert.match(decode(studio.renderKey(all,e)),/CPU RNNOISE/);
+});
 test('Mic clean-up key shows on, off, every mic and setup states',()=>{
  const e=environment(),one={action:'micfx',settings:{channel:'Strip[1]'}},all={action:'micfx',settings:{}};
  assert.match(decode(studio.renderKey(one,e)),/Update Sleekmeeter/);

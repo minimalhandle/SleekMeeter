@@ -169,6 +169,23 @@
       ]
     },
     {
+      "Name": "Noise removal engine",
+      "UUID": "com.minimalhandle.sleekmeeter.micengine",
+      "Icon": "imgs/actions/mic",
+      "Tooltip": "Swap a mic's noise removal between NVIDIA RTX and CPU · RNNoise.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/keys/mic",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
       "Name": "Level step",
       "UUID": "com.minimalhandle.sleekmeeter.level",
       "Icon": "imgs/actions/level",

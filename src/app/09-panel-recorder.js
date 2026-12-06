@@ -478,10 +478,36 @@ function fitPanel() {
     ? lists.reduce((sum, el) => sum + el.offsetWidth, 0) + Math.max(0, lists.length - 1) * parseFloat(style.columnGap)
       + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + border
     : miniWidth() + border;
-  const discord = $("#panelDiscord");
-  const footer = discord.hidden ? 0 : discord.offsetHeight + parseFloat(getComputedStyle(discord).marginBottom);
+  const footer = ["#panelDiscord", "#panelMic"].map((id) => $(id)).filter((el) => !el.hidden)
+    .reduce((sum, el) => sum + el.offsetHeight + parseFloat(getComputedStyle(el).marginBottom), 0);
   engine.fitPanel(Math.ceil((h + footer) * zoom), Math.ceil(width * zoom)).catch(() => {});
 }
+// The tray panel's mic clean-up row: on or off, and NVIDIA or the CPU, with a button for each.
+let panelMicStatus = null;
+function paintPanelMic(st) {
+  if (!PANEL) return;
+  if (st) panelMicStatus = st;
+  const row = $("#panelMic");
+  const chains = (settings.micFx?.chains || []).filter((c) => c.on || c.aec || c.rider?.on || (c.plugins || []).length);
+  const hidden = settings.panelMicFx === false || !chains.length;
+  if (row.hidden !== hidden) { row.hidden = hidden; requestAnimationFrame(fitPanel); }
+  if (hidden) return;
+  const status = panelMicStatus?.chains || {};
+  const on = chains.some((c) => !status[c.id]?.off);
+  const noise = chains.filter((c) => c.on && !c.stereo);
+  const nvidia = noise.some((c) => c.engine !== "cpu");
+  const eased = chains.some((c) => status[c.id]?.gpuEased?.noiseOnCpu);
+  const text = !on ? "Off" : !noise.length ? "On" : eased ? "On · CPU for now (GPU busy)" : nvidia ? "On · NVIDIA RTX" : "On · CPU · RNNoise";
+  const label = $("#panelMicText");
+  if (label.textContent !== text) label.textContent = text;
+  const toggle = $("#panelMicToggle");
+  toggle.textContent = on ? "Switch off" : "Switch on";
+  const swap = $("#panelMicEngine");
+  swap.hidden = !noise.length;
+  swap.textContent = nvidia ? "Use CPU" : "Use NVIDIA";
+}
+$("#panelMicToggle").addEventListener("click", () => engine.micFxToggle("").then(() => engine.micFxStatus()).then(paintPanelMic).catch(fail));
+$("#panelMicEngine").addEventListener("click", () => engine.micEngine("", "").then(() => paintPanelMic()).catch(fail));
 function paintPanelDiscord() {
   const panel = $("#panelDiscord");
   const hidden = !settings.panelDiscord || !settings.discord?.on;
@@ -515,6 +541,7 @@ function applyPanelOptions() {
   b.style.setProperty("--panel-opacity", String(Math.min(100, Math.max(30, +settings.panelOpacity || 100)) / 100));
   document.documentElement.style.zoom = String((+settings.panelScale || 100) / 100);
   paintPanelDiscord();
+  paintPanelMic();
   requestAnimationFrame(fitPanel);
 }
 // Mini mode in the main window: size it to the channels, so it never needs a scroll bar and

@@ -577,6 +577,7 @@ function onKeyDown(context, c) {
     case 'soundstop': return act(context, 'soundstop');
     case 'brb': return act(context, 'brb');
     case 'micfx': return act(context, 'micfx', s.channel || '');
+    case 'micengine': return act(context, 'micengine', s.channel || '');
     case 'record': return act(context, 'record');
     case 'replay': return st && !st.replay ? showAlert(context) : act(context, 'replay').then((ok) => ok && showOk(context));
     case 'musicguard': return st && !st.musicGuardSet ? showAlert(context) : act(context, 'musicguard');

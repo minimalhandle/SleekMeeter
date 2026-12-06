@@ -287,7 +287,63 @@ pub fn run(app: &AppHandle) -> Vec<Value> {
             r["message"].as_str().unwrap_or(""),
         ));
     }
+    // NVIDIA's mic clean-up and a GPU the game is already filling: a robotic voice on stream.
+    let chains = crate::micfx::chains_json(&s["micFx"]);
+    let nvidia = |c: &Value| c["stereo"] != true && ((c["on"] == true && c["engine"] != "cpu") || c["aec"] == true);
+    let noise_on_nvidia = chains.iter().any(|c| c["stereo"] != true && c["on"] == true && c["engine"] != "cpu");
+    if chains.iter().any(nvidia) {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as u64;
+        let last = crate::audio_events::recent("mic", now.saturating_sub(2 * 60 * 60 * 1000))
+            .into_iter()
+            .find(|(_, t)| crate::gpuload::EVENTS_BEHIND.contains(&t.as_str()))
+            .map(|(at, _)| now.saturating_sub(at) / 60_000);
+        if let Some((state, detail, offer)) =
+            gpu_check(crate::gpuload::gpu_use_now(), last, noise_on_nvidia)
+        {
+            let mut it = item(state, "NVIDIA mic clean-up", &detail);
+            if offer {
+                it["action"] = json!("micCpu");
+                it["button"] = json!("Switch to CPU · RNNoise");
+            }
+            out.push(it);
+        }
+    }
     out
+}
+
+/// The go-live check's NVIDIA item: how busy the GPU is now (%), how many minutes ago the
+/// clean-up last fell behind (within 2 hours), and whether noise removal could move to the CPU.
+/// (state, detail, offer the switch).
+fn gpu_check(util: Option<u32>, behind_mins: Option<u64>, can_switch: bool) -> Option<(&'static str, String, bool)> {
+    let fix = if can_switch {
+        " Switch noise removal to CPU · RNNoise for the stream, or cap your game's frame rate."
+    } else {
+        " Cap your game's frame rate or lower its graphics settings."
+    };
+    match (util, behind_mins) {
+        (Some(u), _) if u >= 90 => Some((
+            "warn",
+            format!("Your NVIDIA GPU is already at {u}% use, so NVIDIA's mic clean-up may fall behind on stream and your voice may sound robotic.{fix}"),
+            can_switch,
+        )),
+        (_, Some(m)) => Some((
+            "warn",
+            format!(
+                "NVIDIA's mic clean-up fell behind {} because the GPU was too busy.{fix}",
+                match m {
+                    0 => "just now".to_string(),
+                    1 => "a minute ago".to_string(),
+                    m => format!("{m} minutes ago"),
+                }
+            ),
+            can_switch,
+        )),
+        (Some(u), None) => Some(("ok", format!("Your NVIDIA GPU has room ({u}% in use)."), false)),
+        (None, None) => None,
+    }
 }
 
 /// OBS just went live: run the check a few seconds later (so the stream output has had time to
@@ -335,6 +391,20 @@ pub fn on_live(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gpu_item_warns_when_the_gpu_is_full_or_fell_behind() {
+        assert!(gpu_check(None, None, true).is_none());
+        let (state, detail, offer) = gpu_check(Some(40), None, true).unwrap();
+        assert_eq!((state, offer), ("ok", false));
+        assert!(detail.contains("40%"));
+        let (state, detail, offer) = gpu_check(Some(97), None, true).unwrap();
+        assert_eq!((state, offer), ("warn", true));
+        assert!(detail.contains("97%") && detail.contains("CPU · RNNoise"), "{detail}");
+        let (state, detail, offer) = gpu_check(Some(50), Some(12), false).unwrap();
+        assert_eq!((state, offer), ("warn", false));
+        assert!(detail.contains("12 minutes ago") && detail.contains("frame rate"), "{detail}");
+    }
 
     #[test]
     fn durations_read_naturally() {

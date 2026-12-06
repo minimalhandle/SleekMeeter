@@ -577,6 +577,11 @@ function paintGoLive(items) {
       body.appendChild(b);
     };
     if (it.action === "fixAudio") button("Fix my audio", () => fixAudio());
+    else if (it.action === "micCpu") button(it.button || "Switch to CPU · RNNoise", async () => {
+      await engine.micEngine("", "cpu");
+      for (const c of MF().chains) if (c.on && !c.stereo) c.engine = "cpu";
+      toast("Noise removal switched to CPU · RNNoise");
+    });
     else if (it.action === "set" && it.param) button(it.button || "Fix it", () => engine.setFloat(it.param, it.value));
     li.append(mark, body);
     list.appendChild(li);

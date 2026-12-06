@@ -36,6 +36,7 @@ const ALLOWED: &[&str] = &[
     "musicguard",
     "partmute",
     "micfx",
+    "micengine",
     "chatgame",
     "chatchat",
     "chatcentre",

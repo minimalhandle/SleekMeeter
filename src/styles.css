@@ -653,6 +653,9 @@ html:has(> body.is-panel) { background: rgba(0, 0, 0, .004); }
 }
 .panel-discord b { flex: none; color: var(--amber); }
 .panel-discord span { min-width: 0; color: var(--ink-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.panel-mic span { flex: 1; }
+.panel-mic .btn { flex: none; padding: 2px 8px; font-size: var(--s-1); }
+.panel-mic .btn[hidden] { display: none; }
 .panel-channel-settings { margin: 8px 0; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
 #panelChannelChoices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 #panelChannelChoices label { display: flex; gap: 7px; align-items: flex-start; padding: 2px 0; }
@@ -1227,6 +1230,7 @@ body:has(#appTray:not([hidden])) .toast { bottom: 58px; }
 .hist-table { display: flex; flex-direction: column; margin: 4px 0 10px; }
 .hist-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 8px; padding: 5px 4px; border-top: 1px solid var(--rail); font-variant-numeric: tabular-nums; }
 .hist-row.head { color: var(--ink-2); font-size: var(--s-1); border-top: 0; }
+.hist-sub { margin: 16px 0 6px; font-size: var(--s0, 14px); }
 .hist-row[data-clip="1"] span:nth-child(2), .hist-row[data-clip="1"] span:nth-child(3) { color: var(--red); font-weight: 600; }
 @media (max-width: 700px) { .app-row { grid-template-columns: minmax(90px, 1fr) 1fr 44px 62px; } .app-row .app-route { grid-column: 1 / -1; } }
 .sounds-dlg .field { margin-top: 10px; }
@@ -1407,3 +1411,4 @@ body.reorder-active, body.reorder-active * { cursor: grabbing !important; }
 .tool-row[hidden] { display: none; }
 .tool-row .btn { justify-self: stretch; text-align: left; white-space: normal; }
 .tool-row .hint { margin: 0; }
+.sound-check select { flex: 1 1 160px; min-width: 0; }

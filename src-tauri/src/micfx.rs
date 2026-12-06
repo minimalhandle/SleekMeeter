@@ -894,6 +894,8 @@ struct WorkerKey {
     effect: Option<String>,
     /// NVIDIA's speaker echo removal.
     aec: bool,
+    /// Speaker echo removal on the CPU (echo.rs).
+    aec_cpu: bool,
     rate: u32,
     stereo: bool,
     channel: usize,
@@ -951,7 +953,7 @@ impl Worker {
         l.channel.store(key.channel, Ordering::Relaxed);
         l.reset_output.store(true, Ordering::Release);
         l.cushion.store(START_CUSHION, Ordering::Relaxed);
-        l.want_ref.store(key.aec, Ordering::Relaxed);
+        l.want_ref.store(key.aec || key.aec_cpu, Ordering::Relaxed);
         let stop = Arc::new(AtomicBool::new(false));
         let stop2 = stop.clone();
         let stereo = key.stereo;
@@ -960,8 +962,8 @@ impl Worker {
             .spawn({
                 let cpu = key.cpu;
                 let rider = key.rider.clone();
-                let aec = key.aec;
-                move || work(lane, nvfx, aec, frame, stereo, strength, stop2, cpu, rider)
+                let (aec, aec_cpu) = (key.aec, key.aec_cpu);
+                move || work(lane, nvfx, aec, aec_cpu, frame, stereo, strength, stop2, cpu, rider)
             })
             .map_err(|e| e.to_string())?;
         Ok(Worker {
@@ -993,6 +995,7 @@ fn work(
     lane: usize,
     mut nvfx: Option<crate::nvhost::Chain>,
     aec: bool,
+    aec_cpu: bool,
     frame: usize,
     stereo: bool,
     strength: Arc<AtomicU32>,
@@ -1008,6 +1011,7 @@ fn work(
     let (mut left, mut right) = (vec![0f32; frame], vec![0f32; frame]);
     let mut power = [0.0; 2];
     let mut cpu_voice = (cpu || rider_cfg.on).then(crate::voice::CpuVoice::new);
+    let mut cpu_echo = (aec_cpu && frame == crate::echo::FRAME).then(crate::echo::CpuEcho::new);
     let mut raw_delayed = vec![0.0; frame];
     let mut rider = crate::voice::Rider::default();
     let mut last_error = String::new();
@@ -1045,7 +1049,7 @@ fn work(
         }
         to_mono(&left, &right, &mut power, &mut inb);
         mid.copy_from_slice(&inb);
-        if aec {
+        if aec || aec_cpu {
             // Keep the speakers' sound roughly in step with the mic: drop what piled up.
             while l.refq.len() > 4 * frame {
                 l.refq.pop(&mut refb);
@@ -1053,6 +1057,11 @@ fn work(
             if !l.refq.pop(&mut refb) {
                 refb.fill(0.0);
             }
+        }
+        // Speaker echo removal on the CPU, when it isn't NVIDIA's.
+        if let Some(e) = &mut cpu_echo {
+            e.process(&mid, &refb, &mut outb);
+            mid.copy_from_slice(&outb);
         }
         // Speaker echo removal, then noise or room echo removal, in NVIDIA's helper. If it's
         // late or restarting, this frame goes on uncleaned.
@@ -1297,8 +1306,10 @@ struct Chain {
     effect: String,
     /// 0..1
     strength: f32,
-    /// NVIDIA's speaker echo removal on.
+    /// Speaker echo removal on.
     aec: bool,
+    /// Speaker echo removal on the CPU (echo.rs) rather than NVIDIA's.
+    aec_cpu: bool,
     stereo: bool,
     plugins: Vec<Value>,
     cpu: bool,
@@ -1378,6 +1389,7 @@ fn chains(m: &Value) -> Vec<Chain> {
                 },
                 strength: (c["strength"].as_f64().unwrap_or(100.0) as f32 / 100.0).clamp(0.0, 1.0),
                 aec: c["aec"].as_bool().unwrap_or(false),
+                aec_cpu: c["aecEngine"] == "cpu",
                 stereo: c["stereo"].as_bool().unwrap_or(false),
                 plugins: c["plugins"].as_array().cloned().unwrap_or_default(),
                 cpu: c["engine"] == "cpu",
@@ -1401,6 +1413,23 @@ struct Cfg {
     gpu_fallback: bool,
 }
 
+/// The app whose Switch automatically rule keeps mic clean-up off the GPU while it runs ("" for
+/// none). Set by the rules in main.rs.
+static RULE_GPU_OFF: Mutex<String> = Mutex::new(String::new());
+
+pub fn set_rule_gpu_off(app: &str) {
+    if let Ok(mut s) = RULE_GPU_OFF.lock() {
+        if *s != app {
+            if app.is_empty() {
+                log_info!("Mic clean-up: back on the GPU (the rule's app closed)");
+            } else {
+                log_info!("Mic clean-up: kept off the GPU while {app} runs");
+            }
+            *s = app.to_string();
+        }
+    }
+}
+
 /// This mic's NVIDIA noise removal could run on the CPU (RNNoise) instead. Room echo removal
 /// on its own has no CPU version.
 fn can_fall_back(ch: &Chain) -> bool {
@@ -1409,7 +1438,7 @@ fn can_fall_back(ch: &Chain) -> bool {
 
 /// This mic uses one of NVIDIA's effects (noise or room echo removal, speaker echo removal).
 fn uses_nvidia(ch: &Chain) -> bool {
-    !ch.stereo && ((ch.on && !ch.cpu) || ch.aec)
+    !ch.stereo && ((ch.on && !ch.cpu) || (ch.aec && !ch.aec_cpu))
 }
 
 fn cfg(app: &AppHandle) -> Cfg {
@@ -1461,7 +1490,12 @@ pub fn api_state(app: &AppHandle) -> Value {
     for ch in &c.chains {
         let set = ch.on || ch.aec || ch.rider.on || !ch.plugins.is_empty();
         if set {
-            out.insert(ch.target.clone(), json!({ "on": !is_off(&c.live, &ch.id) }));
+            // The noise removal engine too, for the Stream Deck's engine key.
+            let engine = (ch.on && !ch.stereo).then_some(if ch.cpu { "cpu" } else { "nvidia" });
+            out.insert(
+                ch.target.clone(),
+                json!({ "on": !is_off(&c.live, &ch.id), "engine": engine }),
+            );
         }
     }
     Value::Object(out)
@@ -1515,6 +1549,54 @@ pub fn toggle(app: &AppHandle, target: &str) -> Result<bool, String> {
         if turn_on { "on" } else { "off" }
     );
     Ok(turn_on)
+}
+
+/// Switch the noise removal engine of the mics on `target` ("Strip[0]"; "" = every mic) to
+/// `want`: "cpu", "nvidia", or "" to swap (any on NVIDIA: all to the CPU; else all to NVIDIA).
+/// Saved like a change in Settings. Returns the engine they're on now.
+pub fn switch_engine(app: &AppHandle, target: &str, want: &str) -> Result<&'static str, String> {
+    let st = app.state::<Settings>();
+    let mut s = st.0.locked();
+    let mut chains = chains_json(&s["micFx"]);
+    let hit: Vec<usize> = chains
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c["on"] == true && c["stereo"] != true)
+        .filter(|(_, c)| target.is_empty() || c["target"] == target)
+        .map(|(i, _)| i)
+        .collect();
+    if hit.is_empty() {
+        drop(s);
+        show_osd_text(app, "Noise removal", "Not set up", false, "mic");
+        return Err("Switch on noise removal for that mic first (Settings → Microphone)".into());
+    }
+    let to = match want {
+        "cpu" => "cpu",
+        "nvidia" => "nvidia",
+        _ if hit.iter().any(|&i| chains[i]["engine"] != "cpu") => "cpu",
+        _ => "nvidia",
+    };
+    if to == "nvidia" && !available() {
+        drop(s);
+        show_osd_text(app, "Noise removal", "NVIDIA not installed", false, "mic");
+        return Err("NVIDIA's Audio Effects runtime isn't installed (it needs an NVIDIA RTX graphics card)".into());
+    }
+    for &i in &hit {
+        chains[i]["engine"] = json!(to);
+    }
+    if !s["micFx"].is_object() {
+        s["micFx"] = json!({});
+    }
+    s["micFx"]["chains"] = Value::Array(chains);
+    let mic_fx = s["micFx"].clone();
+    drop(s);
+    crate::save_soon(app);
+    // Its own event: settings-changed carries every setting, and the mixer only takes a few.
+    let _ = app.emit("mic-engine", mic_fx);
+    let label = if to == "cpu" { "CPU · RNNoise" } else { "NVIDIA RTX" };
+    show_osd_text(app, "Noise removal", label, to == "nvidia", "mic");
+    log_info!("Mic clean-up: noise removal engine set to {label} by request");
+    Ok(to)
 }
 
 /// What scenes save: each mic's chain off or on, and NVIDIA's strength. Keyed by input.
@@ -1841,6 +1923,9 @@ pub fn spawn(app: AppHandle) {
             );
             let fallback = crate::gpuload::cpu_fallback();
             let pause = crate::gpuload::pause_nvidia();
+            // A Switch automatically rule keeps mic clean-up off the GPU while its game runs.
+            let rule_app = RULE_GPU_OFF.lock().map(|s| s.clone()).unwrap_or_default();
+            let rule_off = !rule_app.is_empty();
 
             // Plugins, on every mic (they load whenever listed, so their editors open).
             let mut wants = Vec::new();
@@ -1955,7 +2040,7 @@ pub fn spawn(app: AppHandle) {
                 } else {
                     channel
                 };
-                let nv_wanted = !stereo && ((ch.on && !ch.cpu) || ch.aec);
+                let nv_wanted = !stereo && ((ch.on && !ch.cpu) || (ch.aec && !ch.aec_cpu));
                 if nv_wanted && !available() {
                     notes.push("NVIDIA's Audio Effects runtime isn't installed (it needs an NVIDIA RTX graphics card).".into());
                 } else if nv_wanted && rate != RATE {
@@ -1964,8 +2049,8 @@ pub fn spawn(app: AppHandle) {
                 let nv_can = !stereo && available() && rate == RATE;
                 // The GPU is too busy: noise removal runs on the CPU for now, and if that wasn't
                 // enough, NVIDIA's other effects pause too.
-                let fell_back = fallback && can_fall_back(ch) && rate == RATE;
-                let paused = pause && uses_nvidia(ch) && rate == RATE;
+                let fell_back = (fallback || rule_off) && can_fall_back(ch) && rate == RATE;
+                let paused = (pause || rule_off) && uses_nvidia(ch) && rate == RATE;
                 let eased = fell_back || paused;
                 let mut nv_ok = ch.on && !ch.cpu && nv_can && !fell_back && !paused;
                 let cpu_ok = !stereo && ch.on && (ch.cpu || fell_back) && rate == RATE;
@@ -1976,21 +2061,26 @@ pub fn spawn(app: AppHandle) {
                 if ch.on && !ch.cpu && ch.effect.starts_with("dereverb") && (paused || (fell_back && ch.effect == "dereverb_denoiser")) {
                     eased_notes.push("Room echo removal is paused meanwhile.".into());
                 }
-                if paused && ch.aec {
-                    eased_notes.push("Speaker echo removal is paused meanwhile.".into());
+                // NVIDIA's speaker echo removal moves to the CPU rather than stopping.
+                let aec_to_cpu = paused && ch.aec && !ch.aec_cpu;
+                if aec_to_cpu {
+                    eased_notes.push("Speaker echo removal is on the CPU meanwhile.".into());
                 }
                 let mut rider_cfg = ch.rider.clone();
                 rider_cfg.on &= !stereo && rate == RATE;
-                if !stereo && rate != RATE && ((ch.on && ch.cpu) || ch.rider.on) {
-                    notes.push(rate_note("CPU noise removal and mic level riding need 48 kHz", rate, preferred));
+                if !stereo && rate != RATE && ((ch.on && ch.cpu) || ch.rider.on || (ch.aec && ch.aec_cpu)) {
+                    notes.push(rate_note("CPU clean-up and mic level riding need 48 kHz", rate, preferred));
                 }
-                let mut aec_ok = ch.aec && nv_can && !paused;
-                if aec_ok && !ref_ok {
+                let mut aec_ok = ch.aec && !ch.aec_cpu && nv_can && !paused;
+                let mut aec_cpu_ok = ch.aec && !stereo && rate == RATE && (ch.aec_cpu || aec_to_cpu);
+                if (aec_ok || aec_cpu_ok) && !ref_ok {
                     aec_ok = false;
+                    aec_cpu_ok = false;
                     notes.push("Pick the output your speakers are on.".into());
                 }
-                if aec_ok && !out_free {
+                if (aec_ok || aec_cpu_ok) && !out_free {
                     aec_ok = false;
+                    aec_cpu_ok = false;
                     if let Some((who, _)) = &out_blocked {
                         notes.push(format!("{who} is using Voicemeeter's output insert, so speaker echo removal is off."));
                     }
@@ -2010,12 +2100,13 @@ pub fn spawn(app: AppHandle) {
                     && channel != usize::MAX
                     && callback_ok
                     && vm_up
-                    && (nv_ok || aec_ok || cpu_ok || rider_cfg.on || plugins_on > 0);
+                    && (nv_ok || aec_ok || aec_cpu_ok || cpu_ok || rider_cfg.on || plugins_on > 0);
 
                 // (Re)start the worker for this chain.
                 let key = WorkerKey {
                     effect: nv_ok.then(|| ch.effect.clone()),
                     aec: aec_ok,
+                    aec_cpu: aec_cpu_ok,
                     rate,
                     stereo,
                     channel,
@@ -2052,7 +2143,7 @@ pub fn spawn(app: AppHandle) {
                 } else {
                     any_in |= running;
                 }
-                any_aec |= running && key.aec;
+                any_aec |= running && (key.aec || key.aec_cpu);
 
                 // What Settings says about this mic, chat input or output.
                 let label = api
@@ -2091,6 +2182,9 @@ pub fn spawn(app: AppHandle) {
                         format!("{plugins_on} plugins")
                     });
                 }
+                if key.aec_cpu {
+                    what.push("speaker echo removal on the CPU".into());
+                }
                 if key.cpu {
                     what.push("CPU noise removal (RNNoise)".into());
                 }
@@ -2109,12 +2203,20 @@ pub fn spawn(app: AppHandle) {
                     }
                     // The game (or anything else) leaving NVIDIA's clean-up too little GPU,
                     // then what eased off on this mic.
+                    let mut lead: Vec<String> = Vec::new();
                     if let Some((w, serious)) = crate::gpuload::warning() {
-                        for (i, n) in std::iter::once(w.clone()).chain(eased_notes).enumerate() {
-                            notes.insert(i, n);
-                        }
+                        lead.push(w.clone());
                         gpu_warning = Some(w);
                         gpu_serious = serious;
+                    }
+                    if rule_off && eased {
+                        lead.push(format!("Mic clean-up is kept off the GPU while {rule_app} runs (Scenes → Switch automatically)."));
+                    }
+                    if !lead.is_empty() {
+                        lead.extend(eased_notes);
+                        for (i, n) in lead.into_iter().enumerate() {
+                            notes.insert(i, n);
+                        }
                     }
                 }
                 let message = if off {
@@ -2142,7 +2244,7 @@ pub fn spawn(app: AppHandle) {
                         "gpuWarning": gpu_warning,
                         "gpuSerious": gpu_serious,
                         // What is eased off on this mic right now, for the note under the engine.
-                        "gpuEased": if eased && !off { json!({ "noiseOnCpu": fell_back, "paused": paused }) } else { Value::Null },
+                        "gpuEased": if eased && !off { json!({ "noiseOnCpu": fell_back, "paused": paused, "rule": if rule_off { Value::from(rule_app.clone()) } else { Value::Null } }) } else { Value::Null },
                         "latencyMs": if running { ((latency_ms(sh, l) + if key.cpu || key.rider.on { 10.0 } else { 0.0 } + NVIDIA_MODEL_MS * (key.aec as u8 + key.effect.is_some() as u8) as f32) * 10.0).round() / 10.0 } else { 0.0 },
                         "riderGainDb": if running && key.rider.on { f32::from_bits(l.rider_gain.load(Ordering::Relaxed)) } else { 0.0 },
                         "underruns": l.underruns.load(Ordering::Relaxed),

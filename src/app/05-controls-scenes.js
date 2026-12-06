@@ -294,7 +294,17 @@ async function renderRules() {
     theme.value = RETIRED[r.theme] || r.theme || "";
     theme.addEventListener("change", () => { r.theme = theme.value; saveSettings(); });
     extra.append(Object.assign(document.createElement("span"), { textContent: "And while it runs" }), outs, theme, document.createElement("span"));
-    wrap.append(row, extra);
+    // Keep NVIDIA's mic clean-up off the GPU while a heavy game runs, before it can fall behind.
+    const micRow = document.createElement("div");
+    micRow.className = "rule-extra";
+    const mic = document.createElement("select");
+    mic.setAttribute("aria-label", "Mic clean-up while it runs");
+    mic.append(new Option("Mic clean-up as usual", ""), new Option("Mic clean-up: keep it off the GPU", "cpu"));
+    mic.value = r.micCpu ? "cpu" : "";
+    mic.title = "Noise removal uses CPU · RNNoise and NVIDIA's echo removal pauses while the app runs, so a heavy game can't make your voice robotic";
+    mic.addEventListener("change", () => { r.micCpu = mic.value === "cpu"; saveSettings(); });
+    micRow.append(document.createElement("span"), mic, document.createElement("span"), document.createElement("span"));
+    wrap.append(row, extra, micRow);
     listEl.appendChild(wrap);
   });
 }

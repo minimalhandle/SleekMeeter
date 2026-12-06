@@ -198,12 +198,13 @@ Drag the top of any channel (its icon and name area) left or right to move it, s
 
 Click a channel's name to hide or show the device line under it (for example "CABLE-A Output"). Double-click the name to rename it.
 
-### Listening EQ and Steadier volume
+### Listening EQ, Steadier volume and Volume limit
 
-Each output's and input's **Sound** tab (click its icon) has an **EQ preset** and **Steadier volume**:
+Each output's and input's **Sound** tab (click its icon) has an **EQ preset**, **Steadier volume** and a **Volume limit**:
 
 - **EQ presets:** **Footsteps** (less rumble, more of the range footsteps and reloads are in), **Bass boost**, **Voice clarity**, **Brighter**, **Warmer** and **Late night** (less bass through the walls).
 - **Steadier volume:** **Gentle** evens out big jumps; **Night mode** brings loud explosions down and quiet dialogue up so you can keep the volume low. Both have a safety limiter, and they don't lift silence or hiss.
+- **Volume limit:** protects your ears. Nothing on that output goes over the level you pick (**Loud**, **Medium**, **Quiet** or **Very quiet**, from −6 to −24 dB), so a jump scare or a friend shouting into their mic can't blast your headphones. Anything quieter is left alone.
 
 They run inside Voicemeeter's audio with no added delay, on Standard, Banana and Potato, while Sleekmeeter is open. They use Voicemeeter's audio insert, like mic clean-up, so another app holding the output insert stops them on outputs until it closes.
 
@@ -285,7 +286,7 @@ Open **Outputs → Device fallback chains** to rank WDM, KS, or MME playback dev
 
 Copy a policy to give another output its own list, or link it to share future changes. Unlinking keeps a copy. The editor shows the preferred available device and why the output is using it or waiting to switch.
 
-Switching between headphones and speakers usually means picking the device on each output by hand. In **Outputs** (header), name the devices your outputs are using now, like *Headphones* or *Speakers*, and click a setup to switch to it. Only the output devices change; levels, routing and the rest stay as they are. Turn on **Auto** for a setup and Sleekmeeter switches to it when one of its devices connects, then restarts the audio engine so the device is picked up. Shortcuts can switch to a chosen setup or step to the next one.
+Switching between headphones and speakers usually means picking the device on each output by hand. In **Outputs** (header), name the devices your outputs are using now, like *Headphones* or *Speakers*, and click a setup to switch to it. Only the output devices change; levels, routing and the rest stay as they are. Turn on **Auto** for a setup and Sleekmeeter switches to it when one of its devices connects, then restarts the audio engine so the device is picked up. Unplug that device again and Sleekmeeter goes back to the setup you had before, unless you changed outputs in the meantime. Shortcuts can switch to a chosen setup or step to the next one.
 
 ![The Outputs window: saved device setups like Speakers and Headphones, with Auto switching](docs/screenshots/outputs.png)
 
@@ -355,7 +356,9 @@ With an NVIDIA RTX graphics card, **Settings → Microphone → Clean-up and plu
 
 If a game uses nearly all of the graphics card, NVIDIA's clean-up can fall behind and your voice can sound robotic or choppy. Sleekmeeter warns you when that happens. The volume overlay says so over your game, the mic's channel shows a warning badge, a message pops up in Sleekmeeter, and the mic's status in Settings explains what to do. If the graphics card just stays at 95% use or more, the mic's status in Settings warns ahead, without the badge. **Check my setup** says if it fell behind in the last 24 hours. Cap the game's frame rate or lower its graphics settings, or switch the noise removal engine to **CPU · RNNoise**.
 
-By default, noise removal also moves to **CPU · RNNoise** by itself while NVIDIA's clean-up is falling behind. It goes back once the graphics card has been under 85% use for 30 seconds. Speaker echo and room echo removal have no CPU version, so if frames are still late after that, they pause until the graphics card has room. A mic with only echo removal pauses it straight away. Your saved choice under **Noise removal engine** doesn't change; a note under it says what's running right now. Switch this off with the option under **Noise removal engine**. **Performance** shows the graphics card's use and how many of the mic's frames came back late.
+By default, noise removal also moves to **CPU · RNNoise** by itself while NVIDIA's clean-up is falling behind. It goes back once the graphics card has been under 85% use for 30 seconds. If frames are still late after that, speaker echo removal moves to the CPU too, and room echo removal, which has no CPU version, pauses until the graphics card has room. A mic with only echo removal eases off straight away. Your saved choice under **Noise removal engine** doesn't change; a note under it says what's running right now. Switch this off with the option under **Noise removal engine**. **Performance** shows the graphics card's use and how many of the mic's frames came back late, and the **Go-live check** warns when the graphics card is full or the clean-up fell behind recently, with a button to switch to the CPU.
+
+For a game you know is heavy, add a **Scenes → Switch automatically** rule for it and choose **Mic clean-up: keep it off the GPU**: while that game runs, everything moves to the CPU from the start, and goes back to NVIDIA when it closes. A shortcut, MIDI, Sleekmeeter Remote or the **Noise removal engine** Stream Deck key can also swap the engine between NVIDIA and the CPU at any time.
 
 It runs inside Voicemeeter, before the fader, gate and compressor, so every output gets the clean voice. Sleekmeeter does the work, so it only runs while Sleekmeeter is open; if Sleekmeeter closes, your mic carries on without it. It needs:
 
@@ -363,13 +366,13 @@ It runs inside Voicemeeter, before the fader, gate and compressor, so every outp
 - Voicemeeter running at 48 kHz (**Menu → System Settings → Preferred Main SampleRate**).
 - No other app using Voicemeeter's audio insert at the same time.
 
-**Speakers instead of headphones?** Tick **Remove my speakers from this mic** and pick the output your speakers are on (A1 unless you change it). NVIDIA's echo removal hears what the speakers play and takes it out of the mic, so your game and friends don't echo back to your stream or Discord. It can run with or without the noise removal.
+**Speakers instead of headphones?** Tick **Remove my speakers from this mic** and pick the output your speakers are on (A1 unless you change it). Echo removal hears what the speakers play and takes it out of the mic, so your game and friends don't echo back to your stream or Discord. It can run with or without the noise removal. Under **Echo removal engine**, choose **NVIDIA RTX** or **CPU · WebRTC**, which works on any PC with no graphics card needed.
 
 **More than one mic:** **+ Add a mic** gives another of Voicemeeter's hardware inputs its own clean-up and plugins, for example a guest mic. Each mic has its own tab; a green dot means it's running.
 
 **Your friends' voices too:** **+ Chat or app input** cleans up a virtual input, such as the one Discord plays into, so you don't hear your friends' keyboards and fans. Choose **Voices** for voice chat (left and right are cleaned as one voice) or **Stereo** for music and games, where you can use VST3 plugins. Up to five mics, inputs and outputs can have clean-up or plugins at once.
 
-**Hear the difference:** **Listen to this mic** sends the mic to A1 (usually your headphones) while you set it up, and switches A1 back off when you stop. Hold **Hold to hear it without** to hear the mic raw, with the same delay, and let go to hear the clean-up again.
+**Hear the difference:** **Listen to this mic** sends the mic to A1 (usually your headphones) while you set it up, and switches A1 back off when you stop. Hold **Hold to hear it without** to hear the mic raw, with the same delay, and let go to hear the clean-up again. **How do I sound?** records four seconds of you talking, then plays the same take without clean-up and with it, at the same loudness, on the headphones or speakers you pick. The recording stays in memory and is never saved.
 
 **Switch it from anywhere:** a shortcut, the **Mic clean-up** Stream Deck key, Sleekmeeter Remote or a Twitch command (**Mic clean-up on or off**) switches one mic's clean-up and plugins off and back on, or every mic at once. Scenes remember which mics have it on and how strong NVIDIA's clean-up is, so a podcast scene can use a lighter touch than a loud game.
 
@@ -477,7 +480,9 @@ Turn on **Settings → Controls & remote → MIDI controller**, press **Add a co
 
 ### Level history
 
-**⋯ → Level history** shows how loud each channel was over the last 5 minutes to 3 hours, with a red line at 0 dB where audio distorts, plus the loudest level, the seconds spent over 0 dB and how long each channel had sound. It's the quick way to check after a stream if your mic clipped or your game drowned out your voice. It's kept in memory only while Sleekmeeter runs, Switch it on or off with **Remember how loud each channel was** at the top of the window, and clear it with **Clear**.
+**⋯ → Level history** shows how loud each channel was over the last 5 minutes to 3 hours, with a red line at 0 dB where audio distorts, plus the loudest level, the seconds spent over 0 dB and how long each channel had sound. It's the quick way to check after a stream if your mic clipped or your game drowned out your voice. It's kept in memory only while Sleekmeeter runs. Switch it on or off with **Remember how loud each channel was** at the top of the window, and clear it with **Clear**.
+
+Under it, the **Listening summary** shows, for each output, how long it played sound today and how long it was loud (above −10 dB on its meter), plus totals for the last 7 days. If an output has been loud for over an hour today, it suggests a break or a **Volume limit**. It counts while Sleekmeeter is open and Level history is on, is saved on this PC only, and has its own switch and **Clear summary** button.
 
 ![Level history: a line for each channel and a summary table](docs/screenshots/history.png)
 
@@ -485,7 +490,7 @@ Turn on **Settings → Controls & remote → MIDI controller**, press **Add a co
 
 Double-click the tray icon to open a small volume panel: one fader and mute button per visible channel. By default it is **docked**: it snaps to the corner of the screen where the taskbar and clock are, flush against both, and opens in exactly the same place every time (it works with the taskbar on any edge). Click the pin button in its header, or untick **Snap the panel to the corner** in Settings, to undock it; an undocked panel can be dragged by its header and remembers where you left it. Double-click the tray icon again or click **×** to close it, or **Open mixer** for the full window. A single click on the tray icon still shows or hides the mixer, and the tray menu has **Open volume panel** too.
 
-**Settings → Appearance & layout → Tray volume panel** changes how it looks: **Rows** (sliders across) or **Columns** (sliders up and down, like the mixer), a size from 60% to 100% (handy on a small second screen), an opacity, and whether it shows channel icons, level meters and mute buttons. To leave a channel out of the panel but keep it in the mixer, untick **Show in the tray volume panel** in that channel's settings (click its icon). The panel follows a new theme straight away, even while it's open.
+**Settings → Appearance & layout → Tray volume panel** changes how it looks: **Rows** (sliders across) or **Columns** (sliders up and down, like the mixer), a size from 60% to 100% (handy on a small second screen), an opacity, and whether it shows channel icons, level meters and mute buttons. To leave a channel out of the panel but keep it in the mixer, untick **Show in the tray volume panel** in that channel's settings (click its icon). The panel follows a new theme straight away, even while it's open. With mic clean-up set up, the panel also has a **Mic clean-up** row that says whether it's on and whether it runs on NVIDIA or the CPU, with buttons to switch it off and on and to swap the engine. Untick **Show mic clean-up in the panel** to hide it.
 
 ### Shortcuts and the volume overlay
 

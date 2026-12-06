@@ -21,6 +21,8 @@ tungstenite = "0.24"
 sha2 = "0.10"
 base64 = "0.22"
 nnnoiseless = { version = "0.5.2", default-features = false }
+# Speaker echo removal on the CPU: WebRTC's AEC3, in pure Rust (BSD-3).
+sonora = "0.3"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.52"

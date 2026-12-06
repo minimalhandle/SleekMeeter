@@ -283,6 +283,8 @@ const SOUND_EQ = [["off", "Off"], ["footsteps", "Footsteps"], ["bass", "Bass boo
   ["bright", "Brighter"], ["warm", "Warmer"], ["night", "Late night (less bass)"],
   ["pops", "Mic: fewer pops"], ["esses", "Mic: softer S"], ["speech", "Mic: fewer pops, softer S"]];
 const SOUND_LEVEL = [["off", "Off"], ["gentle", "Gentle"], ["night", "Night mode"]];
+const SOUND_LIMIT = [["off", "Off"], ["-6", "Loud (−6 dB)"], ["-12", "Medium (−12 dB)"], ["-18", "Quiet (−18 dB)"], ["-24", "Very quiet (−24 dB)"]];
+const soundFxOff = (v) => (v.eq || "off") === "off" && (v.level || "off") === "off" && (v.limit || "off") === "off";
 const SOUND_EQ_HINT = {
   footsteps: "Less rumble from explosions, more of the range footsteps and reloads are in.",
   bass: "More low end for music and films.", voice: "Clearer speech: less boom, more presence.",
@@ -302,7 +304,7 @@ function soundFxSection(ch) {
     sel.addEventListener("change", () => {
       const next = { ...soundFxOf(ch), [key]: sel.value };
       settings.soundFx = { ...(settings.soundFx || {}), [ch.prefix]: next };
-      if ((next.eq || "off") === "off" && (next.level || "off") === "off") delete settings.soundFx[ch.prefix];
+      if (soundFxOff(next)) delete settings.soundFx[ch.prefix];
       saveSettings();
       paintSoundFx();
       setTimeout(() => fetchMicFxStatus().then(paintSoundFx), 900);
@@ -312,6 +314,7 @@ function soundFxSection(ch) {
   };
   field("sfxEq", "EQ preset", SOUND_EQ, "eq");
   field("sfxLevel", "Steadier volume", SOUND_LEVEL, "level");
+  field("sfxLimit", "Volume limit", SOUND_LIMIT, "limit");
   sec.append(Object.assign(document.createElement("p"), { className: "hint", id: "sfxAbout" }),
     Object.assign(document.createElement("p"), { className: "hint obs-status", id: "sfxStatus", role: "status" }));
   paintSoundFx();
@@ -320,15 +323,16 @@ function soundFxSection(ch) {
 function paintSoundFx() {
   const about = $("#sfxAbout"), status = $("#sfxStatus");
   if (!about || !drawerCh) return;
-  const v = soundFxOf(drawerCh), eq = v.eq || "off", level = v.level || "off";
+  const v = soundFxOf(drawerCh), eq = v.eq || "off", level = v.level || "off", limit = v.limit || "off";
   const parts = [];
   if (eq !== "off") parts.push(SOUND_EQ_HINT[eq] || "");
   if (level === "gentle") parts.push("Gentle evens out big jumps in volume.");
   if (level === "night") parts.push("Night mode brings loud explosions down and quiet dialogue up, so you can keep the volume low.");
+  if (limit !== "off") parts.push(`Volume limit stops anything going over ${limit.replace("-", "−")} dB, so a jump scare or someone shouting into their mic can't blast your ears. Anything quieter is left alone.`);
   about.textContent = parts.length ? parts.join(" ")
     : `Shape how ${drawerCh.kind === "bus" ? "this output sounds" : "this input sounds everywhere it goes"}. Runs inside Voicemeeter with no added delay while Sleekmeeter is open.`;
   const st = (micFxLast.soundFx || {})[drawerCh.prefix];
-  const on = eq !== "off" || level !== "off";
+  const on = !soundFxOff(v);
   status.textContent = !on ? "" : st ? (st.running ? "On" : st.message || "Starting…") : connected ? "Starting…" : "Waiting for Voicemeeter";
   status.dataset.ok = st && st.running ? "1" : "";
 }

@@ -17,12 +17,7 @@ fn voicemeeter_download(label: &str, detail: &str) -> Value {
 }
 
 const DAY_MS: u64 = 24 * 60 * 60 * 1000;
-/// Audio Event History titles (gpuload.rs) that mean NVIDIA's clean-up fell behind.
-const EVENTS_BEHIND: [&str; 3] = [
-    "NVIDIA mic clean-up falling behind",
-    "Noise removal moved to the CPU",
-    "NVIDIA echo removal paused",
-];
+use crate::gpuload::EVENTS_BEHIND;
 
 /// "NVIDIA mic clean-up" in Check my setup, from the last day's "mic" events (newest first:
 /// when, title). Nothing when NVIDIA's clean-up isn't set up and hasn't fallen behind.

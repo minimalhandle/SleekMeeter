@@ -205,7 +205,7 @@ function renderProfiles() {
     load.addEventListener("click", () => applyProfile(p.name));
     const auto = document.createElement("button");
     auto.type = "button"; auto.className = "tog auto-pf"; auto.textContent = "Auto";
-    auto.title = "Switch to this setup automatically when one of its devices connects";
+    auto.title = "Switch to this setup automatically when one of its devices connects, and back to the setup you had when it is unplugged";
     auto.setAttribute("aria-pressed", String(!!p.auto));
     auto.addEventListener("click", () => {
       p.auto = !p.auto;

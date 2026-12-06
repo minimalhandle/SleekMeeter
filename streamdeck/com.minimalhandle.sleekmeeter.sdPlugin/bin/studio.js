@@ -110,6 +110,14 @@ function renderKey(c,e) {
       const on=keys.some(k=>mf[k].on);
       return draw({name:s.channel&&ch?ch.name:'ALL MICS',icon:'mic',caption:on?'CLEAN-UP ON':'CLEAN-UP OFF',color:on?C.green:C.muted,active:on});
     }
+    case 'micengine':{
+      // Noise removal engine: NVIDIA on the GPU, or RNNoise on the CPU (press to swap).
+      const mf=st.micFx;if(!mf)return tile({name:'NOISE REMOVAL',icon:'mic',caption:'Update Sleekmeeter',color:C.muted});
+      const keys=(s.channel?[s.channel]:Object.keys(mf)).filter(k=>mf[k]&&mf[k].engine);
+      if(!keys.length)return tile({name:'NOISE REMOVAL',icon:'settings',caption:'Set up in Sleekmeeter',color:C.amber});
+      const gpu=keys.some(k=>mf[k].engine==='nvidia');
+      return draw({name:s.channel&&ch?ch.name:'ALL MICS',icon:'mic',caption:gpu?'NVIDIA RTX':'CPU RNNOISE',color:gpu?C.green:C.cyan,active:true});
+    }
     case 'brb':return draw({name:'STREAM MODE',icon:'coffee',caption:st.brb?'BACK LIVE':st.brbSet?'GO BRB':'Not set up',color:st.brb?C.amber:C.cyan,active:!!st.brb});
     case 'record':return draw({name:'RECORDER',icon:'record',caption:st.recording?'RECORDING':'START RECORD',color:st.recording?C.red:C.cyan,active:!!st.recording});
     case 'replay':return st.replay===undefined?tile({name:'REPLAY',icon:'replay',caption:'Update Sleekmeeter',color:C.muted}):st.replay?draw({name:'INSTANT REPLAY',icon:'replay',caption:'SAVE REPLAY',color:C.green,active:true}):tile({name:'INSTANT REPLAY',icon:'settings',caption:'Turn on in app',color:C.amber});

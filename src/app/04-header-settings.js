@@ -307,7 +307,7 @@ const CHECKS = {
   setCheckUpdates: "checkUpdates", setBetaUpdates: "betaUpdates", setAutoRestart: "autoRestart", setBtWarn: "btWarn", setKeepWindowsOutput: "keepWindowsOutput", setUsagePing: "usagePing", setPanelDocked: "panelDocked", setPanelIcons: "panelIcons", setPanelMeters: "panelMeters", setPanelMute: "panelMute", setExtraBuses: "showExtraBuses",
   setHideSoloMono: "hideSoloMono", setStreamerMode: "streamerMode", setLockArrangement: "lockArrangement",
   setRouteNames: "routeNames",
-  setPanelRestore: "panelRestore", setPanelDiscord: "panelDiscord",
+  setPanelRestore: "panelRestore", setPanelDiscord: "panelDiscord", setPanelMicFx: "panelMicFx",
   setOsdDiscord: "osdDiscord",
 };
 for (const [id, key] of Object.entries(CHECKS)) {
@@ -535,7 +535,7 @@ const ACTIONS = [["mute", "Mute or unmute"], ["ptt", "Push to talk (hold)"], ["p
   ["window", "Show or hide Sleekmeeter"], ["duck", "Talk-over ducking on or off"], ["record", "Start or stop recording"],
   ["brb", "Be right back on or off"], ["scene", "Load a scene"], ["sound", "Play a sound"], ["soundstop", "Stop all sounds"],
   ["replay", "Save an instant replay"], ["musicguard", "Music off stream on or off"],
-  ["micfx", "Mic clean-up on or off"], ["chatgame", "Game / Chat toward game"],
+  ["micfx", "Mic clean-up on or off"], ["micengine", "Noise removal: NVIDIA or CPU"], ["chatgame", "Game / Chat toward game"],
   ["chatchat", "Game / Chat toward chat"], ["chatcentre", "Game / Chat restore centre"],
   ["discordmute", "Discord mute on or off"], ["discorddeaf", "Discord deafen on or off"], ["vban", "Send a VBAN command"]];
 // Mic clean-up targets: every mic, or one hardware input. [label, target] pairs.
@@ -563,7 +563,7 @@ function fillTarget(tgt, h) {
     tgt.value = h.target;
     return;
   }
-  if (h.action === "micfx") {
+  if (h.action === "micfx" || h.action === "micengine") {
     tgt.setAttribute("aria-label", "Mic");
     for (const [l, v] of micTargets()) tgt.appendChild(new Option(l, v));
     if (![...tgt.options].some((o) => o.value === (h.target || ""))) h.target = "";

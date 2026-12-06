@@ -38,9 +38,11 @@ mod fades;
 mod files;
 mod gain;
 mod golive;
+mod echo;
 mod gpuload;
 mod health;
 mod history;
+mod listening;
 mod hooks;
 mod hold;
 mod layers;
@@ -1301,6 +1303,7 @@ fn show_osd(app: &AppHandle, snap: &Value, kind: &str, i: usize) {
 fn keep_history(app: &AppHandle) -> bool {
     let state = app.state::<Settings>();
     let s = state.0.locked();
+    listening::set_on(s["history"]["listening"].as_bool().unwrap_or(true));
     s["history"]["on"].as_bool().unwrap_or(true)
 }
 
@@ -1722,6 +1725,8 @@ fn spawn_background_jobs(app: AppHandle, api: Arc<Api>) {
                     if *sent != st {
                         *sent = st.clone();
                         drop(sent);
+                        // The tray panel too, for its mic clean-up row.
+                        let _ = app.emit_to(FLYOUT, "micfx-status", st.clone());
                         let _ = app.emit_to("main", "micfx-status", st);
                     }
                 }
@@ -2633,6 +2638,17 @@ fn history_clear() {
     history::clear();
 }
 
+/// The listening summary: time with sound and time loud on each output, for the last week.
+#[tauri::command]
+fn listening_get() -> Value {
+    listening::get()
+}
+
+#[tauri::command]
+fn listening_clear() {
+    listening::clear();
+}
+
 #[tauri::command]
 fn remote_status() -> Value {
     remote::status()
@@ -2777,6 +2793,12 @@ async fn replay_save(app: AppHandle) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || replay::save(&app))
         .await
         .map_err(|e| e.to_string())?
+}
+
+/// Switch the noise removal engine (the go-live check's button): "cpu", "nvidia" or "" to swap.
+#[tauri::command]
+fn mic_engine(app: AppHandle, target: String, engine: String) -> Result<String, String> {
+    micfx::switch_engine(&app, &target, &engine).map(String::from)
 }
 
 #[tauri::command]
@@ -3240,6 +3262,8 @@ struct Rule {
     restore: String,
     outputs: String,
     theme: String,
+    /// Keep mic clean-up off the GPU (CPU noise removal) while the app runs.
+    mic_cpu: bool,
 }
 
 /// An app with a rule started (or is the latest still running after another closed).
@@ -3258,6 +3282,7 @@ fn enter_rule(app: &AppHandle, r: &Rule, saved_outputs: &mut Option<Option<Strin
     }
     *AUTO_THEME.locked() = r.theme.clone();
     let _ = app.emit("theme-auto", json!({ "theme": r.theme }));
+    micfx::set_rule_gpu_off(if r.mic_cpu { &r.app } else { "" });
 }
 
 /// The last app with a rule closed: put things back.
@@ -3275,6 +3300,7 @@ fn leave_rules(
     }
     AUTO_THEME.locked().clear();
     let _ = app.emit("theme-auto", json!({ "theme": "" }));
+    micfx::set_rule_gpu_off("");
 }
 
 /// Every 2 s: when a rule's app starts, apply its rule; when it closes, go back to the rule of
@@ -3300,10 +3326,12 @@ fn spawn_scene_rules(app: AppHandle) {
                         restore: text("restore"),
                         outputs: text("outputs"),
                         theme: text("theme"),
+                        mic_cpu: r["micCpu"] == true,
                     };
                     let does_something = !(rule.scene.is_empty()
                         && rule.outputs.is_empty()
-                        && rule.theme.is_empty());
+                        && rule.theme.is_empty()
+                        && !rule.mic_cpu);
                     (!rule.app.is_empty() && does_something).then_some(rule)
                 })
                 .collect();
@@ -3311,6 +3339,7 @@ fn spawn_scene_rules(app: AppHandle) {
                 prev = None;
                 active.clear();
                 saved_outputs = None;
+                micfx::set_rule_gpu_off("");
                 continue;
             }
             let running = apps::running();
@@ -3348,6 +3377,10 @@ fn spawn_scene_rules(app: AppHandle) {
                     }
                 }
             }
+            // Kept in step every pass, so ticking or unticking the option applies at once, and a
+            // game already running when Sleekmeeter starts keeps the GPU free too.
+            let top = active.last().and_then(|t| rule_for(t.as_str()));
+            micfx::set_rule_gpu_off(top.filter(|r| r.mic_cpu).map(|r| r.app).as_deref().unwrap_or(""));
             prev = Some(running);
         }
     });
@@ -3787,6 +3820,8 @@ fn main() {
             remote_status,
             history_get,
             history_clear,
+            listening_get,
+            listening_clear,
             ui_ready,
             osd_ready,
             window_fit,
@@ -3814,6 +3849,7 @@ fn main() {
             midi_status,
             midi_learn,
             micfx_status,
+            mic_engine,
             perf_stats,
             vst_recover,
             vst_scan,
@@ -4072,6 +4108,7 @@ fn main() {
             remember_flyout_visibility(_handle, panel_open);
         }
         if let RunEvent::Exit = event {
+            listening::flush();
             log_info!("Sleekmeeter quitting");
             let _ = mic_tune::finish(_handle, false, true);
             selftest::live_stop(None);

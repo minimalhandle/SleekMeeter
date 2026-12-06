@@ -116,8 +116,52 @@ function renderHistory() {
 async function refreshHistory() {
   try { histData = await engine.historyGet(histMinutes); renderHistory(); } catch (e) { fail(e); }
 }
+/* ---------- listening summary (listening.rs) ---------- */
+$("#listenOn").addEventListener("change", (e) => { HI().listening = e.target.checked; saveSettings(); refreshListening(); });
+const fmtListen = (s) => (s < 60 ? (s ? "under 1 min" : "none") : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${String(Math.round((s % 3600) / 60)).padStart(2, "0")} min`);
+function renderListening(d) {
+  $("#listenOn").checked = HI().listening !== false;
+  const table = $("#listenStats"), note = $("#listenNote");
+  table.textContent = "";
+  const today = (d.days || []).find((x) => x.day === d.today)?.outputs || {};
+  const week = {};
+  for (const day of d.days || []) for (const [k, [s, l]] of Object.entries(day.outputs || {})) {
+    week[k] = week[k] || [0, 0]; week[k][0] += s; week[k][1] += l;
+  }
+  const keys = Object.keys(week).sort((a, b) => week[b][0] - week[a][0]);
+  if (keys.length) {
+    const head = Object.assign(document.createElement("div"), { className: "hist-row head" });
+    head.innerHTML = "<span>Output</span><span>Today</span><span>Loud today</span><span>Last 7 days</span>";
+    table.appendChild(head);
+    for (const k of keys) {
+      const [s, l] = today[k] || [0, 0];
+      const row = Object.assign(document.createElement("div"), { className: "hist-row" });
+      if (l >= 3600) row.dataset.clip = "1";
+      const cells = [chanName(k), fmtListen(s), fmtListen(l), `${fmtListen(week[k][0])} · ${fmtListen(week[k][1])} loud`];
+      for (const t of cells) row.appendChild(Object.assign(document.createElement("span"), { textContent: t }));
+      table.appendChild(row);
+    }
+  }
+  const loudest = keys.filter((k) => (today[k] || [0, 0])[1] >= 3600).sort((a, b) => today[b][1] - today[a][1])[0];
+  note.dataset.warn = loudest ? "1" : "";
+  note.textContent = HI().listening === false ? "The listening summary is off."
+    : !keys.length ? "Nothing counted yet. Leave Sleekmeeter open while you listen and it fills in."
+    : loudest ? `${chanName(loudest)} has been loud for ${fmtListen(today[loudest][1])} today. Give your ears a rest, or set a Volume limit on it: select the output and open Listening EQ and volume.`
+    : "";
+}
+async function refreshListening() {
+  try { renderListening(await engine.listeningGet()); } catch (e) { fail(e); }
+}
+let listenClearArmed = false;
+$("#listenClear").addEventListener("click", async (e) => {
+  const b = e.currentTarget;
+  if (!listenClearArmed) { listenClearArmed = true; b.textContent = "Confirm"; setTimeout(() => { listenClearArmed = false; b.textContent = "Clear summary"; }, 3000); return; }
+  listenClearArmed = false; b.textContent = "Clear summary";
+  try { await engine.listeningClear(); await refreshListening(); } catch (err) { fail(err); }
+});
 function openHistory() {
   syncHistoryOn();
+  refreshListening();
   buildHistControls();
   historyDlg.showModal();
   refreshHistory();
