@@ -13,6 +13,21 @@ A modern face for Voicemeeter Standard, Banana and Potato. Sleekmeeter sits on t
 </tr>
 </table>
 
+## New in 0.23 (beta)
+
+- **Speaker echo removal on any PC:** **Remove my speakers from this mic** no longer needs an NVIDIA card. Under **Echo removal engine** in **Settings → Microphone**, choose **CPU · WebRTC** to run it on the CPU with no GPU at all.
+- **Steady voice in heavy games:** when a game leaves NVIDIA's mic clean-up too little of the graphics card, Sleekmeeter warns you, moves noise and speaker echo removal to the CPU by itself, and moves them back once the card has room. A **Scenes → Switch automatically** rule can keep clean-up off the GPU for a game you know is heavy.
+- **Volume limit:** each output's and input's **Sound** tab can cap the volume from −6 to −24 dB, so a jump scare or a friend shouting can't blast your headphones. Quieter sound is left alone. Switch it from a shortcut, MIDI, Sleekmeeter Remote or the Stream Deck.
+- **Listening summary:** **⋯ → Level history** shows how long each output played sound and how long it was loud, today and over the last 7 days, and suggests a break after an hour of loud listening.
+- **How do I sound?** **Settings → Microphone** records four seconds of you talking and plays it back without clean-up and with it, so you hear what your friends hear.
+- **Mic clean-up in the tray panel:** see whether clean-up is on and where it runs, switch it off and on, and swap the engine, without opening Settings.
+- **Performance window:** **Settings → System & backup → About → Performance…** shows Sleekmeeter's CPU and memory use, how long its background work takes, and the NVIDIA GPU's use while mic clean-up runs.
+- **Lighter and steadier:** CPU noise removal uses about half the CPU, animated themes and glowing meters cost much less, NVIDIA's clean-up runs in a helper that frees its memory when you stop using it, and slow jobs no longer hold up the meters and ducking.
+- **Settings, reorganised:** **Mixing** and **Audio devices** are now separate, and a new **Tools** category lists every tool with a button to open it. **Search settings…** finds them too.
+- **Apps move as soon as you drag them,** and **Apps → Volumes** shows your channel names. **Check my setup** can copy an audio report, and the Crackle doctor can compare against a healthy baseline.
+- **Scenes keep the Sound tab:** EQ preset, Steadier volume and Volume limit are saved with a scene and put back when it loads.
+- **Stream Deck:** new **Noise removal engine** and **Volume limit** keys.
+
 ## New in 0.22
 
 - **Spectrum analyzer:** **⋯ → Spectrum analyzer…** shows the frequencies in a Voicemeeter output, a mic or a playback device, live, to find hum, rumble, boom and harsh S sounds.
