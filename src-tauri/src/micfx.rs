@@ -2081,6 +2081,7 @@ pub fn spawn(app: AppHandle) {
                     what.push("automatic mic level riding".into());
                 }
                 let mut gpu_warning = None;
+                let mut gpu_serious = false;
                 if running && !off && (key.aec || key.effect.is_some() || fell_back) {
                     if key.aec || key.effect.is_some() {
                         if let Some(p) = crate::nvhost::problem() {
@@ -2088,10 +2089,11 @@ pub fn spawn(app: AppHandle) {
                         }
                     }
                     // The game (or anything else) leaving NVIDIA's clean-up too little GPU.
-                    if let Some(w) = crate::gpuload::warning() {
+                    if let Some((w, serious)) = crate::gpuload::warning() {
                         // Before the room echo note, which follows on from it.
                         notes.insert(0, w.clone());
                         gpu_warning = Some(w);
+                        gpu_serious = serious;
                     }
                 }
                 let message = if off {
@@ -2117,6 +2119,7 @@ pub fn spawn(app: AppHandle) {
                         "off": off,
                         "message": message,
                         "gpuWarning": gpu_warning,
+                        "gpuSerious": gpu_serious,
                         "latencyMs": if running { ((latency_ms(sh, l) + if key.cpu || key.rider.on { 10.0 } else { 0.0 } + NVIDIA_MODEL_MS * (key.aec as u8 + key.effect.is_some() as u8) as f32) * 10.0).round() / 10.0 } else { 0.0 },
                         "riderGainDb": if running && key.rider.on { f32::from_bits(l.rider_gain.load(Ordering::Relaxed)) } else { 0.0 },
                         "underruns": l.underruns.load(Ordering::Relaxed),

@@ -81,6 +81,16 @@ pub fn record(app: &AppHandle, kind: &str, title: &str, detail: &str, target: &s
     let _ = app.emit("audio-events-changed", ());
 }
 
+/// Events of one kind since `since_ms` (Unix ms), newest first: (when, title).
+pub fn recent(kind: &str, since_ms: u64) -> Vec<(u64, String)> {
+    store()
+        .locked()
+        .iter()
+        .filter(|e| e.kind == kind && e.at >= since_ms)
+        .map(|e| (e.at, e.title.clone()))
+        .collect()
+}
+
 pub fn list() -> Vec<Event> {
     store().locked().iter().cloned().collect()
 }

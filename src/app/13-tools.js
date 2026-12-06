@@ -55,6 +55,11 @@ async function runHealth() {
       open.addEventListener("click", () => { healthDlg.close(); openCrackle(); });
       body.appendChild(open);
     }
+    if (it.action === "micfx") {
+      const open = Object.assign(document.createElement("button"), { className: "btn", type: "button", textContent: "Open mic settings" });
+      open.addEventListener("click", () => { healthDlg.close(); openSettings("microphone"); });
+      body.appendChild(open);
+    }
     li.append(mark, body);
     list.appendChild(li);
   }

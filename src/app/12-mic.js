@@ -80,8 +80,10 @@ function paintInputWarnings(st) {
     else if (chain && !chain.off && !chain.running && !c.stereo && (c.on || c.aec || c.rider?.on) && chain.message) {
       warnings.set(c.target, { id: c.id, text: chain.message });
     }
-    // NVIDIA's clean-up running short of GPU (usually a game using all of it).
-    else if (chain?.running && !chain.off && chain.gpuWarning) {
+    // NVIDIA's clean-up running short of GPU (usually a game using all of it). Only when the
+    // voice is affected: many games keep the GPU at 95-99% the whole time without harm, so a
+    // busy GPU alone is said only in the mic's status in Settings.
+    else if (chain?.running && !chain.off && chain.gpuWarning && chain.gpuSerious) {
       warnings.set(c.target, { id: c.id, text: chain.gpuWarning });
     }
   }

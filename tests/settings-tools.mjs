@@ -274,11 +274,15 @@ try {
     try {
       gpuWarned = false;
       const warning = "Your NVIDIA GPU is at 99% use, so NVIDIA's clean-up can't keep up and your voice may sound robotic or choppy.";
-      paintInputWarnings({ chains: { [c.id]: { running: true, off: false, gpuWarning: warning } } });
+      // Only busy (games often sit at 99%): no badge, no toast.
+      document.querySelector('#toast').textContent = '';
+      paintInputWarnings({ chains: { [c.id]: { running: true, off: false, gpuWarning: 'Your NVIDIA GPU is at 98% use, so NVIDIA\\'s clean-up may not keep up.', gpuSerious: false } } });
+      const busyQuiet = ch.fxWarning.hidden && document.querySelector('#toast').textContent === '';
+      paintInputWarnings({ chains: { [c.id]: { running: true, off: false, gpuWarning: warning, gpuSerious: true } } });
       const badge = !!ch.fxWarning && !ch.fxWarning.hidden, title = ch.fxWarning?.title;
       const toastText = document.querySelector('#toast').textContent;
       document.querySelector('#toast').textContent = '';
-      paintInputWarnings({ chains: { [c.id]: { running: true, off: false, gpuWarning: warning } } });
+      paintInputWarnings({ chains: { [c.id]: { running: true, off: false, gpuWarning: warning, gpuSerious: true } } });
       const toastedOnce = document.querySelector('#toast').textContent === '';
       paintInputWarnings({ chains: { [c.id]: { running: true, off: false } } });
       const cleared = ch.fxWarning.hidden;
@@ -300,7 +304,7 @@ try {
       const p = { ...(await engine.perfStats()), nvidiaGpu: { watching: true, gpuPercent: 98, framesLastMinute: 6000, lateLastMinute: 240,
         framesSinceStart: 9000, lateSinceStart: 300, cpuFallback: true, fallbacks: 1 } };
       paintPerf(p);
-      return { badge, title, toastText, toastedOnce, cleared, shown, onByDefault, saved, hiddenForRoomEcho, hiddenForCpu,
+      return { busyQuiet, badge, title, toastText, toastedOnce, cleared, shown, onByDefault, saved, hiddenForRoomEcho, hiddenForCpu,
         performance: document.querySelector('#perfSummary').textContent, report: perfReport(p),
         filter: [...document.querySelectorAll('#audioEventFilter option')].some((o) => o.value === 'mic') };
     } finally {
@@ -308,6 +312,7 @@ try {
       if (before.fallback === undefined) delete MF().gpuFallback; else MF().gpuFallback = before.fallback;
     }
   })()`);
+  assert.equal(gpu.busyQuiet, true, "A busy GPU alone shows no badge or toast");
   assert.equal(gpu.badge, true, 'The mic strip shows a warning while the GPU is too busy');
   assert.match(gpu.title, /can't keep up/);
   assert.match(gpu.toastText, /too busy for mic clean-up/);

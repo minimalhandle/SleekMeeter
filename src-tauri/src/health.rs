@@ -16,6 +16,46 @@ fn voicemeeter_download(label: &str, detail: &str) -> Value {
     check
 }
 
+const DAY_MS: u64 = 24 * 60 * 60 * 1000;
+
+/// "NVIDIA mic clean-up" in Check my setup, from the last day's "mic" events (newest first:
+/// when, title). Nothing when NVIDIA's clean-up isn't set up and hasn't fallen behind.
+fn mic_gpu_check(events: &[(u64, String)], nvidia: bool, now_ms: u64) -> Option<(&'static str, String)> {
+    let behind: Vec<u64> = events
+        .iter()
+        .filter(|(_, t)| t == "NVIDIA mic clean-up falling behind" || t == "Noise removal moved to the CPU")
+        .map(|(at, _)| *at)
+        .collect();
+    let Some(&last) = behind.first() else {
+        return nvidia.then(|| {
+            ("ok", "Hasn't fallen behind in the last 24 hours.".to_string())
+        });
+    };
+    let mins = now_ms.saturating_sub(last) / 60_000;
+    let ago = match mins {
+        0 => "just now".to_string(),
+        1 => "1 minute ago".to_string(),
+        m if m < 60 => format!("{m} minutes ago"),
+        m if m < 120 => "1 hour ago".to_string(),
+        m => format!("{} hours ago", m / 60),
+    };
+    let times = match behind.len() {
+        1 => "once".to_string(),
+        2 => "twice".to_string(),
+        n => format!("{n} times"),
+    };
+    let moved = events.iter().any(|(_, t)| t == "Noise removal moved to the CPU");
+    Some((
+        "warn",
+        format!(
+            "Fell behind {times} in the last 24 hours, most recently {ago}, because something (usually a game) was \
+             using nearly all of your NVIDIA GPU. That can make your voice sound robotic or choppy{}. Cap the game's \
+             frame rate, lower its graphics settings, or set Noise removal engine to CPU · RNNoise.",
+            if moved { "; noise removal moved to the CPU meanwhile" } else { "" }
+        ),
+    ))
+}
+
 /// Run every check. `ok`, `warn` or `bad` for each.
 pub fn run(app: &AppHandle) -> Vec<Value> {
     let mut out = Vec::new();
@@ -138,6 +178,24 @@ pub fn run(app: &AppHandle) -> Vec<Value> {
     it["action"] = json!("crackle");
     out.push(it);
 
+    // NVIDIA's mic clean-up falling behind because a game used nearly all of the GPU
+    // (gpuload.rs records each time in Audio Event History).
+    let nvidia = crate::micfx::chains_json(&settings["micFx"]).iter().any(|c| {
+        c["stereo"] != true && ((c["on"] == true && c["engine"] != "cpu") || c["aec"] == true)
+    });
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64;
+    let events = crate::audio_events::recent("mic", now.saturating_sub(DAY_MS));
+    if let Some((state, detail)) = mic_gpu_check(&events, nvidia, now) {
+        let mut it = item(state, "NVIDIA mic clean-up", &detail);
+        if state != "ok" {
+            it["action"] = json!("micfx");
+        }
+        out.push(it);
+    }
+
     // Shortcuts that couldn't be registered
     let wanted = settings["hotkeys"]
         .as_array()
@@ -205,4 +263,50 @@ pub fn run(app: &AppHandle) -> Vec<Value> {
         )),
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const NOW: u64 = 1_800_000_000_000;
+    fn ev(mins_ago: u64, title: &str) -> (u64, String) {
+        (NOW - mins_ago * 60_000, title.to_string())
+    }
+
+    #[test]
+    fn nothing_when_nvidia_is_not_used_and_never_fell_behind() {
+        assert!(mic_gpu_check(&[], false, NOW).is_none());
+    }
+
+    #[test]
+    fn ok_when_nvidia_kept_up() {
+        let back = [ev(5, "Noise removal back on NVIDIA")];
+        let (state, detail) = mic_gpu_check(&back, true, NOW).unwrap();
+        assert_eq!(state, "ok");
+        assert!(detail.contains("last 24 hours"));
+    }
+
+    #[test]
+    fn warns_with_how_often_and_when() {
+        let events = [
+            ev(90, "NVIDIA mic clean-up falling behind"),
+            ev(200, "Noise removal back on NVIDIA"),
+            ev(300, "NVIDIA mic clean-up falling behind"),
+        ];
+        let (state, detail) = mic_gpu_check(&events, true, NOW).unwrap();
+        assert_eq!(state, "warn");
+        assert!(detail.contains("twice"), "{detail}");
+        assert!(detail.contains("1 hour ago"), "{detail}");
+        assert!(!detail.contains("moved to the CPU"), "{detail}");
+    }
+
+    #[test]
+    fn says_when_noise_removal_moved() {
+        let events = [ev(3, "Noise removal moved to the CPU")];
+        let (state, detail) = mic_gpu_check(&events, false, NOW).unwrap();
+        assert_eq!(state, "warn", "shown even after switching NVIDIA off");
+        assert!(detail.contains("once") && detail.contains("3 minutes ago"), "{detail}");
+        assert!(detail.contains("moved to the CPU"), "{detail}");
+    }
 }

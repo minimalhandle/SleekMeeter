@@ -52,7 +52,9 @@ static ACTIVE: AtomicBool = AtomicBool::new(false);
 static FALLBACK_ALLOWED: AtomicBool = AtomicBool::new(false);
 /// Noise removal should run on the CPU right now.
 static FALLBACK: AtomicBool = AtomicBool::new(false);
-static WARNING: Mutex<String> = Mutex::new(String::new());
+/// What to tell the user, and whether it is serious (frames late, or noise removal moved) rather
+/// than only a busy GPU, which many games cause all the time without the voice suffering.
+static WARNING: Mutex<(String, bool)> = Mutex::new((String::new(), false));
 static STATS: Mutex<Stats> = Mutex::new(Stats::new());
 static APP: OnceLock<AppHandle> = OnceLock::new();
 
@@ -100,9 +102,9 @@ pub fn cpu_fallback() -> bool {
 }
 
 /// What to tell the user about the GPU being too busy, if anything.
-pub fn warning() -> Option<String> {
+pub fn warning() -> Option<(String, bool)> {
     let w = WARNING.locked();
-    (!w.is_empty()).then(|| w.clone())
+    (!w.0.is_empty()).then(|| w.clone())
 }
 
 /// For the Performance window and its report.
@@ -289,7 +291,7 @@ fn watch() {
         if !ACTIVE.load(Ordering::Acquire) && !FALLBACK.load(Ordering::Acquire) {
             state = State::default();
             was = (Level::Fine, false);
-            WARNING.locked().clear();
+            *WARNING.locked() = (String::new(), false);
             STATS.locked().util = None;
             FRAMES.store(0, Ordering::Relaxed);
             LATE.store(0, Ordering::Relaxed);
@@ -347,7 +349,7 @@ fn watch() {
             log_info!("Mic clean-up: the NVIDIA GPU has room for the clean-up again");
         }
         was = (level, fallback);
-        *WARNING.locked() = w;
+        *WARNING.locked() = (w, fallback || level == Level::Dropping);
     }
 }
 
