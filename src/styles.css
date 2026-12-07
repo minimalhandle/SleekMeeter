@@ -802,6 +802,9 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 22px; border: 0; bo
 @keyframes pop { from { transform: scale(1.03); opacity: 0; } }
 .dlg.settings { width: min(900px, calc(100vw - 32px)); display: none; flex-direction: column; overflow: hidden; }
 .dlg.settings[open] { display: flex; }
+/* No backdrop-filter on a dialog's backdrop, here or in themes.css: the browser re-blurs the whole
+   window behind it on every repaint, even a button's hover, and on some PCs that graphics load
+   is audible as interference in the speakers. Dim it with a colour instead. */
 .dlg::backdrop { background: rgba(0, 0, 0, .55); }
 .dlg-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px; }
 .dlg-head h2 { margin: 0; font-size: var(--s2); font-weight: 700; line-height: 28px; letter-spacing: .02em; }
