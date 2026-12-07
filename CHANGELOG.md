@@ -5,6 +5,9 @@
 - **All Voicemeeter inputs in app assignments:** with the VAIO extension on Potato, the virtual inputs (6, 7, 8) were missing from **Choose an input** if their Windows devices had been renamed. Sleekmeeter now recognises each input whatever its device is called.
 - **Lighter dialogs:** Settings and other windows no longer blur the mixer behind them in the Graphite, Halo, Nordic, Abyss, Riso, Aero and Bubblegum themes. That blur was redrawn on every mouse movement over a button, which could put a buzz or hiss in the speakers on some PCs. They now dim it a little more instead.
 
+**Stream Deck (plugin 0.23.0.0)**
+- The **Noise removal engine** and **Volume limit** keys from 0.23.0-beta.6 came in a plugin still numbered 0.22.0.0, so Sleekmeeter didn't offer it to anyone who already had 0.22.0.0. The plugin is now 0.23.0.0, and Sleekmeeter offers the update under **Settings → Controls & remote → Stream Deck**. Your keys and dials stay as they are.
+
 ## 0.23.0-beta.6
 This test version keeps your voice steady in heavy games, brings speaker echo removal to any PC, and adds ear protection, a listening summary and a quick way to hear how you sound.
 
