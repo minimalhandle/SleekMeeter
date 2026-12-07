@@ -583,8 +583,8 @@ fn vm_set_string(vm: State<'_, Vm>, name: String, value: String) -> Result<(), S
 
 #[tauri::command]
 fn vm_launch(vm: State<'_, Vm>, s: State<'_, Settings>) -> Result<(), String> {
-    let edition = last_edition(&s.0.locked());
-    api(&vm)?.run(edition)
+    let s = s.0.locked().clone();
+    api(&vm)?.launch(last_edition(&s), settings::flag(&s, "hideVoicemeeter"))
 }
 
 /// The edition last seen running (Standard 1, Banana 2, Potato 3); Banana until we know.
@@ -3776,7 +3776,9 @@ fn main() {
             log_info!("Logged in to the Voicemeeter remote API (code {login})");
             if login == 1 && settings::flag(&settings, "launchVoicemeeter") {
                 let edition = last_edition(&settings);
-                match a.run(edition) {
+                let hidden = settings::flag(&settings, "hideVoicemeeter");
+                match a.launch(edition, hidden) {
+                    Ok(()) if hidden => log_info!("Started Voicemeeter hidden (edition {edition})"),
                     Ok(()) => log_info!("Started Voicemeeter (edition {edition})"),
                     Err(e) => log_warn!("Couldn't start Voicemeeter: {e}"),
                 }

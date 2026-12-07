@@ -173,6 +173,33 @@ pub fn install_dir() -> Option<PathBuf> {
     None
 }
 
+/// Voicemeeter's program files for an edition (Standard 1, Banana 2, Potato 3), 64-bit first.
+fn exe_names(edition: i32) -> [&'static str; 2] {
+    match edition {
+        1 => ["voicemeeter_x64.exe", "voicemeeter.exe"],
+        3 => ["voicemeeter8x64.exe", "voicemeeter8.exe"],
+        _ => ["voicemeeterpro_x64.exe", "voicemeeterpro.exe"],
+    }
+}
+
+/// Start Voicemeeter with its window hidden. VBVMR_RunVoicemeeter can't pass arguments, so this
+/// runs the program itself with `-h` (suggested by VB-Audio). Since 3.1.3.2 Voicemeeter shows its
+/// window while it starts up; `-h` keeps it in the tray from the start.
+pub fn run_hidden(edition: i32) -> Result<(), String> {
+    let dir = install_dir().ok_or("Voicemeeter isn't installed")?;
+    let path = exe_names(edition)
+        .iter()
+        .map(|n| dir.join(n))
+        .find(|p| p.is_file())
+        .ok_or_else(|| format!("No Voicemeeter program for edition {edition} in {dir:?}"))?;
+    std::process::Command::new(&path)
+        .arg("-h")
+        .current_dir(&dir)
+        .spawn()
+        .map(drop)
+        .map_err(|e| format!("Couldn't start {path:?}: {e}"))
+}
+
 impl Api {
     /// Load the DLL from the Voicemeeter install folder. `None` means Voicemeeter isn't installed.
     pub fn load() -> Option<Api> {
@@ -336,6 +363,17 @@ impl Api {
             -1 => Err("Voicemeeter isn't installed".into()),
             n => Err(format!("Couldn't start Voicemeeter (error {n})")),
         }
+    }
+
+    /// Start Voicemeeter, hidden when asked. A hidden start that fails falls back to the API.
+    pub fn launch(&self, edition: i32, hidden: bool) -> Result<(), String> {
+        if hidden {
+            match run_hidden(edition) {
+                Ok(()) => return Ok(()),
+                Err(e) => log_warn!("Hidden start failed, using the remote API: {e}"),
+            }
+        }
+        self.run(edition)
     }
 
     pub fn get_float(&self, name: &str) -> Option<f32> {
@@ -717,4 +755,16 @@ fn strip_gain(name: &str) -> Option<usize> {
         .strip_suffix("].Gain")?
         .parse()
         .ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hidden_start_uses_each_editions_program_64_bit_first() {
+        assert_eq!(exe_names(1), ["voicemeeter_x64.exe", "voicemeeter.exe"]);
+        assert_eq!(exe_names(2), ["voicemeeterpro_x64.exe", "voicemeeterpro.exe"]);
+        assert_eq!(exe_names(3), ["voicemeeter8x64.exe", "voicemeeter8.exe"]);
+    }
 }
