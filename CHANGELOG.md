@@ -1,12 +1,13 @@
 # Changelog
 
 ## 0.23.0-beta.7
+This test version fixes missing inputs when you assign apps, makes dialogs lighter on some themes, and makes sure Stream Deck users are offered the new keys from 0.23.0-beta.6.
 
-- **All Voicemeeter inputs in app assignments:** with the VAIO extension on Potato, the virtual inputs (6, 7, 8) were missing from **Choose an input** if their Windows devices had been renamed. Sleekmeeter now recognises each input whatever its device is called.
-- **Lighter dialogs:** Settings and other windows no longer blur the mixer behind them in the Graphite, Halo, Nordic, Abyss, Riso, Aero and Bubblegum themes. That blur was redrawn on every mouse movement over a button, which could put a buzz or hiss in the speakers on some PCs. They now dim it a little more instead.
+- **All Voicemeeter inputs in app assignments:** on Potato with the VAIO extension, the virtual inputs (6, 7 and 8) were missing from **Choose an input** if their Windows devices had been renamed. Sleekmeeter now recognises each Voicemeeter input whatever its device is called. This also applies to the VAIO extension's inputs on the hardware channels.
+- **Lighter dialogs:** in the Graphite, Halo, Nordic, Abyss, Riso, Aero and Bubblegum themes, Settings and other windows no longer blur the mixer behind them. The blur was redrawn every time the mouse moved over a button, and on some PCs that could cause a buzz or hiss in the speakers. Instead, the mixer behind is now dimmed a little more.
 
 **Stream Deck (plugin 0.23.0.0)**
-- The **Noise removal engine** and **Volume limit** keys from 0.23.0-beta.6 came in a plugin still numbered 0.22.0.0, so Sleekmeeter didn't offer it to anyone who already had 0.22.0.0. The plugin is now 0.23.0.0, and Sleekmeeter offers the update under **Settings → Controls & remote → Stream Deck**. Your keys and dials stay as they are.
+- The **Noise removal engine** and **Volume limit** keys from 0.23.0-beta.6 came in a plugin that was still numbered 0.22.0.0, so Sleekmeeter didn't offer it to anyone who already had 0.22.0.0. The plugin is now 0.23.0.0. To get the new keys, install the plugin again from **Settings → Controls & remote → Stream Deck**. Your keys and dials stay as they are.
 
 ## 0.23.0-beta.6
 This test version keeps your voice steady in heavy games, brings speaker echo removal to any PC, and adds ear protection, a listening summary and a quick way to hear how you sound.
