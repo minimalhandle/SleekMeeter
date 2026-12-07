@@ -29,7 +29,7 @@ fn endpoints(kind: &str, flow: u8) -> Vec<Value> {
     let Ok(render) = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(path) else {
         return Vec::new();
     };
-    let mut list: Vec<(String, String)> = Vec::new();
+    let mut list: Vec<(String, String, Option<u32>)> = Vec::new();
     for guid in render.enum_keys().flatten() {
         let Ok(dev) = render.open_subkey(&guid) else {
             continue;
@@ -53,7 +53,11 @@ fn endpoints(kind: &str, flow: u8) -> Vec<Value> {
             (true, false) => adapter,
             (false, false) => format!("{short} ({adapter})"),
         };
-        list.push((format!("{{0.0.{flow}.00000000}}.{guid}"), name));
+        // The driver's pin, which a rename in Windows' Sound settings doesn't touch.
+        let pin: String = props
+            .get_value("{233164c8-1b2c-4c7d-bc68-b671687a2567},1")
+            .unwrap_or_default();
+        list.push((format!("{{0.0.{flow}.00000000}}.{guid}"), name, voicemeeter_slot(&pin)));
     }
     list.sort_by(|a, b| {
         let va = a.1.to_lowercase().contains("voicemeeter");
@@ -61,8 +65,26 @@ fn endpoints(kind: &str, flow: u8) -> Vec<Value> {
         vb.cmp(&va).then(a.1.cmp(&b.1))
     });
     list.into_iter()
-        .map(|(id, name)| json!({ "id": id, "name": name }))
+        .map(|(id, name, slot)| match slot {
+            Some(slot) => json!({ "id": id, "name": name, "slot": slot }),
+            None => json!({ "id": id, "name": name }),
+        })
         .collect()
+}
+
+/// Which Voicemeeter input an endpoint of the combined VAIO driver feeds, from its pin path
+/// (`…\vbvoicemeetervaio2023_out7_wave_…`): 1–5 are the hardware strips' "Voicemeeter In N"
+/// (the VAIO extension), 6 is Voicemeeter Input, 7 AUX and 8 VAIO3. People rename these
+/// endpoints, so the name alone can't be trusted.
+pub fn voicemeeter_slot(pin: &str) -> Option<u32> {
+    let lower = pin.to_lowercase();
+    let at = lower.find("vbvoicemeetervaio2023_out")? + "vbvoicemeetervaio2023_out".len();
+    let rest = &lower[at..];
+    let digits = rest.split('_').next()?;
+    if !rest[digits.len()..].starts_with("_wave") {
+        return None;
+    }
+    digits.parse().ok().filter(|n| (1..=8).contains(n))
 }
 
 #[cfg(not(windows))]
@@ -401,6 +423,17 @@ fn devices_ids() -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn voicemeeter_slot_comes_from_the_pin_not_the_name() {
+        let pin = |n: &str| format!(r"{{2}}.\\?\root#media#0000#{{6994ad04-93ef-11d0-a3cc-00a0c9223196}}\vbvoicemeetervaio2023_out{n}_wave_e51a78a01fb10000{n}");
+        assert_eq!(voicemeeter_slot(&pin("1")), Some(1));
+        assert_eq!(voicemeeter_slot(&pin("6")), Some(6));
+        assert_eq!(voicemeeter_slot(&pin("8")), Some(8));
+        assert_eq!(voicemeeter_slot(&pin("9")), None);
+        assert_eq!(voicemeeter_slot(r"{2}.\\?\hdaudio#func_01\eholineout"), None);
+        assert_eq!(voicemeeter_slot(""), None);
+    }
 
     #[test]
     fn only_real_device_ids_pass() {

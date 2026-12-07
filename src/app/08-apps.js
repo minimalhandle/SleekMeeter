@@ -341,16 +341,23 @@ const virtualStrips = () => chans.filter((c) => c.kind === "strip" && !isHw(c));
 //  - A hardware input that listens to a virtual cable (VB-Cable): the cable's "Input" playback
 //    device is the other end of that cable, so an app played into it arrives on this channel.
 const adapterOf = (name) => { const m = /\(([^)]+)\)\s*$/.exec(name || ""); return m ? m[1].trim().toLowerCase() : ""; };
+// The VAIO driver numbers its playback pins 1-5 for the hardware strips (the VAIO extension's
+// "Voicemeeter In N") and 6-8 for Voicemeeter Input, AUX and VAIO3. The backend reads that
+// number as `slot`, which survives the endpoint being renamed in Windows.
+const slotDevice = (slot) => routeDevices.find((d) => d.slot === slot)
+  || (!routeDevices.some((d) => d.slot) && routeDevices.find((d) => new RegExp(`^voicemeeter\\s+in\\s+${slot}\\b`, "i").test(d.name)))
+  || null;
 function deviceForChannel(ch) {
   if (ch.kind !== "strip") return null;
   if (!isHw(ch)) {
     const at = virtualStrips().indexOf(ch);
-    const vm = routeDevices.filter((d) => /voicemeeter/i.test(d.name));
+    if (at < 0 || at > 2) return null;
+    const vm = routeDevices.filter((d) => /voicemeeter/i.test(d.name) && !d.slot);
     const label = [/^voicemeeter\s+input\b/i, /^voicemeeter\s+aux\s+input\b/i, /^voicemeeter\s+vaio3\s+input\b/i][at];
-    return vm.find((d) => label?.test(d.name)) || null;
+    return slotDevice(6 + at) || vm.find((d) => label.test(d.name)) || null;
   }
   const dev = (ch.data && ch.data.device) || "";
-  const extension = routeDevices.find((d) => new RegExp(`^voicemeeter\\s+in\\s+${ch.i + 1}\\b`, "i").test(d.name));
+  const extension = ch.i < 5 ? slotDevice(ch.i + 1) : null;
   if (!/cable|vb-?audio/i.test(dev) || /voicemeeter/i.test(dev)) return extension || null;
   const render = routeDevices.filter((d) => !/voicemeeter/i.test(d.name));
   const heard = adapterOf(dev);
