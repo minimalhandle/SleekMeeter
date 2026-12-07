@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.23.0-beta.8
+This test version keeps Voicemeeter's window out of sight when Sleekmeeter starts it.
+
+- **Voicemeeter starts hidden:** with **Start Voicemeeter if it isn't running** and **Hide Voicemeeter's own window when it starts** both on, Sleekmeeter now starts Voicemeeter hidden in the tray. Voicemeeter 3.1.3.2 and later showed its window for a moment at startup, before Sleekmeeter could hide it. If Voicemeeter can't be started this way, Sleekmeeter starts it as before and hides the window once it connects.
+
 ## 0.23.0-beta.7
 This test version fixes missing inputs when you assign apps, makes dialogs lighter on some themes, and makes sure Stream Deck users are offered the new keys from 0.23.0-beta.6.
 
