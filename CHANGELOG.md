@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.23.0-beta.7
+
+- **All Voicemeeter inputs in app assignments:** with the VAIO extension on Potato, the virtual inputs (6, 7, 8) were missing from **Choose an input** if their Windows devices had been renamed. Sleekmeeter now recognises each input whatever its device is called.
+
 ## 0.23.0-beta.6
 This test version keeps your voice steady in heavy games, brings speaker echo removal to any PC, and adds ear protection, a listening summary and a quick way to hear how you sound.
 
