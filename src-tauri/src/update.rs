@@ -444,14 +444,9 @@ fn install_inner(app: &AppHandle) -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let user = user_installed();
     let msi = !user && installed();
-    if !msi && !user {
-        let dir = exe.parent().unwrap_or(Path::new("."));
-        let probe = dir.join(".sleekmeeter-update-test");
-        if std::fs::write(&probe, b"").is_err() {
-            return Err("Sleekmeeter can't change files in its own folder, so it can't update itself here. Use the download page instead".into());
-        }
-        let _ = std::fs::remove_file(&probe);
-    }
+    // A copy put somewhere only administrators can write to (for example C:\Programs) is
+    // updated through Windows' permission prompt (UAC), like the MSI.
+    let elevate = !msi && !writable(exe.parent().unwrap_or(Path::new(".")));
     let a = newer_assets(&release)
         .ok_or("This release has no file for in-app updates. Use the download page instead")?;
     let dir = std::env::temp_dir().join("Sleekmeeter-update");
@@ -461,18 +456,23 @@ fn install_inner(app: &AppHandle) -> Result<(), String> {
     log_info!("Updating to {tag}: downloading {}", a.name);
     download(app, &a, &file)?;
 
+    if elevate {
+        log_info!("Sleekmeeter's folder needs administrator rights: the update will ask Windows");
+    }
     let pid = std::process::id();
     let script = if user {
-        // The per-user setup runs silently without any Windows prompt, replaces the files in
-        // place and keeps the settings (they live in %APPDATA%). /UPDATE stops the old
-        // uninstaller from removing the start-with-Windows entry and the shortcuts.
+        // The per-user setup runs silently, replaces the files in place and keeps the settings
+        // (they live in %APPDATA%). /UPDATE stops the old uninstaller from removing the
+        // start-with-Windows entry and the shortcuts. In the user's own folder it needs no
+        // Windows prompt; in a protected folder it asks for administrator rights.
         format!(
             "$setup = {setup}\n$exe = {exe}\n\
              try {{ Wait-Process -Id {pid} -Timeout 30 }} catch {{ }}\n\
-             try {{ Start-Process $setup -ArgumentList '/S /UPDATE' -Wait }} catch {{ }}\n\
+             try {{ Start-Process $setup -ArgumentList '/S /UPDATE' -Wait{verb} }} catch {{ }}\n\
              Start-Process $exe\n",
             setup = ps(&file),
             exe = ps(&exe),
+            verb = if elevate { " -Verb RunAs" } else { "" },
         )
     } else if msi {
         // Removing the old copy first (with this MSI's own product code) and then installing
@@ -491,28 +491,58 @@ fn install_inner(app: &AppHandle) -> Result<(), String> {
             exe = ps(&exe),
         )
     } else {
-        format!(
+        let swap = format!(
             "$zip = {zip}\n$exe = {exe}\n$tmp = {tmp}\n\
-             try {{ Wait-Process -Id {pid} -Timeout 30 }} catch {{ }}\n\
              try {{\n\
                Expand-Archive -LiteralPath $zip -DestinationPath $tmp -Force\n\
                $new = Join-Path $tmp 'Sleekmeeter.exe'\n\
                for ($i = 0; $i -lt 20; $i++) {{\n\
                  try {{ Copy-Item -LiteralPath $new -Destination $exe -Force -ErrorAction Stop; break }} catch {{ Start-Sleep -Milliseconds 500 }}\n\
                }}\n\
-             }} catch {{ }}\n\
-             Start-Process $exe\n",
+             }} catch {{ }}\n",
             zip = ps(&file),
             exe = ps(&exe),
             tmp = ps(&dir.join("unzipped")),
-        )
+        );
+        let wait = format!("try {{ Wait-Process -Id {pid} -Timeout 30 }} catch {{ }}\n");
+        if elevate {
+            // Only the copy runs as administrator; Sleekmeeter itself starts again as you.
+            let inner = dir.join("swap.ps1");
+            std::fs::write(&inner, swap)
+                .map_err(|e| format!("Couldn't prepare the update: {e}"))?;
+            format!(
+                "$inner = {inner}\n$exe = {exe}\n{wait}\
+                 try {{ Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $inner) }} catch {{ }}\n\
+                 Start-Process $exe\n",
+                inner = ps(&inner),
+                exe = ps(&exe),
+            )
+        } else {
+            format!("{wait}{swap}Start-Process $exe\n")
+        }
     };
     run_after_exit(&script)
+}
+
+/// Can this process create files in `dir` without asking for administrator rights?
+fn writable(dir: &Path) -> bool {
+    let probe = dir.join(".sleekmeeter-update-test");
+    let ok = std::fs::write(&probe, b"").is_ok();
+    let _ = std::fs::remove_file(&probe);
+    ok
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_protected_folder_is_not_writable() {
+        let dir = std::env::temp_dir();
+        assert!(writable(&dir));
+        assert!(!dir.join(".sleekmeeter-update-test").exists());
+        assert!(!writable(&dir.join("no such folder here")));
+    }
 
     #[test]
     fn dev_builds_update_to_the_published_version() {
