@@ -31,8 +31,123 @@ static ICONS: Mutex<Option<HashMap<String, Option<String>>>> = Mutex::new(None);
 static BY_EXE: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
 
 /// Icons for these programs (lower-case names like "spotify.exe"), for the mixer's app chips.
-/// A program that isn't running and hasn't been seen since Sleekmeeter started is left out.
+/// Found from, in order: this session, the icons saved in the `icons` folder (every app
+/// Sleekmeeter has seen before), the running program, and the location the program registered
+/// with Windows when it was installed (App Paths), so many apps have their icon even before
+/// they run. A Store app that hasn't run since is left out.
 pub fn for_programs(exes: &[String]) -> HashMap<String, String> {
+    let mut out = found_or_running(exes);
+    for exe in exes.iter().map(|e| e.to_lowercase()) {
+        if out.contains_key(&exe) {
+            continue;
+        }
+        if let Some(icon) = registered_path(&exe).and_then(|path| icon_for(&path)) {
+            remember(&exe, &icon);
+            out.insert(exe, icon);
+        }
+    }
+    out
+}
+
+/// Keep an app's icon for this session and in the `icons` folder for next time.
+fn remember(exe: &str, icon: &str) {
+    BY_EXE
+        .locked()
+        .get_or_insert_with(HashMap::new)
+        .insert(exe.to_string(), icon.to_string());
+    save_icon(exe, icon);
+}
+
+fn icon_file(exe: &str) -> Option<std::path::PathBuf> {
+    // Program names only: nothing that could reach outside the folder.
+    let safe = !exe.is_empty()
+        && exe.len() <= 120
+        && exe
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | ' '))
+        && !exe.starts_with('.');
+    safe.then(|| {
+        crate::settings::app_dir()
+            .join("icons")
+            .join(format!("{exe}.png"))
+    })
+}
+
+fn save_icon(exe: &str, icon: &str) {
+    use base64::Engine;
+    let (Some(file), Some(b64)) = (icon_file(exe), icon.strip_prefix("data:image/png;base64,"))
+    else {
+        return;
+    };
+    let Ok(png) = base64::engine::general_purpose::STANDARD.decode(b64) else {
+        return;
+    };
+    if std::fs::read(&file).ok().as_deref() == Some(&png[..]) {
+        return;
+    }
+    if let Some(dir) = file.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::write(file, png);
+}
+
+fn saved_icon(exe: &str) -> Option<String> {
+    use base64::Engine;
+    let png = std::fs::read(icon_file(exe)?).ok()?;
+    (png.len() <= 64 * 1024 && png.starts_with(b"\x89PNG")).then(|| {
+        format!(
+            "data:image/png;base64,{}",
+            base64::engine::general_purpose::STANDARD.encode(png)
+        )
+    })
+}
+
+/// Where the program registered itself with Windows (App Paths), if it did.
+#[cfg(windows)]
+fn registered_path(exe: &str) -> Option<String> {
+    use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
+    use winreg::RegKey;
+    let key = format!(r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{exe}");
+    [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE]
+        .into_iter()
+        .filter_map(|root| RegKey::predef(root).open_subkey(&key).ok())
+        .filter_map(|k| k.get_value::<String, _>("").ok())
+        .map(|p| expand_env(p.trim().trim_matches('"')))
+        .find(|p| {
+            let path = std::path::Path::new(p);
+            path.is_file()
+                && path
+                    .file_name()
+                    .is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case(exe))
+        })
+}
+
+#[cfg(not(windows))]
+fn registered_path(_exe: &str) -> Option<String> {
+    None
+}
+
+/// "%ProgramFiles%\VLC\vlc.exe" → "C:\Program Files\VLC\vlc.exe".
+fn expand_env(path: &str) -> String {
+    let mut out = String::new();
+    let mut rest = path;
+    while let Some(start) = rest.find('%') {
+        let after = &rest[start + 1..];
+        let Some(end) = after.find('%') else { break };
+        out.push_str(&rest[..start]);
+        let name = &after[..end];
+        match std::env::var(name) {
+            Ok(v) if !name.is_empty() => out.push_str(&v),
+            _ => out.push_str(&rest[start..start + end + 2]),
+        }
+        rest = &after[end + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The icons known this session or saved before, then those of running programs.
+fn found_or_running(exes: &[String]) -> HashMap<String, String> {
     let mut out = HashMap::new();
     let mut missing = Vec::new();
     {
@@ -52,12 +167,16 @@ pub fn for_programs(exes: &[String]) -> HashMap<String, String> {
     }
     let names = crate::apps::process_names();
     for exe in missing {
-        let icon = names
+        // A running program first, so an app that changed its icon in an update shows the new one.
+        let running = names
             .iter()
             .filter(|(_, n)| **n == exe)
             .find_map(|(pid, _)| program_path(*pid))
             .and_then(|path| icon_for(&path));
-        if let Some(icon) = icon {
+        if let Some(icon) = running {
+            remember(&exe, &icon);
+            out.insert(exe, icon);
+        } else if let Some(icon) = saved_icon(&exe) {
             BY_EXE
                 .locked()
                 .get_or_insert_with(HashMap::new)
@@ -410,6 +529,28 @@ mod tests {
     }
 
     #[test]
+    fn icon_files_are_program_names_only() {
+        assert!(icon_file("spotify.exe")
+            .unwrap()
+            .ends_with(std::path::Path::new("icons").join("spotify.exe.png")));
+        assert!(icon_file("fortniteclient-win64-shipping.exe").is_some());
+        for bad in ["..\\x.exe", "../x.exe", "a/b.exe", "c:x.exe", "", ".hidden"] {
+            assert!(icon_file(bad).is_none(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn environment_variables_in_registered_paths() {
+        std::env::set_var("SLEEK_TEST_DIR", r"C:\Apps");
+        assert_eq!(expand_env(r"%SLEEK_TEST_DIR%\vlc.exe"), r"C:\Apps\vlc.exe");
+        assert_eq!(
+            expand_env(r"%NOT_SET_HERE_X%\a.exe"),
+            r"%NOT_SET_HERE_X%\a.exe"
+        );
+        assert_eq!(expand_env(r"C:\100% sure\a.exe"), r"C:\100% sure\a.exe");
+    }
+
+    #[test]
     fn png_is_a_data_url() {
         let url = png_data_url(1, 1, &[255, 0, 0, 255]).unwrap();
         assert!(url.starts_with("data:image/png;base64,iVBOR"), "{url}");
@@ -438,5 +579,49 @@ mod windows_tests {
             let icon = exe.as_deref().and_then(super::icon_for).map(|u| u.len());
             println!("Strip[{strip}] {apps:?} -> {exe:?} icon bytes {icon:?}");
         }
+    }
+}
+
+/// Writes a program's icon as a PNG to look at:
+/// `ICON_EXE=C:\path\app.exe ICON_OUT=C:\out.png cargo test dump_icon -- --ignored`
+#[cfg(all(test, windows))]
+#[test]
+#[ignore]
+fn dump_icon() {
+    use base64::Engine;
+    let exe = std::env::var("ICON_EXE").unwrap();
+    let out = std::env::var("ICON_OUT").unwrap();
+    let url = icon_for(&exe).expect("an icon");
+    let png = base64::engine::general_purpose::STANDARD
+        .decode(url.trim_start_matches("data:image/png;base64,"))
+        .unwrap();
+    std::fs::write(out, png).unwrap();
+}
+
+/// Which assigned apps would have an icon now: `cargo test live_program_icons -- --ignored --nocapture`
+#[cfg(all(test, windows))]
+#[test]
+#[ignore]
+fn live_program_icons() {
+    let path = std::env::var("APPDATA").unwrap() + r"\Sleekmeeter\settings.json";
+    let s: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let exes: Vec<String> = s["appRoutes"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .cloned()
+        .collect();
+    let found = for_programs(&exes);
+    for exe in &exes {
+        let how = if found.contains_key(exe) {
+            if registered_path(exe).is_some() {
+                "icon (registered with Windows or running)"
+            } else {
+                "icon (running)"
+            }
+        } else {
+            "letter"
+        };
+        println!("{exe}: {how}");
     }
 }
