@@ -1,0 +1,27 @@
+/* The changelog page (changelog/index.html), built from CHANGELOG.md by build.mjs. */
+.changelog{padding:46px 0 80px}
+.changelog .section-heading h1{font-weight:650;font-size:clamp(2.7rem,6.5vw,6.15rem);letter-spacing:-.072em;word-spacing:.045em;line-height:.94}
+.site-header nav a[aria-current="page"]{color:var(--ink)}
+.changelog-layout{display:grid;grid-template-columns:200px minmax(0,1fr);gap:48px;align-items:start;border-top:1px solid var(--line);padding-top:30px}
+.changelog-index{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow:auto;display:flex;flex-direction:column;gap:2px;font-family:var(--mono);font-size:.8rem}
+.changelog-index a{padding:4px 8px;border-radius:6px;text-decoration:none;color:var(--muted)}
+.changelog-index a:hover{background:var(--hover);color:var(--ink)}
+.changelog-body{max-width:780px}
+.release{padding-bottom:34px;margin-bottom:34px;border-bottom:1px solid var(--line);scroll-margin-top:20px}
+.release h2{display:flex;align-items:center;flex-wrap:wrap;font-family:var(--mono);font-size:1.35rem;font-weight:600;letter-spacing:-.02em;margin-bottom:14px}
+.release h2 a{text-decoration:none}
+.release h2 a:hover{color:var(--accent-text)}
+.release h2 .new-tag{font-size:.62rem;font-family:inherit;letter-spacing:.04em}
+.release h3{font-size:1rem;margin:22px 0 8px}
+.release p{color:var(--muted);margin:0 0 12px;line-height:1.6}
+.release ul{margin:0 0 12px;padding-left:20px;color:var(--muted);line-height:1.6}
+.release li{margin:7px 0}
+.release ul ul{margin:6px 0 0}
+.release strong{color:var(--ink)}
+.release a{color:var(--accent-text)}
+.release code{font-family:var(--mono);font-size:.85em;padding:1px 5px;border-radius:4px;background:var(--hover)}
+@media(max-width:720px){
+  .changelog{padding-top:26px}
+  .changelog-layout{grid-template-columns:1fr;gap:20px}
+  .changelog-index{display:none}
+}

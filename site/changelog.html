@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3ed">
+  <script src="../theme.js"></script>
+  <meta name="description" content="Everything that changed in each Sleekmeeter version. The newest is {{LATEST}}.">
+  <meta property="og:title" content="Sleekmeeter changelog">
+  <meta property="og:description" content="Everything that changed in each Sleekmeeter version. The newest is {{LATEST}}.">
+  <link rel="icon" type="image/svg+xml" href="../assets/mark.svg">
+  <link rel="stylesheet" href="../styles.css?v=3">
+  <link rel="stylesheet" href="../changelog.css?v=1">
+  <title>Changelog — Sleekmeeter</title>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="svg-library" aria-hidden="true">
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+  </svg>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header" id="top">
+    <div class="shell header-inner">
+      <a class="brand" href="../"><img src="../assets/mark.svg" alt="" width="35" height="35">Sleekmeeter</a>
+      <nav aria-label="Main navigation">
+        <a href="../#playground">Playground</a>
+        <a href="../#new">What’s new</a>
+        <a href="../#features">All features</a>
+        <a href="./" aria-current="page">Changelog</a>
+      </nav>
+      <div class="header-actions">
+        <button class="button button-small button-outline theme-toggle" id="site-theme-toggle" type="button" aria-label="Dark mode" aria-pressed="false" hidden>
+          <svg class="icon theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 14a9 9 0 0 1-10.8-10.7A9 9 0 1 0 20.7 14Z"/></svg>
+          <svg class="icon theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>
+        </button>
+        <a class="button button-small button-dark header-cta" href="../#download">Download <svg class="icon"><use href="#i-download"/></svg></a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="changelog shell">
+    <div class="section-bar"><div class="index-label"><span>{{COUNT}}</span><p>VERSIONS</p></div></div>
+    <div class="section-heading">
+      <h1>Changelog.</h1>
+      <p>Everything that changed in each version, newest first. Test versions can be turned on under <strong>Settings → Updates → Also offer test versions</strong>.</p>
+    </div>
+    <div class="changelog-layout">
+      <nav class="changelog-index" aria-label="Versions">{{INDEX}}</nav>
+      <div class="changelog-body">
+{{CHANGELOG}}
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell">
+      <div class="footer-main">
+        <a class="brand" href="../"><img src="../assets/mark.svg" alt="" width="35" height="35">Sleekmeeter</a>
+        <nav aria-label="Project links">
+          <a href="https://github.com/minimalhandle/SleekMeeter">GitHub <svg class="icon"><use href="#i-external"/></svg></a>
+          <a href="https://github.com/minimalhandle/SleekMeeter/blob/main/docs/GUIDE.md">Guide <svg class="icon"><use href="#i-external"/></svg></a>
+          <a href="https://vb-audio.com/Voicemeeter/">Voicemeeter <svg class="icon"><use href="#i-external"/></svg></a>
+          <a href="/api/stats">Live stats <svg class="icon"><use href="#i-arrow"/></svg></a>
+        </nav>
+      </div>
+      <p>Sleekmeeter is an independent, open-source project. Voicemeeter is made by VB-Audio.</p>
+    </div>
+  </footer>
+</body>
+</html>

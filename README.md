@@ -2,6 +2,8 @@
 
 A modern face for Voicemeeter Standard, Banana and Potato. Voicemeeter keeps doing the audio; Sleekmeeter gives it a mixer that's pleasant to use, cleans up your mic, and fixes the things that usually go wrong, through the official Voicemeeter Remote API.
 
+**[sleekmeeter.app](https://sleekmeeter.app)** · try the mixer in your browser, browse the themes and every feature, and download it.
+
 ![Sleekmeeter Glass with translucent cards, pearl faders, and aurora lighting](docs/screenshots/theme-glass.webp)
 
 ## What makes it different
@@ -34,7 +36,7 @@ A modern face for Voicemeeter Standard, Banana and Potato. Voicemeeter keeps doi
 - **Your apps' own icons:** turn Music down and the volume overlay shows Spotify's logo; your chat input shows Discord's. The icons also show in the mixer, the **Apps** window, the tray volume panel and on Stream Deck dials.
 - **Lighter on your PC:** CPU noise removal uses about half the CPU, themes and meters cost much less, and a new **Performance** window shows what Sleekmeeter is doing.
 
-See the [changelog](https://github.com/minimalhandle/SleekMeeter/blob/main/CHANGELOG.md) for everything in each version.
+See the [changelog](https://sleekmeeter.app/changelog/) for everything in each version.
 
 ## Stream Deck
 
@@ -58,8 +60,9 @@ Installed copies keep settings, scenes and logs in `%APPDATA%\Sleekmeeter`, so u
 
 ## Learn more
 
+- **[sleekmeeter.app](https://sleekmeeter.app):** the website, with a mixer you can try in your browser, the themes and a searchable feature list.
 - **[The full guide](https://github.com/minimalhandle/SleekMeeter/blob/main/docs/GUIDE.md):** every feature and where to find it.
-- **[Changelog](https://github.com/minimalhandle/SleekMeeter/blob/main/CHANGELOG.md):** what changed in each version.
+- **[Changelog](https://sleekmeeter.app/changelog/):** what changed in each version (also in [CHANGELOG.md](CHANGELOG.md)).
 - **[Test versions](https://github.com/minimalhandle/SleekMeeter-beta/releases):** tick **Settings → System & backup → Updates → Also offer test versions** to get them through the update button.
 - **[Developing](docs/DEVELOPING.md):** build it, test it, and how it works.
 

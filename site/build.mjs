@@ -1,9 +1,10 @@
 import { createReadStream } from 'node:fs';
-import { copyFile, cp, mkdir, stat } from 'node:fs/promises';
+import { copyFile, cp, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { themes } from './content.js';
+import { renderChangelog, versionId } from './changelog.mjs';
 
 const source = path.dirname(fileURLToPath(import.meta.url));
 const currentSite = source;
@@ -17,7 +18,7 @@ async function copy(from, to) {
 }
 
 await Promise.all([
-  ...['index.html', 'styles.css', 'theme.js', 'site.js', 'content.js', 'preview.js', 'preview.css', 'assets/mark.svg']
+  ...['index.html', 'styles.css', 'changelog.css', 'theme.js', 'site.js', 'content.js', 'preview.js', 'preview.css', 'assets/mark.svg']
     .map(file => copy(path.join(source, file), file)),
   ...['InstrumentSans-Regular.woff', 'InstrumentSans-Medium.woff', 'InstrumentSans-SemiBold.woff', 'JetBrainsMono-Regular.woff2']
     .map(file => copy(path.join(currentSite, 'fonts', file), `assets/fonts/${file}`)),
@@ -29,7 +30,21 @@ await Promise.all([
   copy(path.join(repository, 'LICENSE'), 'LICENSE'),
   copy(path.join(source, '_headers'), '_headers'), // Cloudflare Pages headers
   cp(path.join(repository, 'src'), path.join(output, 'demo'), { recursive: true }),
+  buildChangelog(),
 ]);
+
+// changelog/index.html is made from CHANGELOG.md, so the site changes whenever the changelog does.
+async function buildChangelog() {
+  const { html, versions } = renderChangelog(await readFile(path.join(repository, 'CHANGELOG.md'), 'utf8'));
+  const index = versions.map(version => `<a href="#${versionId(version)}">${version}</a>`).join('');
+  const page = (await readFile(path.join(source, 'changelog.html'), 'utf8'))
+    .replaceAll('{{LATEST}}', versions[0] ?? '')
+    .replace('{{COUNT}}', String(versions.length))
+    .replace('{{INDEX}}', () => index)
+    .replace('{{CHANGELOG}}', () => html);
+  await mkdir(path.join(output, 'changelog'), { recursive: true });
+  await writeFile(path.join(output, 'changelog', 'index.html'), page);
+}
 
 console.log(`Built ${output}`);
 if (process.argv.includes('--serve')) {
