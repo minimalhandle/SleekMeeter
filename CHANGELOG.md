@@ -1,8 +1,9 @@
 # Changelog
 
 ## 0.23.0-beta.8
-This test version keeps Voicemeeter's window out of sight when Sleekmeeter starts it.
+This test version shows your apps' own icons on the volume overlay and keeps Voicemeeter's window out of sight when Sleekmeeter starts it.
 
+- **App icons on the volume overlay:** when you change the level of an input you've assigned apps to, the overlay now shows that app's own icon, for example Spotify on Music or Discord on your chat input. If several apps are assigned, the one playing on that input comes first, then one that's running. If none of them is running, the input keeps its own icon. To turn this off, untick **Show the app's icon for an input you've assigned apps to** under **Settings → Appearance & layout → Volume overlay**.
 - **Voicemeeter starts hidden:** with **Start Voicemeeter if it isn't running** and **Hide Voicemeeter's own window when it starts** both on, Sleekmeeter now starts Voicemeeter hidden in the tray. Voicemeeter 3.1.3.2 and later showed its window for a moment at startup, before Sleekmeeter could hide it. If Voicemeeter can't be started this way, Sleekmeeter starts it as before and hides the window once it connects.
 
 ## 0.23.0-beta.7
