@@ -50,7 +50,7 @@ Audio controls operate through **Sleekmeeter**; the new Now Playing action separ
 
 | Action | Where | What it does |
 | --- | --- | --- |
-| **Channel level** | Dial | Turn to change the level, press to mute or unmute, tap the screen to mute. Hold the dial down while turning for fine 0.1 dB steps; the press happens when you let go, and only if you didn't turn. The screen shows the name, level and a bar. |
+| **Channel level** | Dial | Turn to change the level, press to mute or unmute, tap the screen to mute. Hold the dial down while turning for fine 0.1 dB steps; the press happens when you let go, and only if you didn't turn. The screen shows the name, level and a bar. For an input you've assigned apps to in Sleekmeeter, the app's icon (for example Spotify on Music) replaces the channel symbol. |
 | **Ducking dial** | Dial | Turn to set how far talk-over ducking turns other audio down (3 to 40 dB). Press or tap to turn ducking on or off. |
 | **Now Playing + channel** | Dial | Album art, title, artist and elapsed/total time. Turn for channel level, press to mute and tap to play/pause (configurable). |
 | **Now Playing + tracks** | Dial | Album art, title and track time. Turn to change track, press or tap to play or pause. |
@@ -63,7 +63,7 @@ Audio controls operate through **Sleekmeeter**; the new Now Playing action separ
 | **Swap route** | Key | Switch between two routes with one press: the first turns on as the second turns off, and the next press swaps back. For example your headset mic or your main mic on B2, or your game on A1 (speakers) or A2 (a headset you only use for shooters). Name each side; the key shows which one is live. |
 | **Mute on outputs** | Key | Mute an input on some outputs only, like right-clicking **Mute** in Sleekmeeter: for example your mic on B1 to B3 while your headphones (A1) still hear it. Tick the outputs in the key's settings (B1 to B3 unless you change them). Press again to unmute exactly the outputs it muted. The key turns red with the outputs it muted, and follows mutes made in the mixer. Needs Sleekmeeter 0.18. |
 | **Mic clean-up** | Key | Switch a mic's clean-up (NVIDIA's noise and echo removal, and its VST3 plugins) off, and on again with the next press. Pick a mic, or leave it on **Every mic**. Green while it's on. Set the clean-up up first in Sleekmeeter (Settings → Mic clean-up and plugins). Needs the latest Sleekmeeter. |
-| **Mute channel** | Key | Mute or unmute; turns red when muted and shows the level. |
+| **Mute channel** | Key | Mute or unmute; turns red when muted and shows the level. For an input you've assigned apps to, it shows the app's icon next to the level. |
 | **Level step** | Key | Turn a channel up or down by a set amount, or jump it to a fixed level. Hold the key to keep stepping. On Voicemeeter Potato, pick an output to change the channel's level on that output only, for example game +5 dB in your headphones (A1) without touching your stream. |
 | **Load scene** | Key | Load a Sleekmeeter scene; the key lights up while it's the one loaded. Or choose **Next scene** or **Previous scene** to go through your scenes in order. |
 | **Play sound** | Key | Play a soundboard sound. |

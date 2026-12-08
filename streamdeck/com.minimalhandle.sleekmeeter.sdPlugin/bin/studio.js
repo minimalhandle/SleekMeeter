@@ -18,7 +18,9 @@ function glyph(name, x, y, scale, color, slash = false) {
 function bar(value, x, y, width, color, opacity = 1) {
   return `<rect x="${x}" y="${y}" width="${width}" height="4" rx="2" fill="#28303c"/><rect x="${x}" y="${y}" width="${(width*clamp(value,0,1)).toFixed(2)}" height="4" rx="2" fill="${color}" opacity="${opacity}"/>`;
 }
-function tile({name='',caption='',icon='faders',color=C.cyan,slash=false,value='',unit='dB',bus='',state='',active=false,pulse=1,showText=true}) {
+// The app on a channel (Spotify on Music): only a PNG Sleekmeeter made, like album art.
+const safeIcon=url=>typeof url==='string'&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(url)&&url.length<=100000?url:'';
+function tile({name='',caption='',icon='faders',color=C.cyan,slash=false,value='',unit='dB',bus='',state='',active=false,pulse=1,showText=true,app=''}) {
   // Optical hierarchy at physical key size: quiet heading, one hero, one status rail.
   const heading=showText&&name;
   let body=heading?text(fit(name.toUpperCase(),18),72,30,9,'#b4b7bd','middle',650):'';
@@ -33,7 +35,7 @@ function tile({name='',caption='',icon='faders',color=C.cyan,slash=false,value='
     body+=text(number,72,87,number.length>6?30:38,C.ink,'middle',350);
     body+=text(unit,72,104,9,C.subtle,'middle',500);
     // A small directional mark carries the action without competing with the value.
-    body+=glyph(icon,111,19,.65,color,slash);
+    body+=app&&!slash?`<image x="107" y="15" width="24" height="24" href="${app}"/>`:glyph(icon,111,19,.65,color,slash);
   } else {
     const size=showText&&caption?1.85:2.25;
     body+=glyph(icon,72-12*size,heading?45:36,size,icon==='mic'||slash?color:C.ink,slash);
@@ -75,7 +77,7 @@ function renderKey(c,e) {
   if(['mic','mute','route','level','partmute'].includes(c.action)&&!ch)return tile({name:c.action==='partmute'?'MUTE ON':c.action,icon:'settings',caption:'Choose channel',color:C.amber});
   switch(c.action){
     case 'mic':{const m=e.muteOf(ch);if(m&&st.talkingMuted)return draw({name:ch.name,icon:'mic',caption:"YOU'RE MUTED",color:C.red,slash:true,active:true,pulse:.35+.65*e.breath()});return draw({name:ch.name,icon:'mic',color:m?C.red:C.green,slash:m,active:!m});}
-    case 'mute':{const m=e.muteOf(ch);return draw({name:ch.name,icon:'speaker',caption:m?'MUTED':'',value:m?'':db(e.gainOf(ch))+' dB',color:m?C.red:C.cyan,slash:m});}
+    case 'mute':{const m=e.muteOf(ch);return draw({name:ch.name,icon:'speaker',caption:m?'MUTED':'',value:m?'':db(e.gainOf(ch))+' dB',color:m?C.red:C.cyan,slash:m,app:safeIcon(e.appIcon&&e.appIcon(ch))});}
     case 'route':{const bus=s.bus||'B1',on=e.routeOf(ch,bus);if(on===null)return tile({name:bus,icon:'route',caption:routeProblem(ch,bus),color:C.muted});return draw({name:ch.name,bus,color:on?(bus[0]==='A'?C.amber:C.blue):C.muted,active:!!on,pulse:on?.45+.55*e.breath():.25});}
     case 'level':{const mode=s.mode||'up',amount=Number.isFinite(Number(s.amount))?Number(s.amount):2,bus=s.bus&&s.bus!=='main'?s.bus:'';if(bus&&!(ch.layers||[]).length)return tile({name:bus,icon:'faders',caption:'Potato only',color:C.muted});return draw({name:bus?`${ch.name} on ${bus}`:ch.name,icon:mode==='set'?'faders':mode==='down'?'down':'up',value:(mode==='set'?db(amount):(mode==='down'?'−':'+')+Math.abs(amount))+' dB'});}
     case 'swap':{
@@ -198,7 +200,8 @@ function renderDial(c,e) {
   const muted=e.muteOf(ch),color=muted?C.red:C.cyan,gain=e.gainOf(ch);
   const heading=show?text(fit(ch.name.toUpperCase(),23),12,22,10,C.subtle):'';
   const value=text(db(gain),12,66,35,muted?C.subtle:C.ink,'start',500)+text('dB',178,65,12,C.subtle);
-  const icon=glyph(muted?'speaker':'faders',159,29,1.1,color,muted);
+  const app=!muted&&safeIcon(e.appIcon&&e.appIcon(ch));
+  const icon=app?`<image x="157" y="27" width="30" height="30" href="${app}"/>`:glyph(muted?'speaker':'faders',159,29,1.1,color,muted);
   const track=bar((gain+60)/72,12,81,176,color)+`<path d="M158.7 78v8" stroke="#b6c1d0" stroke-width="1"/>`+meter(levelFor(s,e,ch),12,89,176,muted);
   return base(200,100,heading+value+icon+track,color);
 }

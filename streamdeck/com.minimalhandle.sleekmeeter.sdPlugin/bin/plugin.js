@@ -109,7 +109,10 @@ function partMuteOf(ch, outs) {
   if (l && Date.now() < l.until) return l.v;
   return outs.some((o) => (ch.partMute || []).includes(o));
 }
-const drawingState = () => ({ st, status, chan, gainOf, muteOf, routeOf, breath, levelOf, partMuteOf, balance: balanceOf(), golive, duckBy: duckByOf() });
+// The app on an input (Spotify on Music) as its own icon, from Sleekmeeter's saved app assignments.
+let appIcons = {};
+const appIconOf = (ch) => (ch && appIcons[ch.key]) || '';
+const drawingState = () => ({ st, status, chan, gainOf, muteOf, routeOf, breath, levelOf, partMuteOf, balance: balanceOf(), golive, duckBy: duckByOf(), appIcon: appIconOf });
 const MEDIA_ACTIONS = ['nowplaying', 'nowplayingkey', 'trackdial'];
 const media = new MediaSession(() => { for (const [context, c] of contexts) if (MEDIA_ACTIONS.includes(c.action)) render(context); });
 // Changing page or opening a folder hides every action for a moment, so the worker outlives that.
@@ -192,8 +195,25 @@ async function pollApps() {
   }
   for (const [ctx, c] of contexts) if (c.action === 'appvolume') render(ctx);
 }
+// App icons for channel dials and mute keys: every few seconds while one is on screen. An older
+// Sleekmeeter has no such route, so it isn't asked again for a minute.
+const APP_ICON_ACTIONS = ['channel', 'mute'];
+let appIconsAt = 0;
+async function pollAppIcons() {
+  appIconsAt = Date.now();
+  let next = {};
+  try {
+    next = (await api('GET', '/api/appicons')) || {};
+  } catch (_) {
+    appIconsAt = Date.now() + 60000;
+  }
+  if (JSON.stringify(next) === JSON.stringify(appIcons)) return;
+  appIcons = next;
+  for (const [ctx, c] of contexts) if (APP_ICON_ACTIONS.includes(c.action)) render(ctx);
+}
 function appTick() {
   if ([...contexts.values()].some(c => c.action === 'appvolume')) pollApps();
+  if (status === 'ok' && Date.now() - appIconsAt >= 3000 && [...contexts.values()].some(c => APP_ICON_ACTIONS.includes(c.action))) pollAppIcons();
 }
 let polling = false;
 async function poll() {

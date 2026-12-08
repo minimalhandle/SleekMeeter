@@ -420,6 +420,20 @@ fn is_channel(k: &str) -> bool {
 }
 
 /// The meters on their own, cheap enough for a Stream Deck dial to ask several times a second.
+fn app_icons_json(app: &AppHandle) -> Value {
+    let snap = app.state::<Vm>().last.locked().clone();
+    let settings = app.state::<Settings>().0.locked().clone();
+    let edition = snap["edition"].as_i64().unwrap_or(2) as i32;
+    let strips: Vec<usize> = (0..snap["strips"].as_array().map_or(0, Vec::len)).collect();
+    let icons = crate::appicon::for_strips(&settings, edition, &strips);
+    Value::Object(
+        icons
+            .into_iter()
+            .map(|(i, url)| (format!("Strip[{i}]"), json!(url)))
+            .collect(),
+    )
+}
+
 fn levels_json() -> Value {
     METERS_SEEN.store(now_ms(), Ordering::Relaxed);
     json!({ "levels": LEVELS.locked().clone() })
@@ -495,6 +509,9 @@ fn handle(app: &AppHandle, c: &Cfg, stream: &mut TcpStream) {
         // The go-live check, run now: [{ state: ok | warn | bad, label, detail }].
         ("GET", "/api/golive") => Ok(json!({ "items": crate::golive::run(app) })),
         ("GET", "/api/apps") => apps_json(),
+        // The app on each input as its own icon, for Stream Deck keys and dials:
+        // { "Strip[1]": "data:image/png;base64,…" } for inputs with a running assigned app.
+        ("GET", "/api/appicons") => Ok(app_icons_json(app)),
         ("POST", "/api/appvolume") => app_change(&body).and_then(|(exe, volume, mute)| {
             crate::appvol::set(&exe, volume, mute).map(|_| json!({}))
         }),
