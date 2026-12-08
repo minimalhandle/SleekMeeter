@@ -89,7 +89,7 @@ Open **Settings** with the gear button. Type in **Search settings…** to search
 | **Appearance & layout** | Appearance | 15 themes (**Show all 15 themes**) and **Theme motion** (Off, Subtle, Full) |
 | | Tray volume panel | Rows or Columns, size, opacity, channel icons, level meters, mute buttons, snap to the corner by the clock |
 | | Mixer layout | **Focused mixer**, show output names on the routing buttons, hide Solo/Mono (inputs) and Mono/EQ (outputs), show A4 and A5 (Potato), lock channel arrangement, **Show / hide all device names**, **Reset channel order**, **Reset the layout**, when to show the **Game / Chat** button |
-| | Volume overlay | Show the overlay, which monitor, show level changes made while you're in another app |
+| | Volume overlay | Show the overlay, which monitor, show level changes made while you're in another app, show the app's icon for inputs with apps assigned |
 | **Mixing** | Linked fader groups | Groups whose main faders move together (hold **Alt** to move one) |
 | | Smooth fades | Fade instead of jumping; mute fade and scene fade times |
 | | Talk-over ducking | Trigger channels, Discord friends talking, how much and when to turn down, **Detect speech**, speech confidence, fade times |
@@ -110,7 +110,7 @@ Open **Settings** with the gear button. Type in **Search settings…** to search
 | | MIDI controller | Use a MIDI controller and map its controls |
 | | Stream Deck | **Save Stream Deck + profile…** |
 | | Sleekmeeter Remote | On/off, **Who can connect**, port, address and key, **Make a new key** |
-| **System & backup** | Startup | Start with Windows, start in the tray, start Voicemeeter, hide Voicemeeter's window |
+| **System & backup** | Startup | Start with Windows, start in the tray, start Voicemeeter, hide Voicemeeter's window (Voicemeeter then starts hidden in the tray) |
 | | Language | English, Deutsch, Français, Español, Português (Brasil), 日本語 |
 | | Privacy | The optional anonymous user count |
 | | Updates | Check at start, **Check for updates**, **What's new**, test versions |
@@ -476,6 +476,8 @@ Double-click the tray icon to open a small volume panel: one fader and mute butt
 ### Shortcuts and the volume overlay
 
 Global shortcuts work in any app. The defaults are **Ctrl+Alt+M** (mute input 1), **Ctrl+Alt+Up / Down** (A1 volume) and **Ctrl+Alt+S** (show or hide Sleekmeeter); change or add them in Settings, including hold-to-talk, switching output profiles, talk-over ducking and recording. When a level changes while Sleekmeeter isn't in front — from a shortcut, a MIDI controller or a Stream Deck — a small overlay shows which channel changed and its new level. Choose which screen it appears on in **Settings → Appearance & layout → Volume overlay**, and untick **Show in the volume overlay** in a channel's settings to leave that channel out. To get rid of the overlay completely, including messages like Be right back and warnings like "You're muted", untick **Show the volume overlay** there.
+
+For an input you've assigned apps to (in **Apps**), the overlay shows the app's own icon instead of the channel's, for example Spotify on Music or Discord on your chat input. If several apps are assigned, the one playing on that input comes first, then one that's running. If none of them is running, the channel keeps its own icon. To always use the channel icons, untick **Show the app's icon for an input you've assigned apps to**.
 
 ### Switching scenes automatically
 
