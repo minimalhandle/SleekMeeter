@@ -54,7 +54,7 @@ Pick one from the [Releases](../../releases) page:
 | **Sleekmeeter-*version*.msi** | Installs for all users in Program Files (asks for administrator rights). |
 | **Sleekmeeter-*version*-portable.zip** | No install: unzip anywhere and run `Sleekmeeter.exe`. Settings are kept next to the exe. |
 
-Installed copies keep settings, scenes and logs in `%APPDATA%\Sleekmeeter`, so updates never touch them. Sleekmeeter updates itself from the header once a new version is out.
+Installed copies keep settings, scenes and logs in `%APPDATA%\Sleekmeeter`, so updates never touch them. Sleekmeeter updates itself from the header once a new version is out. If it lives in a folder that needs administrator rights, Windows asks for permission while the update installs.
 
 ## Learn more
 
