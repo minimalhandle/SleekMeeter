@@ -24,7 +24,14 @@
     card.hidden = !p;
     if (!p) return;
     card.dataset.color = p.color || "slate";
-    document.getElementById("chip").innerHTML = window.SleekIcons.svg(p.icon || "wave", 22);
+    // The app on this input (Spotify on Music, Discord on Discord), else the input's own icon.
+    const chip = document.getElementById("chip");
+    chip.classList.toggle("app", !!p.appIcon);
+    if (p.appIcon) {
+      const img = chip.querySelector("img") || Object.assign(document.createElement("img"), { alt: "" });
+      if (img.getAttribute("src") !== p.appIcon) img.src = p.appIcon;
+      if (img.parentNode !== chip) chip.replaceChildren(img);
+    } else chip.innerHTML = window.SleekIcons.svg(p.icon || "wave", 22);
     document.getElementById("name").textContent = p.name || "";
     // Words instead of a level (ducking or recording switched by a shortcut).
     const words = typeof p.text === "string";

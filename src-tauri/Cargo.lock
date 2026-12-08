@@ -3692,6 +3692,7 @@ dependencies = [
  "base64 0.22.1",
  "libloading 0.8.9",
  "nnnoiseless",
+ "png",
  "rodio",
  "serde",
  "serde_json",

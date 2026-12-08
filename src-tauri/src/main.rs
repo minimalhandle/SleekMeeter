@@ -21,6 +21,7 @@ impl<T> LockExt<T> for std::sync::Mutex<T> {
     }
 }
 mod actions;
+mod appicon;
 mod apps;
 mod appvol;
 mod audio_events;
@@ -1312,17 +1313,40 @@ fn show_osd(app: &AppHandle, snap: &Value, kind: &str, i: usize) {
         fallback
     };
 
-    show_osd_notice(
-        app,
-        json!({
-            "name": name,
-            "gain": ch["gain"],
-            "mute": ch["mute"],
-            "color": look["color"],
-            "icon": look["icon"],
-        }),
-        Duration::from_millis(1600),
-    );
+    let mut payload = json!({
+        "name": name,
+        "gain": ch["gain"],
+        "mute": ch["mute"],
+        "color": look["color"],
+        "icon": look["icon"],
+    });
+    if kind == "strip" {
+        let settings = app.state::<Settings>().0.locked().clone();
+        if appicon::enabled(&settings) {
+            payload["strip"] = json!(i);
+            payload["appIcon"] = json!(appicon::cached(i));
+            let app = app.clone();
+            appicon::refresh(settings, edition, i, move |icon| {
+                osd_app_icon_found(&app, i, icon)
+            });
+        }
+    }
+    show_osd_notice(app, payload, Duration::from_millis(1600));
+}
+
+/// A background look found a different app icon for this strip: swap it on the overlay if it's
+/// still showing that strip.
+fn osd_app_icon_found(app: &AppHandle, strip: usize, icon: Option<String>) {
+    on_osd_thread(app, move |app| {
+        let vm = app.state::<Vm>();
+        let mut state = vm.osd.locked();
+        if let Some((_, payload)) = state.notice.as_mut() {
+            if payload["strip"] == json!(strip) {
+                payload["appIcon"] = json!(icon);
+                render_osd(app, &state, false);
+            }
+        }
+    });
 }
 
 /* ---------------- poll thread ---------------- */
