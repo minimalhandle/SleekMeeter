@@ -493,7 +493,7 @@ After an update, Sleekmeeter shows **What's new** once: the changes since the ve
 
 Ticking **Settings → System & backup → Updates → Also offer test versions** also offers test versions from the [beta page](https://github.com/minimalhandle/SleekMeeter-beta/releases); nobody else is offered them. **Check for updates** in the same place looks straight away.
 
-- **Installed with the installer:** installs silently in the background with no Windows prompt. If you chose a folder that needs administrator rights, such as `C:\Programs`, Windows asks once for permission while it installs.
+- **Installed with the installer:** installs silently in the background with no Windows prompt. If you chose a folder that needs administrator rights, such as `C:\Program Files`, Windows asks once for permission while it installs.
 - **Installed with the MSI:** Windows asks once for permission (the usual yes/no prompt) while it installs.
 - **Portable:** it replaces its own `Sleekmeeter.exe` in place, with no prompt. In a folder that needs administrator rights, Windows asks once for permission first.
 
