@@ -1,9 +1,16 @@
 # Changelog
 
 ## 0.23.0-beta.9
-This test version can update Sleekmeeter wherever you installed it.
+This test version shows your apps' own icons across Sleekmeeter and on the Stream Deck, can update Sleekmeeter wherever you installed it, and shows which Voicemeeter you're running.
 
-- **Updates in protected folders:** if you installed Sleekmeeter in a folder that needs administrator rights to change, such as `C:\Program Files`, the in-app update didn't work unless you ran Sleekmeeter as administrator. Now Windows asks for permission while the update installs, and Sleekmeeter then starts again as usual. This also works for the portable version in a protected folder, which before only pointed you to the download page. In your own user folder, the default, updates still install without asking.
+- **App icons everywhere:** apps now show their own icon instead of a coloured letter: in the app chips on each input, in the apps tray, and in the **Apps** window. Once Sleekmeeter has seen an app running, it keeps its icon until Sleekmeeter closes. Apps that haven't run yet keep their letter.
+- **App icons in the tray volume panel:** like the volume overlay, an input you've assigned apps to shows the app's icon in the panel, for example Spotify on Music. The app playing comes first, then one that's running. To turn this off, untick **Show the app's icon for an input you've assigned apps to** under **Settings → Appearance & layout → Tray volume panel**.
+- **Assignments to a device that's gone:** if an app was assigned to a playback device Windows no longer has (often after reinstalling a virtual cable driver, which gives it a new ID), the **Apps** window said "Saved · waiting for audio", as if all was well. It now says the device no longer exists and asks you to assign the app to an input again.
+- **Updates in protected folders:** if you installed Sleekmeeter in a folder that needs administrator rights to change, such as `C:\Program Files`, the in-app update didn't work unless you ran Sleekmeeter as administrator. Now Windows asks for permission while the update installs, and Sleekmeeter then starts again as usual. This also works for the portable version in a protected folder, which before only pointed you to the download page. In your own user folder, the default, updates still install without asking. When an update will ask for permission, the update menu says so before you start.
+- **Your Voicemeeter version in Check my setup:** the **Voicemeeter** line now shows which edition and version you're running. If it's newer than the newest one Sleekmeeter has been tested with, it says so, and asks you to include the Voicemeeter version if you report a problem.
+
+**Stream Deck (plugin 0.23.0.1)**
+- **App icons on channel dials and Mute keys:** a channel dial or **Mute** key for an input you've assigned apps to shows the app's icon in place of its small channel symbol, for example Spotify on Music. While the channel is muted, it shows the muted speaker as before. To get the new plugin, install it again from **Settings → Controls & remote → Stream Deck**. Your keys and dials stay as they are.
 
 ## 0.23.0-beta.8
 This test version shows your apps' own icons on the volume overlay and keeps Voicemeeter's window out of sight when Sleekmeeter starts it.
