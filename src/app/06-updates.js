@@ -15,7 +15,9 @@ async function checkForUpdate(asked = false) {
     if (!u || !u.newer || (!asked && u.latest === settings.skippedVersion)) return u;
     update = u;
     updateBtn.textContent = `Update to ${u.latest}`;
-    $("#updateText").textContent = `Sleekmeeter ${u.latest} is out. You have ${u.current}.`;
+    // Installed with the MSI or in a protected folder (like Program Files): say so up front.
+    $("#updateText").textContent = `Sleekmeeter ${u.latest} is out. You have ${u.current}.`
+      + (u.asksPermission && u.canInstall !== false ? " Windows will ask for permission while it installs." : "");
     updateNow.hidden = u.canInstall === false;
     $("#updateWrap").hidden = false;
     return u;

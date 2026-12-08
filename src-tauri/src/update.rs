@@ -239,6 +239,8 @@ pub fn latest(beta: bool) -> Result<Value, String> {
         "newer": !latest.is_empty() && newer(&latest, CURRENT),
         "url": release["html_url"],
         "canInstall": newer_assets(&release).is_some(),
+        // The MSI, or a copy in a folder only administrators can change: Windows will ask.
+        "asksPermission": asks_permission(),
     }))
 }
 
@@ -522,6 +524,15 @@ fn install_inner(app: &AppHandle) -> Result<(), String> {
         }
     };
     run_after_exit(&script)
+}
+
+/// Will installing an update show Windows' permission prompt (UAC)?
+fn asks_permission() -> bool {
+    let msi = !user_installed() && installed();
+    msi || std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(|d| !writable(d)))
+        .unwrap_or(false)
 }
 
 /// Can this process create files in `dir` without asking for administrator rights?
