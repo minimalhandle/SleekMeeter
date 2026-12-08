@@ -107,6 +107,32 @@ fn mic_gpu_check(
     ))
 }
 
+/// The newest Voicemeeter of each edition Sleekmeeter has been tested with. Raise these after
+/// checking a new Voicemeeter release (or beta).
+const VOICEMEETER_TESTED: [(i32, &str, &str); 3] = [
+    (1, "Voicemeeter", "1.1.3.2"),
+    (2, "Voicemeeter Banana", "2.1.3.2"),
+    (3, "Voicemeeter Potato", "3.1.3.2"),
+];
+
+/// "Running and connected: Voicemeeter Potato 3.1.3.2.", plus a note when that Voicemeeter is
+/// newer than the one Sleekmeeter was tested with, so a report says which version it was.
+fn voicemeeter_version_text(edition: i32, version: &str) -> String {
+    let Some((_, name, tested)) = VOICEMEETER_TESTED.iter().find(|(e, ..)| *e == edition) else {
+        return "Running and connected.".into();
+    };
+    if version.is_empty() {
+        return format!("Running and connected: {name}.");
+    }
+    let mut text = format!("Running and connected: {name} {version}.");
+    if crate::update::parts(version) > crate::update::parts(tested) {
+        text.push_str(&format!(
+            " This Voicemeeter is newer than the one Sleekmeeter was tested with ({tested}). If something doesn't work, include the Voicemeeter version when you report it."
+        ));
+    }
+    text
+}
+
 /// Run every check. `ok`, `warn` or `bad` for each.
 pub fn run(app: &AppHandle) -> Vec<Value> {
     let mut out = Vec::new();
@@ -121,7 +147,9 @@ pub fn run(app: &AppHandle) -> Vec<Value> {
             "Sleekmeeter couldn't load Voicemeeter's remote library (VoicemeeterRemote64.dll). Voicemeeter Banana or Potato needs to be installed, then restart Sleekmeeter.",
         ));
     } else if snap["connected"].as_bool().unwrap_or(false) {
-        out.push(item("ok", "Voicemeeter", "Running and connected."));
+        let edition = snap["edition"].as_i64().unwrap_or(2) as i32;
+        let version = snap["version"].as_str().unwrap_or("");
+        out.push(item("ok", "Voicemeeter", &voicemeeter_version_text(edition, version)));
     } else if snap["installed"].as_bool() == Some(false) {
         out.push(voicemeeter_download(
             "Voicemeeter",
@@ -376,6 +404,19 @@ mod echo_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn voicemeeter_version_is_shown_and_newer_ones_are_flagged() {
+        assert_eq!(
+            voicemeeter_version_text(3, "3.1.3.2"),
+            "Running and connected: Voicemeeter Potato 3.1.3.2."
+        );
+        assert!(!voicemeeter_version_text(2, "2.1.2.0").contains("newer"));
+        let newer = voicemeeter_version_text(3, "3.1.4.0");
+        assert!(newer.contains("newer than the one Sleekmeeter was tested with (3.1.3.2)"));
+        assert_eq!(voicemeeter_version_text(3, ""), "Running and connected: Voicemeeter Potato.");
+        assert_eq!(voicemeeter_version_text(9, "9.0"), "Running and connected.");
+    }
 
     const NOW: u64 = 1_800_000_000_000;
     fn ev(mins_ago: u64, title: &str) -> (u64, String) {
