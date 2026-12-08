@@ -31,7 +31,7 @@ A modern face for Voicemeeter Standard, Banana and Potato. Voicemeeter keeps doi
 - **A steady voice in heavy games:** when a game leaves NVIDIA's mic clean-up too little of the graphics card, Sleekmeeter warns you and moves the clean-up to the CPU until the card has room again.
 - **Volume limit and listening summary:** cap any output at −6 to −24 dB so a jump scare can't blast your headphones, and see how long you listened loud today and this week.
 - **How do I sound?** Record four seconds of yourself and hear it without clean-up and with it, the way your friends hear you.
-- **Your apps on the volume overlay:** turn Music down and the overlay shows Spotify's logo; your chat input shows Discord's.
+- **Your apps' own icons:** turn Music down and the volume overlay shows Spotify's logo; your chat input shows Discord's. The icons also show in the mixer, the **Apps** window, the tray volume panel and on Stream Deck dials.
 - **Lighter on your PC:** CPU noise removal uses about half the CPU, themes and meters cost much less, and a new **Performance** window shows what Sleekmeeter is doing.
 
 See the [changelog](https://github.com/minimalhandle/SleekMeeter/blob/main/CHANGELOG.md) for everything in each version.
