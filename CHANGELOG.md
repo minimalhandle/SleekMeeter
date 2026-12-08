@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.23.0-beta.9
+This test version can update Sleekmeeter wherever you installed it.
+
+- **Updates in protected folders:** if you installed Sleekmeeter in a folder that needs administrator rights to change, such as `C:\Programs`, the in-app update didn't work unless you ran Sleekmeeter as administrator. Now Windows asks for permission while the update installs, and Sleekmeeter then starts again as usual. This also works for the portable version in a protected folder, which before only pointed you to the download page. In your own user folder, the default, updates still install without asking.
+
 ## 0.23.0-beta.8
 This test version shows your apps' own icons on the volume overlay and keeps Voicemeeter's window out of sight when Sleekmeeter starts it.
 
