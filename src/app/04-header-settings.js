@@ -308,7 +308,7 @@ const CHECKS = {
   setHideSoloMono: "hideSoloMono", setStreamerMode: "streamerMode", setLockArrangement: "lockArrangement",
   setRouteNames: "routeNames",
   setPanelRestore: "panelRestore", setPanelDiscord: "panelDiscord", setPanelMicFx: "panelMicFx",
-  setOsdDiscord: "osdDiscord", setOsdAppIcons: "osdAppIcons",
+  setOsdDiscord: "osdDiscord", setOsdAppIcons: "osdAppIcons", setPanelAppIcons: "panelAppIcons",
 };
 for (const [id, key] of Object.entries(CHECKS)) {
   $("#" + id).addEventListener("change", (e) => {
@@ -326,7 +326,7 @@ for (const [id, key] of Object.entries(CHECKS)) {
   });
 }
 function syncChecks() {
-  for (const [id, key] of Object.entries(CHECKS)) $("#" + id).checked = key === "osdOn" || key === "osdAppIcons" ? settings[key] !== false : !!settings[key];
+  for (const [id, key] of Object.entries(CHECKS)) $("#" + id).checked = key === "osdOn" || key === "osdAppIcons" || key === "panelAppIcons" ? settings[key] !== false : !!settings[key];
   const tray = $("#setStartInTray");
   tray.disabled = !settings.startWithWindows;
   tray.closest(".check").classList.toggle("disabled", tray.disabled);

@@ -530,6 +530,29 @@ function paintPanelDiscord() {
   const title = d.channel ? `${d.channel} · ${text}` : (d.message || text);
   if (status.title !== title) status.title = title;
 }
+// Tray panel: an input with apps assigned shows the app's own icon (Spotify on Music), like the
+// volume overlay. Sleekmeeter picks the app playing on it first, then one that's running.
+let panelAppIconTimer = 0, panelAppIconBusy = false;
+async function paintPanelAppIcons() {
+  if (!PANEL || panelAppIconBusy || document.hidden) return;
+  panelAppIconBusy = true;
+  try {
+    const strips = chans.filter((c) => c.kind === "strip");
+    const on = settings.panelAppIcons !== false && settings.panelIcons !== false;
+    const found = on ? (await engine.stripAppIcons(strips.map((c) => c.i)).catch(() => ({}))) || {} : {};
+    for (const ch of strips) {
+      const icon = found[ch.i] || "";
+      if ((ch.appIcon || "") === icon) continue;
+      ch.appIcon = icon;
+      paintLook(ch);
+    }
+  } finally { panelAppIconBusy = false; }
+}
+function startPanelAppIcons() {
+  if (!PANEL || panelAppIconTimer) return;
+  panelAppIconTimer = setInterval(paintPanelAppIcons, 3000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) paintPanelAppIcons(); });
+}
 // Settings → Tray volume panel: size, opacity and what the panel shows.
 let panelLayoutBuilt = null;
 function applyPanelOptions() {
@@ -547,6 +570,8 @@ function applyPanelOptions() {
   document.documentElement.style.zoom = String((+settings.panelScale || 100) / 100);
   paintPanelDiscord();
   paintPanelMic();
+  startPanelAppIcons();
+  paintPanelAppIcons();
   requestAnimationFrame(fitPanel);
 }
 // Mini mode in the main window: size it to the channels, so it never needs a scroll bar and

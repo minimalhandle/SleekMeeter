@@ -222,7 +222,7 @@ function appRouteNotice(message, action, duration) {
 function makeAppRow(a) {
   const el = document.createElement("div");
   el.className = "app-row";
-  el.innerHTML = `<span class="app-name"><i class="live" aria-hidden="true"></i><span class="t"></span></span>`
+  el.innerHTML = `<span class="app-name"><i class="live" aria-hidden="true"></i><span class="av" aria-hidden="true"></span><span class="t"></span></span>`
     + `<input type="range" min="0" max="100" step="1"><output></output><button type="button" class="tog mute" aria-pressed="false">Mute</button>`
     + `<div class="app-route"><select class="route" title="Which output this app plays to"></select><small class="app-route-status" hidden></small></div>`;
   const row = { el, slider: $("input", el), out: $("output", el), mute: $(".mute", el), name: $(".t", el), live: $(".live", el), route: $(".route", el), pids: a.pids || [], lockUntil: 0, isMuted: false };
@@ -256,6 +256,12 @@ function updateAppRow(row, a) {
   row.session = a;
   row.name.textContent = a.name;
   row.name.title = a.exe;
+  const av = $(".av", row.el);
+  if (av.dataset.exe !== a.exe || !av.classList.contains("has-icon")) {
+    av.dataset.exe = a.exe; av.dataset.name = a.name;
+    av.style.setProperty("--hue", hueOf(a.exe));
+    fillAvatar(av, a.exe, a.name);
+  }
   row.pids = a.pids || [];
   row.route.disabled = !row.pids.length;
   row.live.classList.toggle("on", !!a.active);
@@ -483,7 +489,7 @@ function paintAppAssignments() {
     return { exe, id, input, name: displayNameSafe(input), changed: assignmentDeviceChanged(input, id),
       ...appAssignmentStatus(id, appRows.get(exe)?.session) };
   });
-  const signature = JSON.stringify([destinations.map((c) => [c.prefix, displayName(c), deviceForChannel(c).id]),
+  const signature = JSON.stringify([routeDevices.map((d) => d.id), destinations.map((c) => [c.prefix, displayName(c), deviceForChannel(c).id]),
     routes.map(({ exe, id, name, changed, elsewhere, confirmed }) => [exe, id, name, changed, elsewhere, confirmed])]);
   if (signature === assignmentSignature) return;
   assignmentSignature = signature;
@@ -510,12 +516,17 @@ function paintAppAssignments() {
     return item;
   });
   $("#appAssignList").replaceChildren(...notices, ...routes.map(({ exe, id, input, name, changed, elsewhere, confirmed }) => {
-    const state = !id ? "Waiting to reset to Windows default" : changed ? `Assigned to previous device · ${playbackName(id)}`
+    // A device Windows no longer has (often a virtual cable driver reinstalled with a new ID) and
+    // no input remembered for it: the app can't play anywhere until it's assigned again.
+    const gone = id && !input && routeDevices.length && !routeDevices.some((d) => samePlaybackDevice(d.id, id));
+    const state = !id ? "Waiting to reset to Windows default"
+      : gone ? "Its playback device no longer exists. Assign it to an input again"
+      : changed ? `Assigned to previous device · ${playbackName(id)}`
       : elsewhere.length ? `Windows is ${confirmed ? "also " : ""}playing it on ${elsewhere.join(", ")}`
       : confirmed ? "Routed" : "Saved · waiting for audio";
     const item = document.createElement("li");
     item.append(document.createTextNode(`${exe} → ${name || (id ? playbackName(id) : "Windows default")} · ${state}`));
-    if (changed || (id && elsewhere.length)) item.dataset.warn = "1";
+    if (changed || gone || (id && elsewhere.length)) item.dataset.warn = "1";
     if (id && input && !changed && elsewhere.length) {
       const fix = Object.assign(document.createElement("button"), { className: "btn", type: "button", textContent: "Retry now" });
       fix.setAttribute("aria-label", `Retry playback for ${exe} on ${name}`);
@@ -892,6 +903,55 @@ const exeName = (exe) => { const t = exe.replace(/\.exe$/i, ""); return exe === 
 const hueOf = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 const initialOf = (name) => (name.trim().charAt(0) || "?").toUpperCase();
 
+/* ---------- app icons: each program's own icon, read from its exe by Sleekmeeter ---------- */
+const appIcons = new Map();          // exe → data: URL
+const appIconAsked = new Map();      // exe → when it was last asked for (not running then)
+let appIconsBusy = false;
+// Fill an avatar with the app's icon, or its initial until the icon is known.
+function fillAvatar(av, exe, name) {
+  const icon = appIcons.get(exe);
+  const target = av.querySelector("span") || av;
+  av.classList.toggle("has-icon", !!icon);
+  if (icon) {
+    const img = target.querySelector("img") || Object.assign(document.createElement("img"), { alt: "", draggable: false });
+    if (img.getAttribute("src") !== icon) img.src = icon;
+    if (img.parentNode !== target) target.replaceChildren(img);
+  } else {
+    target.textContent = initialOf(name);
+    if (!appIconAsked.has(exe)) requestAppIcons([exe]);
+  }
+}
+let appIconQueue = new Set();
+function requestAppIcons(exes) {
+  for (const exe of exes) if (exe !== "system sounds" && !appIcons.has(exe)) appIconQueue.add(exe);
+  if (appIconsBusy || !appIconQueue.size) return;
+  appIconsBusy = true;
+  setTimeout(async () => {
+    const asking = [...appIconQueue];
+    appIconQueue = new Set();
+    for (const exe of asking) appIconAsked.set(exe, Date.now());
+    try {
+      const found = (await engine.appIcons(asking).catch(() => ({}))) || {};
+      let got = false;
+      for (const [exe, url] of Object.entries(found)) if (url) { appIcons.set(exe, url); got = true; }
+      if (got) repaintAppIcons();
+    } finally {
+      appIconsBusy = false;
+      if (appIconQueue.size) requestAppIcons([]);
+    }
+  }, 50);
+}
+// An app that wasn't running when asked: ask again once it's running (sessions are polled).
+function retryAppIcons(running) {
+  const now = Date.now();
+  const again = running.filter((exe) => !appIcons.has(exe) && now - (appIconAsked.get(exe) || 0) > 15000);
+  for (const exe of again) appIconAsked.delete(exe);
+  if (again.length) requestAppIcons(again);
+}
+function repaintAppIcons() {
+  for (const av of document.querySelectorAll(".av[data-exe]")) fillAvatar(av, av.dataset.exe, av.dataset.name || av.dataset.exe);
+}
+
 const trayChipMenu = $("#trayChipMenu");
 function inspectAppRoute(exe) {
   if (trayChipMenu.matches(":popover-open")) trayChipMenu.hidePopover();
@@ -915,7 +975,9 @@ function chipFor(a, routedCh) {
   b.style.setProperty("--hue", hueOf(a.exe));
   b.title = a.exe === "system sounds" ? "Windows system sounds can't be moved" : `${a.name}: drag onto a channel or open actions`;
   b.innerHTML = `<span class="av"><span></span><i></i></span><span class="nm"></span>`;
-  $(".av span", b).textContent = initialOf(a.name);
+  const av = $(".av", b);
+  av.dataset.exe = a.exe; av.dataset.name = a.name;
+  fillAvatar(av, a.exe, a.name);
   $(".nm", b).textContent = a.name;
   if (routedCh) {
     const changed = assignmentDeviceChanged(routedCh, settings.appRoutes?.[a.exe]);
@@ -976,7 +1038,9 @@ function paintStripApps() {
       b.style.setProperty("--hue", hueOf(exe));
       b.title = `${exeName(exe)} assigned to this channel${assignmentDeviceChanged(ch, routes[exe]) ? " (device changed)" : running.has(exe) ? "" : " (not running)"}`;
       b.innerHTML = `<span class="av" aria-hidden="true"></span><span class="t"></span><button class="sa-remove" type="button">×</button>`;
-      $(".av", b).textContent = initialOf(exeName(exe));
+      const av = $(".av", b);
+      av.dataset.exe = exe; av.dataset.name = exeName(exe);
+      fillAvatar(av, exe, exeName(exe));
       $(".t", b).textContent = exeName(exe);
       const remove = $(".sa-remove", b);
       remove.dataset.exe = exe;
@@ -1099,6 +1163,7 @@ async function pollTray(fresh = true) {
     if (!routeDevices.length || trayPolls++ % 20 === 0) routeDevices = (await engine.appRouteDevices().catch(() => routeDevices)) || routeDevices;
     rememberAssignmentInputs();
     trayRunning = await readAppSessions(fresh);
+    retryAppIcons(trayRunning.filter((a) => a.pids?.length).map((a) => a.exe));
     paintStripApps();
     paintTray();
     paintAppAssignments();

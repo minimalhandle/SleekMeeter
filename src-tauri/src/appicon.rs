@@ -26,6 +26,48 @@ static LOOKING: Mutex<Option<HashSet<usize>>> = Mutex::new(None);
 /// Program path → icon (None when it has none we can read).
 static ICONS: Mutex<Option<HashMap<String, Option<String>>>> = Mutex::new(None);
 
+/// Program name ("spotify.exe") → icon, remembered once seen so an app keeps its icon in the
+/// mixer after it closes.
+static BY_EXE: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+
+/// Icons for these programs (lower-case names like "spotify.exe"), for the mixer's app chips.
+/// A program that isn't running and hasn't been seen since Sleekmeeter started is left out.
+pub fn for_programs(exes: &[String]) -> HashMap<String, String> {
+    let mut out = HashMap::new();
+    let mut missing = Vec::new();
+    {
+        let known = BY_EXE.locked();
+        for exe in exes {
+            let exe = exe.to_lowercase();
+            match known.as_ref().and_then(|m| m.get(&exe)) {
+                Some(icon) => {
+                    out.insert(exe, icon.clone());
+                }
+                None => missing.push(exe),
+            }
+        }
+    }
+    if missing.is_empty() {
+        return out;
+    }
+    let names = crate::apps::process_names();
+    for exe in missing {
+        let icon = names
+            .iter()
+            .filter(|(_, n)| **n == exe)
+            .find_map(|(pid, _)| program_path(*pid))
+            .and_then(|path| icon_for(&path));
+        if let Some(icon) = icon {
+            BY_EXE
+                .locked()
+                .get_or_insert_with(HashMap::new)
+                .insert(exe.clone(), icon.clone());
+            out.insert(exe, icon);
+        }
+    }
+    out
+}
+
 /// Is the app icon on the overlay switched on (on unless turned off)?
 pub fn enabled(settings: &Value) -> bool {
     crate::settings::flag_or(settings, "osdAppIcons", true)
@@ -62,11 +104,7 @@ pub fn refresh(
         return;
     }
     std::thread::spawn(move || {
-        let icon = assigned_apps(&settings, edition, strip)
-            .filter(|apps| !apps.is_empty())
-            .and_then(|apps| pick_running(&settings, &apps))
-            .and_then(program_path)
-            .and_then(|path| icon_for(&path));
+        let icon = look(&settings, edition, strip);
         let changed = {
             let mut map = BY_STRIP.locked();
             let map = map.get_or_insert_with(HashMap::new);
@@ -81,6 +119,43 @@ pub fn refresh(
             done(icon);
         }
     });
+}
+
+/// The app icon for each of these strips, for the tray volume panel. Uses the overlay's recent
+/// looks and looks again (here, on the caller's thread) when they're stale.
+pub fn for_strips(settings: &Value, edition: i32, strips: &[usize]) -> HashMap<usize, String> {
+    let mut out = HashMap::new();
+    for &strip in strips {
+        let recent = BY_STRIP
+            .locked()
+            .as_ref()
+            .and_then(|m| m.get(&strip))
+            .filter(|(at, _)| at.elapsed() < FRESH)
+            .map(|(_, icon)| icon.clone());
+        let icon = match recent {
+            Some(icon) => icon,
+            None => {
+                let icon = look(settings, edition, strip);
+                BY_STRIP
+                    .locked()
+                    .get_or_insert_with(HashMap::new)
+                    .insert(strip, (Instant::now(), icon.clone()));
+                icon
+            }
+        };
+        if let Some(icon) = icon {
+            out.insert(strip, icon);
+        }
+    }
+    out
+}
+
+fn look(settings: &Value, edition: i32, strip: usize) -> Option<String> {
+    assigned_apps(settings, edition, strip)
+        .filter(|apps| !apps.is_empty())
+        .and_then(|apps| pick_running(settings, &apps))
+        .and_then(program_path)
+        .and_then(|path| icon_for(&path))
 }
 
 /// Programs assigned to this strip, from the saved assignments (`appRoutes`, and the input each

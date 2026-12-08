@@ -634,6 +634,8 @@ body.is-panel { opacity: var(--panel-opacity, 1); }
 /* Without a background of its own, the page hands the body's background to the window, where opacity can't reach it. */
 html:has(> body.is-panel) { background: rgba(0, 0, 0, .004); }
 .is-panel.panel-no-icons .mini-row .chip, .is-panel.panel-no-mute .mini-row .tog.mute, .is-panel.panel-no-meters .mini-row .meter { display: none; }
+.is-panel .mini-row .chip.app-icon { background: none; box-shadow: none; }
+.is-panel .mini-row .chip.app-icon img { width: 100%; height: 100%; object-fit: contain; display: block; }
 /* Columns: one vertical fader per channel, side by side. */
 .is-panel.panel-columns .mini-view { flex-direction: row; align-items: flex-start; overflow: hidden; }
 .is-panel .mini-list { flex: none; }
@@ -978,6 +980,11 @@ body.is-mixwin .mx-track { flex: 1; height: auto; min-height: 80px; }
 .app-row { display: grid; grid-template-columns: minmax(100px, 140px) 1fr 44px 62px minmax(130px, 200px); gap: 12px; align-items: center; padding: 5px 0; }
 .app-name { display: flex; align-items: center; gap: 9px; min-width: 0; font-weight: 600; }
 .app-name .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-name .av { flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: hsl(var(--hue, 210) 55% 48%); color: #fff; font-size: 10px; font-weight: 700; }
+/* An app's own icon replaces its coloured initial. */
+.av.has-icon { background: none !important; border-radius: 0; }
+.av.has-icon img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.app-chip .av.has-icon > span { width: 100%; height: 100%; }
 .app-name .live { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--rail); }
 .app-name .live.on { background: var(--led-g); box-shadow: 0 0 calc(8px * var(--glow)) var(--led-g); }
 .app-row output { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }

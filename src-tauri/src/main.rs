@@ -495,6 +495,28 @@ fn outputs_apply(app: AppHandle, name: String) -> Result<usize, String> {
 
 /* ---------------- volume per app ---------------- */
 
+/// The tray volume panel: the icon of the app on each of these inputs (strip index → data: URL).
+#[tauri::command]
+async fn strip_app_icons(
+    s: State<'_, Settings>,
+    strips: Vec<usize>,
+) -> Result<std::collections::HashMap<usize, String>, String> {
+    let settings = s.0.locked().clone();
+    let edition = VM_EDITION.load(Ordering::Relaxed);
+    tauri::async_runtime::spawn_blocking(move || {
+        appicon::for_strips(&settings, edition, &strips)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn app_icons(exes: Vec<String>) -> Result<std::collections::HashMap<String, String>, String> {
+    tauri::async_runtime::spawn_blocking(move || appicon::for_programs(&exes))
+        .await
+        .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 async fn app_volumes() -> Result<Vec<Value>, String> {
     tauri::async_runtime::spawn_blocking(appvol::snapshot)
@@ -3885,6 +3907,8 @@ fn main() {
             outputs_capture,
             outputs_apply,
             app_volumes,
+            app_icons,
+            strip_app_icons,
             app_volume_set,
             app_route_devices,
             app_route_defaults,

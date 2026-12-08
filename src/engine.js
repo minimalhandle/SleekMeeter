@@ -205,6 +205,8 @@
     outputsCapture() { return this.invoke("outputs_capture"); }
     outputsApply(name) { return this.invoke("outputs_apply", { name }); }
     appVolumes() { return this.invoke("app_volumes"); }
+    appIcons(exes) { return this.invoke("app_icons", { exes }); }
+    stripAppIcons(strips) { return this.invoke("strip_app_icons", { strips }); }
     appVolumeSet(exe, volume, mute) { return this.invoke("app_volume_set", { exe, volume, mute }); }
     soundDevices() { return this.invoke("sound_devices"); }
     soundPick() { return this.invoke("sound_pick"); }
@@ -719,6 +721,8 @@
       this.emit();
       return Promise.resolve(changed);
     }
+    appIcons() { return Promise.resolve({}); }
+    stripAppIcons() { return Promise.resolve({}); }
     appVolumes() {
       // A little life: the active apps come and go like real ones would.
       return Promise.resolve(JSON.parse(JSON.stringify(this.apps)));

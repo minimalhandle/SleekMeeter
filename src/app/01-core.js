@@ -264,7 +264,16 @@ function subText(ch) {
 
 function paintLook(ch) {
   const lk = look(ch);
-  for (const c of ch.chips) { c.dataset.color = lk.color; c.dataset.icon = lk.icon; c.innerHTML = svg(lk.icon, c.classList.contains("small") ? 14 : 18); }
+  for (const c of ch.chips) {
+    c.dataset.color = lk.color; c.dataset.icon = lk.icon;
+    // The tray panel shows the app on an input by its own icon (see paintPanelAppIcons).
+    const app = PANEL && ch.appIcon && c.closest(".mini-row");
+    c.classList.toggle("app-icon", !!app);
+    if (app) {
+      const img = Object.assign(document.createElement("img"), { src: ch.appIcon, alt: "", draggable: false });
+      c.replaceChildren(img);
+    } else c.innerHTML = svg(lk.icon, c.classList.contains("small") ? 14 : 18);
+  }
   for (const r of ch.rows) { r.dataset.color = lk.color; r.classList.toggle("sub-off", lk.hideSub); }
 }
 
