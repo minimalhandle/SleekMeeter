@@ -4,7 +4,7 @@ The website. It includes a guided mixer, routing and Stream Deck playground, a t
 
 Run from the repository root with Node.js 20 or newer.
 
-- `node site/build.mjs` assembles the static site in `site/dist/` from the pages here, `fonts/`, `img/`, `media/`, the app in `src/` and `LICENSE`. It also turns `CHANGELOG.md` into the changelog page at `/changelog/` (`changelog.mjs`, `changelog.html`, `changelog.css`), so the site is rebuilt whenever the changelog changes.
+- `node site/build.mjs` assembles the static site in `site/dist/` from the pages here, `fonts/`, `img/`, `media/`, the app in `src/` and `LICENSE`. It uses `package.json` for the home page's release label and download link, and turns `CHANGELOG.md` into the changelog page at `/changelog/`.
 - `node site/build.mjs --serve` also serves it at http://127.0.0.1:8100/.
 
 ## Pictures and video
@@ -25,7 +25,7 @@ Set up once, in the Cloudflare dashboard under **Workers & Pages → Create → 
 | Root directory | `site` |
 | Build command | `node build.mjs` |
 | Build output directory | `dist` |
-| Build watch paths (Settings → Builds) | include `site/*`, `src/*`, `LICENSE` and `CHANGELOG.md`, so app-only commits don't rebuild the site but every changelog push does |
+| Build watch paths (Settings → Builds) | include `site/*`, `src/*`, `LICENSE`, `CHANGELOG.md` and `package.json` |
 
 Then **Custom domains → Set up a custom domain → sleekmeeter.app** (and `www.sleekmeeter.app` if you use it). Cloudflare replaces the domain's DNS record for the old web host. `.node-version` picks Node 22, and `_headers` sets the response headers. `/api/*` on the same domain stays with the user-count [usage Worker](../server/usage/README.md), deployed separately with Wrangler; Worker routes take priority over Pages, so it also keeps serving the Live stats page.
 

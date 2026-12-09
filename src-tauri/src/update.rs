@@ -233,14 +233,16 @@ pub fn latest(beta: bool) -> Result<Value, String> {
     let release = newest_release(beta)?;
     let tag = release["tag_name"].as_str().unwrap_or("");
     let latest = tag.trim_start_matches(['v', 'V']).to_string();
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let kind = InstallKind::detect(&exe);
     Ok(json!({
         "current": CURRENT,
         "latest": latest,
         "newer": !latest.is_empty() && newer(&latest, CURRENT),
         "url": release["html_url"],
-        "canInstall": newer_assets(&release).is_some(),
+        "canInstall": kind.asset(&release).is_some(),
         // The MSI, or a copy in a folder only administrators can change: Windows will ask.
-        "asksPermission": asks_permission(),
+        "asksPermission": kind.asks_permission(&exe),
     }))
 }
 
@@ -278,37 +280,94 @@ fn asset(release: &Value, ends_with: &str) -> Option<Asset> {
     })
 }
 
-/// The file this copy of Sleekmeeter updates itself with: the MSI if it was installed with one,
-/// the portable zip otherwise.
-fn newer_assets(release: &Value) -> Option<Asset> {
-    if user_installed() {
-        asset(release, "-setup.exe")
-    } else if installed() {
-        asset(release, ".msi")
-    } else {
-        asset(release, "-portable.zip")
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum InstallKind {
+    PerUser,
+    Msi,
+    Portable,
+}
+
+impl InstallKind {
+    fn detect(exe: &Path) -> Self {
+        if exe.with_file_name("uninstall.exe").is_file() {
+            Self::PerUser
+        } else if registered_msi(exe) {
+            Self::Msi
+        } else {
+            Self::Portable
+        }
+    }
+
+    fn asset(self, release: &Value) -> Option<Asset> {
+        let suffix = match self {
+            Self::PerUser => "-setup.exe",
+            Self::Msi => ".msi",
+            Self::Portable => "-portable.zip",
+        };
+        asset(release, suffix)
+    }
+
+    fn asks_permission(self, exe: &Path) -> bool {
+        self == Self::Msi || exe.parent().is_some_and(|dir| !writable(dir))
     }
 }
 
-/// True when this copy was put in the user's own folder by the per-user setup (its uninstaller
-/// sits next to the exe). Updating it needs no administrator rights.
-pub fn user_installed() -> bool {
-    std::env::current_exe()
-        .ok()
-        .and_then(|e| e.parent().map(|d| d.join("uninstall.exe").exists()))
-        .unwrap_or(false)
+/// Tauri's MSI records the selected installation directory in Windows' uninstall registry.
+/// Older bundles also wrote a named InstallDir value in their product key.
+#[cfg(windows)]
+fn registered_msi(exe: &Path) -> bool {
+    use winreg::enums::{HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_32KEY, KEY_WOW64_64KEY};
+    use winreg::RegKey;
+
+    let machine = RegKey::predef(HKEY_LOCAL_MACHINE);
+    [KEY_WOW64_64KEY, KEY_WOW64_32KEY].into_iter().any(|view| {
+        let access = KEY_READ | view;
+        let Ok(uninstall) = machine.open_subkey_with_flags(
+            r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
+            access,
+        ) else {
+            return false;
+        };
+        uninstall.enum_keys().filter_map(Result::ok).any(|name| {
+            let Ok(entry) = uninstall.open_subkey_with_flags(&name, access) else {
+                return false;
+            };
+            if entry.get_value::<u32, _>("WindowsInstaller").ok() != Some(1)
+                || !entry
+                    .get_value::<String, _>("DisplayName")
+                    .is_ok_and(|name| name.eq_ignore_ascii_case("Sleekmeeter"))
+                || !entry
+                    .get_value::<String, _>("Publisher")
+                    .is_ok_and(|name| name.eq_ignore_ascii_case("Sleekmeeter"))
+            {
+                return false;
+            }
+            let location = entry
+                .get_value::<String, _>("InstallLocation")
+                .ok()
+                .filter(|dir| !dir.is_empty())
+                .or_else(|| {
+                    machine
+                        .open_subkey_with_flags(r"SOFTWARE\Sleekmeeter\Sleekmeeter", access)
+                        .ok()?
+                        .get_value("InstallDir")
+                        .ok()
+                });
+            location.is_some_and(|dir| msi_location_matches(exe, Path::new(&dir)))
+        })
+    })
 }
 
-/// True when this exe sits in Program Files, i.e. it was put there by the MSI.
-fn installed() -> bool {
-    let Ok(exe) = std::env::current_exe() else {
-        return false;
-    };
-    let exe = exe.to_string_lossy().to_lowercase();
-    ["ProgramFiles", "ProgramFiles(x86)", "ProgramW6432"]
-        .iter()
-        .filter_map(|v| std::env::var(v).ok())
-        .any(|dir| !dir.is_empty() && exe.starts_with(&dir.to_lowercase()))
+#[cfg(not(windows))]
+fn registered_msi(_exe: &Path) -> bool {
+    false
+}
+
+#[cfg(any(windows, test))]
+fn msi_location_matches(exe: &Path, dir: &Path) -> bool {
+    dir.is_absolute()
+        && std::fs::canonicalize(dir.join("Sleekmeeter.exe"))
+            .is_ok_and(|registered| std::fs::canonicalize(exe).is_ok_and(|exe| exe == registered))
 }
 
 fn download(app: &AppHandle, a: &Asset, dest: &Path) -> Result<(), String> {
@@ -366,27 +425,54 @@ fn download(app: &AppHandle, a: &Asset, dest: &Path) -> Result<(), String> {
 }
 
 /// A PowerShell string literal.
-/// Runs elevated: removes any installed Sleekmeeter (by its uninstall entries and by the new
-/// MSI's own product code), then installs the new MSI. `__MSI__` is a quoted path.
-const INSTALL_MSI: &str = r#"$msi = __MSI__
-$roots = @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall')
-foreach ($k in $roots) {
-  if (Test-Path $k) {
-    Get-ChildItem $k | ForEach-Object {
-      $n = $_.PSChildName
-      $d = (Get-ItemProperty $_.PSPath).DisplayName
-      if ($d -eq 'Sleekmeeter' -and $n -match '^\{[0-9A-Fa-f-]+\}$') {
-        Start-Process msiexec -Wait -ArgumentList ('/x ' + $n + ' /qn /norestart')
-      }
-    }
-  }
-}
-Start-Process msiexec -Wait -ArgumentList ('/x "' + $msi + '" /qn /norestart')
-Start-Process msiexec -Wait -ArgumentList ('/i "' + $msi + '" /passive /norestart')
-"#;
-
 fn ps(p: &Path) -> String {
     format!("'{}'", p.to_string_lossy().replace('\'', "''"))
+}
+
+fn msi_update_script(pid: u32, msi: &Path, exe: &Path) -> String {
+    // The MSI's WiX MajorUpgrade runs RemoveExistingProducts inside the install transaction.
+    // Keep that rollback available and let the unelevated script restart the app afterward.
+    format!(
+        "$msi = {}\n$exe = {}\n$oldProcess = {pid}\n",
+        ps(msi),
+        ps(exe)
+    ) + r#"
+function Show-UpdateNotice($message) {
+    Add-Type -AssemblyName System.Windows.Forms
+    [void][System.Windows.Forms.MessageBox]::Show($message, 'Sleekmeeter update')
+}
+
+Wait-Process -Id $oldProcess -Timeout 30 -ErrorAction SilentlyContinue
+if (Get-Process -Id $oldProcess -ErrorAction SilentlyContinue) {
+    Show-UpdateNotice 'Close Sleekmeeter and try the update again.'
+    exit 1
+}
+
+$notice = $null
+try {
+    $installDir = Split-Path -LiteralPath $exe
+    $arguments = '/i "' + $msi + '" /passive /norestart INSTALLDIR="' + $installDir + '"'
+    $installer = Start-Process -FilePath "$env:SystemRoot\System32\msiexec.exe" -Verb RunAs -ArgumentList $arguments -Wait -PassThru -ErrorAction Stop
+    if ($installer.ExitCode -eq 3010) {
+        $notice = 'Restart Windows to finish updating Sleekmeeter.'
+    } elseif ($installer.ExitCode -ne 0) {
+        throw "Windows Installer returned code $($installer.ExitCode)."
+    }
+} catch {
+    $notice = "Sleekmeeter couldn't install the update. $($_.Exception.Message)"
+}
+
+try {
+    if (Test-Path -LiteralPath $exe -PathType Leaf) {
+        Start-Process -FilePath $exe -ErrorAction Stop
+    } elseif (-not $notice) {
+        $notice = "The installer finished, but Sleekmeeter couldn't find its executable."
+    }
+} catch {
+    $notice = "$notice Sleekmeeter couldn't restart. $($_.Exception.Message)".Trim()
+}
+if ($notice) { Show-UpdateNotice $notice }
+"#
 }
 
 /// Start a hidden script that waits for this process to exit, swaps in the new version and
@@ -444,12 +530,10 @@ fn install_inner(app: &AppHandle) -> Result<(), String> {
         return Err("You already have the newest version".into());
     }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let user = user_installed();
-    let msi = !user && installed();
-    // A copy put somewhere only administrators can write to (for example C:\Programs) is
-    // updated through Windows' permission prompt (UAC), like the MSI.
-    let elevate = !msi && !writable(exe.parent().unwrap_or(Path::new(".")));
-    let a = newer_assets(&release)
+    let kind = InstallKind::detect(&exe);
+    let elevate = kind.asks_permission(&exe);
+    let a = kind
+        .asset(&release)
         .ok_or("This release has no file for in-app updates. Use the download page instead")?;
     let dir = std::env::temp_dir().join("Sleekmeeter-update");
     let _ = std::fs::remove_dir_all(&dir);
@@ -462,7 +546,7 @@ fn install_inner(app: &AppHandle) -> Result<(), String> {
         log_info!("Sleekmeeter's folder needs administrator rights: the update will ask Windows");
     }
     let pid = std::process::id();
-    let script = if user {
+    let script = if kind == InstallKind::PerUser {
         // The per-user setup runs silently, replaces the files in place and keeps the settings
         // (they live in %APPDATA%). /UPDATE stops the old uninstaller from removing the
         // start-with-Windows entry and the shortcuts. In the user's own folder it needs no
@@ -476,22 +560,8 @@ fn install_inner(app: &AppHandle) -> Result<(), String> {
             exe = ps(&exe),
             verb = if elevate { " -Verb RunAs" } else { "" },
         )
-    } else if msi {
-        // Removing the old copy first (with this MSI's own product code) and then installing
-        // means it doesn't matter whether Windows sees the new MSI as an upgrade or as the
-        // same product: the install always ends up on the new version. Settings live in
-        // %APPDATA%, so they are kept. Both steps run in one elevated script (one prompt).
-        let inner = dir.join("install.ps1");
-        let body = INSTALL_MSI.replace("__MSI__", &ps(&file));
-        std::fs::write(&inner, body).map_err(|e| format!("Couldn't prepare the update: {e}"))?;
-        format!(
-            "$inner = {inner}\n$exe = {exe}\n\
-             try {{ Wait-Process -Id {pid} -Timeout 30 }} catch {{ }}\n\
-             try {{ Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $inner) }} catch {{ }}\n\
-             Start-Process $exe\n",
-            inner = ps(&inner),
-            exe = ps(&exe),
-        )
+    } else if kind == InstallKind::Msi {
+        msi_update_script(pid, &file, &exe)
     } else {
         let swap = format!(
             "$zip = {zip}\n$exe = {exe}\n$tmp = {tmp}\n\
@@ -514,7 +584,7 @@ fn install_inner(app: &AppHandle) -> Result<(), String> {
                 .map_err(|e| format!("Couldn't prepare the update: {e}"))?;
             format!(
                 "$inner = {inner}\n$exe = {exe}\n{wait}\
-                 try {{ Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $inner) }} catch {{ }}\n\
+                 try {{ Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File \"' + $inner + '\"') }} catch {{ }}\n\
                  Start-Process $exe\n",
                 inner = ps(&inner),
                 exe = ps(&exe),
@@ -524,15 +594,6 @@ fn install_inner(app: &AppHandle) -> Result<(), String> {
         }
     };
     run_after_exit(&script)
-}
-
-/// Will installing an update show Windows' permission prompt (UAC)?
-fn asks_permission() -> bool {
-    let msi = !user_installed() && installed();
-    msi || std::env::current_exe()
-        .ok()
-        .and_then(|e| e.parent().map(|d| !writable(d)))
-        .unwrap_or(false)
 }
 
 /// Can this process create files in `dir` without asking for administrator rights?
@@ -553,6 +614,59 @@ mod tests {
         assert!(writable(&dir));
         assert!(!dir.join(".sleekmeeter-update-test").exists());
         assert!(!writable(&dir.join("no such folder here")));
+    }
+
+    #[test]
+    fn selects_updates_for_each_install_kind() {
+        let release = |tag: &str, suffixes: &[&str]| {
+            json!({ "assets": suffixes.iter().map(|suffix| {
+                let name = format!("Sleekmeeter-{tag}{suffix}");
+                json!({
+                    "name": name,
+                    "browser_download_url": format!("https://github.com/{REPO}/releases/download/v{tag}/{name}"),
+                })
+            }).collect::<Vec<_>>() })
+        };
+        let stable = release("0.23.0", &[".msi", "-setup.exe", "-portable.zip"]);
+        let beta = release("0.23.0-beta.9", &["-setup.exe", "-portable.zip"]);
+        for (kind, suffix) in [
+            (InstallKind::Msi, ".msi"),
+            (InstallKind::PerUser, "-setup.exe"),
+            (InstallKind::Portable, "-portable.zip"),
+        ] {
+            assert!(kind.asset(&stable).unwrap().name.ends_with(suffix));
+        }
+        assert!(InstallKind::Msi.asset(&beta).is_none());
+        assert!(InstallKind::Portable
+            .asset(&beta)
+            .unwrap()
+            .name
+            .ends_with("-portable.zip"));
+    }
+
+    #[test]
+    fn portable_exe_under_program_files_does_not_match_another_install() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!("sleekmeeter-install-kind-{stamp}"));
+        let installed = root.join("Program Files").join("Sleekmeeter");
+        let portable = installed.join("Portable copy");
+        std::fs::create_dir_all(&portable).unwrap();
+        let installed_exe = installed.join("Sleekmeeter.exe");
+        let portable_exe = portable.join("Sleekmeeter.exe");
+        std::fs::write(&installed_exe, b"").unwrap();
+        std::fs::write(&portable_exe, b"").unwrap();
+
+        let installed_matches = msi_location_matches(&installed_exe, &installed);
+        let portable_matches = msi_location_matches(&portable_exe, &installed);
+        let portable_kind = InstallKind::detect(&portable_exe);
+        std::fs::remove_dir_all(root).unwrap();
+
+        assert!(installed_matches);
+        assert!(!portable_matches);
+        assert_eq!(portable_kind, InstallKind::Portable);
     }
 
     #[test]

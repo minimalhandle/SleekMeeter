@@ -27,7 +27,7 @@ A modern face for Voicemeeter Standard, Banana and Potato. Voicemeeter keeps doi
 </tr>
 </table>
 
-## New in 0.23 (beta)
+## New in 0.23
 
 - **Speaker echo removal on any PC:** choose **CPU · WebRTC** under **Echo removal engine** in **Settings → Microphone**. No NVIDIA card needed.
 - **A steady voice in heavy games:** when a game leaves NVIDIA's mic clean-up too little of the graphics card, Sleekmeeter warns you and moves the clean-up to the CPU until the card has room again.

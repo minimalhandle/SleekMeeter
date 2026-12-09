@@ -18,7 +18,7 @@ async function copy(from, to) {
 }
 
 await Promise.all([
-  ...['index.html', 'styles.css', 'changelog.css', 'theme.js', 'site.js', 'content.js', 'preview.js', 'preview.css', 'assets/mark.svg']
+  ...['styles.css', 'changelog.css', 'theme.js', 'site.js', 'content.js', 'preview.js', 'preview.css', 'assets/mark.svg']
     .map(file => copy(path.join(source, file), file)),
   ...['InstrumentSans-Regular.woff', 'InstrumentSans-Medium.woff', 'InstrumentSans-SemiBold.woff', 'JetBrainsMono-Regular.woff2']
     .map(file => copy(path.join(currentSite, 'fonts', file), `assets/fonts/${file}`)),
@@ -30,8 +30,21 @@ await Promise.all([
   copy(path.join(repository, 'LICENSE'), 'LICENSE'),
   copy(path.join(source, '_headers'), '_headers'), // Cloudflare Pages headers
   cp(path.join(repository, 'src'), path.join(output, 'demo'), { recursive: true }),
+  buildHomepage(),
   buildChangelog(),
 ]);
+
+async function buildHomepage() {
+  const { version } = JSON.parse(await readFile(path.join(repository, 'package.json'), 'utf8'));
+  const beta = version.includes('-');
+  const page = (await readFile(path.join(source, 'index.html'), 'utf8'))
+    .replace('{{RELEASE_BADGE}}', beta ? ' <span class="new-tag">TEST VERSION</span>' : '')
+    .replace('{{RELEASE_DOWNLOAD}}', beta
+      ? 'Try it through <strong>Settings → Updates → Also offer test versions</strong>, or download it from the <a href="https://github.com/minimalhandle/SleekMeeter-beta/releases">test versions page</a>.'
+      : 'See the <a href="https://github.com/minimalhandle/SleekMeeter/releases/latest">latest Windows release</a>.');
+  await mkdir(output, { recursive: true });
+  await writeFile(path.join(output, 'index.html'), page);
+}
 
 // changelog/index.html is made from CHANGELOG.md, so the site changes whenever the changelog does.
 async function buildChangelog() {
