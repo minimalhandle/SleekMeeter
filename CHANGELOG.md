@@ -1,5 +1,62 @@
 # Changelog
 
+## 0.23.0
+Everything since 0.22.0. Sleekmeeter now keeps your voice steady in heavy games, brings speaker echo removal to any PC, protects your ears with a volume limit, shows your apps' own icons everywhere, and is lighter on your CPU, GPU and memory. Stream Deck plugin 0.23.0.1.
+
+**Your voice in heavy games**
+- **A warning when your GPU is too busy:** when a game uses nearly all of your NVIDIA graphics card, NVIDIA's mic clean-up can fall behind and your voice can sound robotic or choppy. Sleekmeeter notices within a few seconds and shows a warning badge on the mic's channel and a message with **Details**. The mic's status in **Settings → Microphone** says what to do: cap the game's frame rate, lower its graphics settings, or use the CPU. The volume overlay says so over full-screen games, at most once every 2 minutes.
+- **Easing off the GPU by itself:** when NVIDIA's clean-up falls behind, noise removal moves to **CPU · RNNoise**. If frames are still late a few seconds later, speaker echo removal moves to the CPU too, and room echo removal, which has no CPU version, pauses. Everything goes back to NVIDIA once the graphics card has been under 85% use for 30 seconds. Your saved choice stays as it is, and a note under **Noise removal engine** says what has moved. This is on by default. The option is **When a game leaves NVIDIA too little of the GPU, ease off it until it has room again**.
+- **Keep mic clean-up off the GPU for a game:** a **Scenes → Switch automatically** rule can choose **Mic clean-up: keep it off the GPU**, so noise removal and speaker echo removal run on the CPU while that game runs.
+- **Switch the engine from anywhere:** a new **Noise removal: NVIDIA or CPU** action swaps the engine from a shortcut, MIDI or Sleekmeeter Remote, for one mic or every mic.
+- **The Go-live check watches the GPU:** it warns when the graphics card is already full or the clean-up fell behind recently, with a **Switch to CPU · RNNoise** button. **Check my setup** has a new **NVIDIA mic clean-up** line, and **Audio Event History** has a **Mic clean-up** filter.
+- **NVIDIA's clean-up runs in its own helper:** if you switch it off or move to the CPU, the helper closes 10 seconds later and the roughly 400 MB NVIDIA's runtime uses goes with it. If NVIDIA's code crashes, your mic carries on uncleaned for a moment while the helper starts again, instead of taking Sleekmeeter down.
+
+**Your mic and your ears**
+- **Speaker echo removal on any PC:** **Remove my speakers from this mic** no longer needs an NVIDIA card. Under **Echo removal engine**, choose **NVIDIA RTX** or **CPU · WebRTC**. **Check my setup** has a new **Speaker echo removal** line, and mic presets keep the engine.
+- **How do I sound?** **Settings → Microphone** can record four seconds of you talking, then play the same take without clean-up and with it, at the same loudness, so you hear what your friends hear. The recording stays in memory and is never saved.
+- **Volume limit:** each output's and input's **Sound** tab has a **Volume limit**, from **Loud (−6 dB)** to **Very quiet (−24 dB)**. Nothing goes over the level you pick, so a jump scare or a friend shouting into their mic can't blast your headphones. It adds 1 ms of delay. A **Volume limit on or off** action switches it from a shortcut, MIDI or Sleekmeeter Remote.
+- **Listening summary:** **⋯ → Level history** shows how long each output played sound today, how long it was loud, and totals for the last 7 days. If an output has been loud for over an hour today, it suggests a break or a volume limit. It's saved on this PC only.
+- **Scenes keep the Sound tab:** saving a scene now includes each channel's **EQ preset**, **Steadier volume** and **Volume limit**.
+
+**Your apps**
+- **Your apps' own icons:** apps show their own icon instead of a coloured letter in the app chips on each input, the apps tray and the **Apps** window. When you change the level of an input you've assigned apps to, the volume overlay and the tray volume panel show that app's icon, for example Spotify on Music. Sleekmeeter remembers each icon once it has seen the app running, and many installed programs have theirs before they run. Two new options under **Settings → Appearance & layout** turn the icons off on the overlay and the panel.
+- **Apps move as soon as you drag them:** if an app, often a game, hasn't moved half a second after you drop it on a channel, Sleekmeeter briefly switches Windows' sound output so the app reopens its sound on the channel you chose. For apps that choose their device themselves, it tells you to restart the app.
+- **See where an app is actually playing:** changing an output in **Apps → Volumes** checks playback and offers **Undo**, or **Retry now** if Windows leaves the app on its old device. The output list shows your channel names, such as Game or Music.
+- **All Voicemeeter inputs in app assignments:** on Potato with the VAIO extension, inputs whose Windows devices had been renamed were missing from **Choose an input**. Assigning an app to Cable A now works even when Voicemeeter shortens its device name.
+- **Assignments to a device that's gone:** if an app is assigned to a playback device Windows no longer has, the **Apps** window now says so instead of "Saved · waiting for audio".
+
+**Tray panel and overlay**
+- **Mic clean-up in the tray panel:** the panel shows whether mic clean-up is on and whether it runs on NVIDIA or the CPU, with buttons to switch it and swap the engine.
+- **See who's talking in Discord** in the tray panel or on screen, with your own speech shown as **You**.
+- **Pick tray channels in Settings:** a channel checklist under **Appearance & layout → Tray volume panel** picks inputs and outputs in one place, with a live preview. The panel can also reopen at startup if it was open when Sleekmeeter quit.
+
+**Lighter on your PC**
+- **CPU noise removal uses about half the CPU,** and Sleekmeeter's other audio processing is built the same way.
+- **Animated themes use much less CPU:** with **Theme motion** on **Full**, Halo uses about a third of the CPU it did, and Glass, OLED and Terminal about half to two thirds. Glowing meters, muted meters and meters on 144 Hz and faster screens cost much less too.
+- **Less work in the background:** meters draw 30 times a second while another window is in front, the mixer pauses under an open Settings window, the volume overlay keeps its memory low while hidden (and isn't loaded at all when switched off), and background checks wake up less often.
+- **Lighter dialogs:** in Graphite, Halo, Nordic, Abyss, Riso, Aero and Bubblegum, Settings no longer blurs the mixer behind it. On some PCs that blur could cause a buzz or hiss in the speakers.
+- **Performance window:** **Settings → System & backup → Performance** shows live what Sleekmeeter's background work costs, its CPU and memory use, and NVIDIA's helper. **Copy report** puts it on the clipboard for a bug report.
+- **Fewer, safer settings saves:** most changes are saved together within a second, and two saves can no longer write the file at the same moment.
+
+**Settings and tools**
+- **Tools in Settings:** a new **Tools** category lists every tool with what it does and a button to open it, and **Search settings…** finds them.
+- **Settings, reorganised:** **Mixer & devices** is now **Mixing** and **Audio devices**. In **Microphone**, **Clean-up and plugins** comes first.
+- **Hide the Game / Chat button:** show it always, only once Game / Chat is set up, or never.
+- **Diagnose distorted audio:** copy an audio report in **Check my setup**, or use Crackle Doctor to save a healthy baseline and compare it later. The **Voicemeeter** line in **Check my setup** shows which edition and version you're running, and warns if it's newer than Sleekmeeter has been tested with.
+- **Recent Quick Actions:** open **Ctrl+K** with an empty search to see your last few actions.
+- **Auto output profiles switch back** to the profile you had before when you unplug the headset that switched them.
+- **A recovery copy before restoring a backup:** if it can't be saved, the restore stops.
+- **Close it from a script:** `sleekmeeter.exe --quit` closes a running Sleekmeeter cleanly.
+
+**Updates and Voicemeeter**
+- **Updates in protected folders:** if you installed Sleekmeeter in a folder such as `C:\Program Files`, Windows now asks for permission while the update installs, instead of the update failing. This also works for the portable version.
+- **Voicemeeter starts hidden:** with **Start Voicemeeter if it isn't running** and **Hide Voicemeeter's own window when it starts** both on, Voicemeeter 3.1.3.2 and later no longer flashes its window at startup.
+
+**Stream Deck (plugin 0.23.0.1)**
+- **New keys:** **Noise removal engine** swaps a mic's noise removal between NVIDIA RTX and CPU · RNNoise and shows which one is in use. **Volume limit** switches a channel's volume limit off and back on and shows its level.
+- **App icons on channel dials and Mute keys:** an input you've assigned apps to shows the app's icon, for example Spotify on Music.
+- To get these, install the plugin again from **Settings → Controls & remote → Stream Deck**. Your keys and dials stay as they are.
+
 ## 0.23.0-beta.9
 This test version shows your apps' own icons across Sleekmeeter and on the Stream Deck, can update Sleekmeeter wherever you installed it, and shows which Voicemeeter you're running.
 
