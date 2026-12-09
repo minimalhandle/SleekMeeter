@@ -11,6 +11,11 @@ $ver = (Get-Content package.json | ConvertFrom-Json).version
 if ($ver -notmatch '-') {
     $stale = Select-String -Path README.md -Pattern '^#+ .*\(beta\)' | ForEach-Object { "  line $($_.LineNumber): $($_.Line)" }
     if ($stale) { throw "README.md still marks a heading as beta for full release ${ver}:`n$($stale -join "`n")" }
+    # The website's feature catalog labels are typed by hand, so they don't follow the version either.
+    # Only this release's labels count: a 0.23.1 fix can ship while 0.24 features are still a test version.
+    $minor = [regex]::Escape(($ver -split '\.')[0..1] -join '.')
+    $stale = Select-String -Path site\content.js -Pattern "New in $minor \u00B7 test version" | ForEach-Object { "  line $($_.LineNumber): $($_.Line.Trim())" }
+    if ($stale) { throw "site\content.js still calls $(($ver -split '\.')[0..1] -join '.') features a test version for full release ${ver}:`n$($stale -join "`n")" }
 }
 $out = Join-Path $root 'dist\release'
 New-Item -ItemType Directory $out -Force | Out-Null
