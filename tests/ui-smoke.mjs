@@ -84,6 +84,14 @@ try {
     await waitFor(`!!(${saved})`, `${name} saves a scene`);
     await run(`document.querySelector('#scenesDlg').close(); ${route}.click();`);
     await waitFor(`${route}.getAttribute('aria-pressed') !== '${initial}'`, `${name} toggles a route`);
+    // The button changes at once, but the scene preview compares against ch.data, which only follows on
+    // the mixer's next read from Voicemeeter. Opening the preview before that shows no route change.
+    await waitFor(`(() => {
+      const button = ${route}, id = button.textContent;
+      const ch = chans.find(c => c.kind === 'strip' && c.mixerEl?.contains(button));
+      const sent = ch?.data?.[id[0].toLowerCase()]?.[Number(id.slice(1) || '1') - 1];
+      return sent != null && !!sent === (button.getAttribute('aria-pressed') === 'true');
+    })()`, `${name} mixer reads back the route change`);
     await run(`document.querySelector('#scenesBtn').click()`);
     await waitFor(`!!(${saved})`, `${name} lists the saved scene`);
     await run(`(${saved}).click()`);
