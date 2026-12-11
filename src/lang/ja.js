@@ -813,6 +813,7 @@ SleekI18n.add("ja", "日本語", {
   "Had sound": "音あり",
   "Halo": "Halo",
   "Hardware input": "ハードウェア入力",
+  "Hardware input {1}": "ハードウェア入力 {1}",
   "Hardware output": "ハードウェア出力",
   "Headphones": "ヘッドホン",
   "Headphones or speakers": "ヘッドホンまたはスピーカー",

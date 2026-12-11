@@ -46,7 +46,11 @@
       if (img.getAttribute("src") !== p.appIcon) img.src = p.appIcon;
       if (img.parentNode !== chip) chip.replaceChildren(img);
     } else chip.innerHTML = window.SleekIcons.svg(p.icon || "wave", 22);
-    document.getElementById("name").textContent = p.name || "";
+    // A channel's own name (its Voicemeeter label or device) is shown as typed; set before the
+    // text so the translator sees it.
+    const nameEl = document.getElementById("name");
+    nameEl.toggleAttribute("data-no-i18n", !!p.own);
+    nameEl.textContent = p.name || "";
     // Words instead of a level (ducking or recording switched by a shortcut).
     const words = typeof p.text === "string";
     card.classList.toggle("muted", !!p.mute || (words && !p.on));

@@ -813,6 +813,7 @@ SleekI18n.add("pt-BR", "Português (Brasil)", {
   "Had sound": "Teve som",
   "Halo": "Halo",
   "Hardware input": "Entrada de hardware",
+  "Hardware input {1}": "Entrada de hardware {1}",
   "Hardware output": "Saída de hardware",
   "Headphones": "Fones de ouvido",
   "Headphones or speakers": "Fones ou alto-falantes",

@@ -1341,6 +1341,8 @@ fn show_osd(app: &AppHandle, snap: &Value, kind: &str, i: usize) {
 
     let mut payload = json!({
         "name": name,
+        // a label typed in Voicemeeter or a Windows device name: the overlay doesn't translate it
+        "own": !label.is_empty() || !device.is_empty(),
         "gain": ch["gain"],
         "mute": ch["mute"],
         "color": look["color"],

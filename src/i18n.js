@@ -9,6 +9,9 @@
  *   SleekI18n.add(code, name, {english: translated})   a language file (src/lang/<code>.js)
  *   SleekI18n.extend(code, {english: translated})      add or correct words (the lang folder)
  *   SleekI18n.t(text)        one string, for code that builds text itself
+ *   SleekI18n.keep(names)    names the user typed (channel labels, device names): never
+ *                            translated, whole or as the {1} of a sentence, so a channel
+ *                            called "Desktop" in Voicemeeter isn't shown as "Bureau"
  *   SleekI18n.missing()      English text seen on screen that has no translation yet
  *   SleekI18n.scan(root)     the same for a parsed copy of a page (scripts/i18n-check.mjs)
  *
@@ -33,6 +36,7 @@
   let current = "en";
   const cache = new Map();
   const missing = new Set();
+  let kept = new Set(); // SleekI18n.keep: the user's own names, shown as typed
   // node → { orig, shown } so the English comes back when the language changes, and so a
   // change the app makes is told apart from one this file made.
   const textState = new WeakMap();
@@ -88,6 +92,7 @@
   // ("A, B and C") whose items are keys or patterns. "and" is translated like any other word.
   function value(v) {
     const s = v.trim();
+    if (kept.has(s)) return v;
     const hit = s && (dict.get(s) || list(s));
     return hit ? v.replace(s, hit) : v;
   }
@@ -95,7 +100,7 @@
     const parts = s.split(/(, | and )/);
     if (parts.length < 3) return null;
     const and = dict.get("and");
-    const out = parts.map((p, i) => (i % 2 ? (p === " and " ? and && ` ${and} ` : p) : lookup(p)));
+    const out = parts.map((p, i) => (i % 2 ? (p === " and " ? and && ` ${and} ` : p) : kept.has(p) ? p : lookup(p)));
     return out.every(Boolean) ? out.join("") : null;
   }
   // Text made of several sentences, some added by the code ("… is muted. It's off the stream
@@ -115,6 +120,7 @@
   function t(text) {
     if (!dict || !text) return text;
     const trimmed = text.trim().replace(/\s+/g, " ");
+    if (kept.has(trimmed)) return text;
     const hit = lookup(trimmed) || sentences(trimmed);
     if (!hit) {
       if (/[A-Za-z]{2}/.test(trimmed) && missing.size < 3000) missing.add(trimmed);
@@ -294,6 +300,19 @@
     document.dispatchEvent(new CustomEvent("sleek:language", { detail: current }));
     return current;
   }
+  // The user's names arrive after the page has been translated (Voicemeeter connects later),
+  // and change when a channel is renamed: put the English back and translate again around them.
+  function keep(names) {
+    const next = new Set([...(names || [])].map((s) => String(s || "").trim().replace(/\s+/g, " ")).filter(Boolean));
+    if (next.size === kept.size && [...next].every((s) => kept.has(s))) return;
+    kept = next;
+    cache.clear();
+    if (!dict || !document.body) return;
+    observer.disconnect();
+    restore(document.body);
+    walk(document.body);
+    observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+  }
   function add(code, name, words) {
     LANGS[code] = { name, words: Object.assign(LANGS[code]?.words || {}, words) };
     NAMES[code] = name;
@@ -305,7 +324,7 @@
   }
 
   window.SleekI18n = {
-    use, detect, add, extend, t,
+    use, detect, add, extend, t, keep,
     current: () => current,
     label: (code) => NAMES[code] || code,
     languages: () => Object.entries(NAMES),

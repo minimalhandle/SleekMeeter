@@ -254,6 +254,16 @@ function setLook(ch, patch) {
   applyVisibility();
   if (drawerCh === ch) renderDrawerHead();
 }
+// Channel labels typed in Voicemeeter and Windows' device names are shown as they are in
+// every language. Told to the translator before the names are painted, so they never flash.
+let ownNamesKey = "";
+function keepOwnNames(st) {
+  const names = [...(st.strips || []), ...(st.buses || [])].flatMap((d) => [d && d.label, d && d.device]).filter(Boolean);
+  const key = names.join("\n");
+  if (key === ownNamesKey) return;
+  ownNamesKey = key;
+  window.SleekI18n?.keep(names);
+}
 function displayName(ch) {
   const d = ch.data || {};
   if (d.label) return d.label;
@@ -918,6 +928,7 @@ function applyState(st) {
     return;
   }
   if (st.edition && st.edition !== layout.edition) buildChannels(st.edition);
+  keepOwnNames(st);
 
   let panelNamesChanged = false;
   for (const ch of chans) {
