@@ -1,0 +1,114 @@
+# Text the checker finds that is never shown in Sleekmeeter's windows, so it needs no translation.
+# One per line, exactly as scripts/i18n-check.mjs prints it.
+
+# Class names, CSS and element ids in the page code
+btn del
+btn flow-node{1}
+btn icon
+btn primary
+btn route-expand
+btn toast-action
+chip small
+Command1
+del:
+EQGain1
+EQGain2
+EQGain3
+field wide
+fLayer{1}
+hint obs-status
+linear-gradient(to right, {1} {2}%, var(--rail) {3}%)
+linear-gradient(to right, var(--amber) {1}%, var(--rail) {2}%)
+linear-gradient(to right, var(--track) {1}%, var(--acc) {2}%, var(--acc) {3}%, var(--track) {4}%)
+menu mute-menu
+noopener noreferrer
+Pan_x
+preferences options
+quick-result-{1}
+routes drawer-routes
+rule hook-rule
+rule vban-command
+rule vban-remote
+strip-{1}
+
+# Units and readouts shown as numbers
+{1} dB RMS
+{1} dB/s
+{1} format
+{1} output
+
+# Voicemeeter, Windows registry and OBS parameter names
+Amix
+Bmix
+Bus
+Bypass
+Capture
+Composite
+Mode
+Properties
+Publisher
+Render
+Repeat
+Sel
+Strip
+
+# Month names inside backup file names
+Apr
+Aug
+Dec
+Feb
+Jul
+Jun
+Mar
+May
+Nov
+Oct
+Sep
+
+# Log file lines (kept in English for bug reports)
+, slowest part {1} at {2} ms
+{1} INFO (the line before repeated {2} more times)\r
+{1}: {2} slow passes (over {3} ms) in the last {4} minutes{5}
+
+# Web server and PowerShell text
+-Verb RunAs
+{1}{2}Start-Process $exe
+200 OK
+400 Bad Request
+401 Unauthorized
+404 Not Found
+HTTP/1.1 {1}\r Content-Type: {2}\r Content-Length: {3}\r Cache-Control: no-store\r Connection: close\r \r {4}
+
+# Messages sent to Discord, webhooks and MQTT, not shown in a window
+⏹ Recording stopped
+⏹ Stream ended
+⏺ Recording started
+▶ Back live
+☕ Be right back
+✅ Test from Sleekmeeter
+🎙 Mic live
+🎚 Scene: {1}
+🎧 Joined Discord voice: {1}
+🎧 Left Discord voice
+💤 PC woke up; audio engine restarted
+🔇 Mic muted
+🔴 Live now
+
+# Titles of Windows file dialogs (drawn by Windows, not the page)
+Choose a folder for a random sound pack
+Choose a folder of sounds
+Choose sounds
+Export Sleekmeeter mic chain
+Import Sleekmeeter mic chain
+Open a Sleekmeeter setup template
+Pick a VST3 plugin
+Play a file with Voicemeeter's recorder\0
+Restore Sleekmeeter settings from a backup
+Save a backup of your Sleekmeeter settings
+Save a Sleekmeeter setup template
+Save the Sleekmeeter Stream Deck + profile
+
+# File names
+before {1} {2} restoring a backup
+Replay {1}
+Replay {1}.wav

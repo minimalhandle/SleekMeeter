@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.24.0-beta.1
+This test version translates the whole of Sleekmeeter, not just Settings, keeps Settings open under the tools you open from it, and stops warning about ASIO devices in Check my setup.
+
+- **Everything in your language:** in German, French, Spanish, Portuguese (Brazil) and Japanese, the tools are now translated too: Mic Chain, Mic coach, Scenes, Apps, Audio Flow, Check my setup, Crackle doctor and the rest, along with the help text in Settings and the tools. So are the messages Sleekmeeter shows: the **Go-live check**, the mic's status in **Settings → Microphone**, GPU warnings, update messages, errors and the volume overlay. Before, only Settings was translated. Pick your language in **Settings → System & backup → Language**.
+- **Tools open over Settings:** a tool you open from Settings, such as **Output profiles…** or **Device fallbacks…**, or one from the **Tools** page, now opens on top of Settings. Close it and you're back where you were in Settings, on the same page and scrolled to the same place. Before, the tool replaced Settings and you had to find your way back.
+- **ASIO devices in Check my setup:** a device Voicemeeter uses through ASIO, such as **Focusrite USB ASIO**, was reported as one Windows doesn't list. ASIO drivers never appear in Windows' device list, because Voicemeeter talks to them directly, so this was a false alarm. The **Devices** line now says the device is an ASIO device that Voicemeeter uses directly, and only checks your Windows devices. Nothing needs changing when you use ASIO.
+- **Voicemeeter Potato 3.1.3.3:** Sleekmeeter has been tested with Voicemeeter Potato 3.1.3.3, so **Check my setup** no longer calls it newer than the tested version.
+
 ## 0.23.0
 Everything since 0.22.0. Sleekmeeter now keeps your voice steady in heavy games, brings speaker echo removal to any PC, protects your ears with a volume limit, shows your apps' own icons everywhere, and is lighter on your CPU, GPU and memory. It also comes with Stream Deck plugin 0.23.0.1.
 

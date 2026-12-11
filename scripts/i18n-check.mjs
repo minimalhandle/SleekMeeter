@@ -161,6 +161,40 @@ for (const f of readdirSync(appDir).filter(f => f.endsWith('.js')).sort())
   for (const tok of literals(readFileSync(join(appDir, f), 'utf8')))
     for (const t of textsOf(tok)) codeTexts.add(t);
 
+// The Rust side sends text too: Check my setup, the Go-live check, mic and GPU status, errors.
+// Log lines stay English (they go in bug reports), so log macros are skipped, and so are names
+// the code passes around: events, settings keys, Voicemeeter parameters, match arms.
+const RUST_CODE_CALLS = /^(log_info|log_warn|log_error|log_debug|println|eprintln|print|panic|unreachable|assert|assert_eq|assert_ne|debug_assert|expect|env|option_env|include_str|include_bytes|concat|emit|emit_to|listen|contains|starts_with|ends_with|strip_prefix|strip_suffix|trim_start_matches|trim_end_matches|split|splitn|rsplit|split_once|rsplit_once|replace|find|rfind|matches|get|get_mut|insert|remove|entry|contains_key|with_extension|join|get_webview_window|var|var_os|set_var|get_float|set_float|get_string|set_string|get_param|set_param|param|sym|Command|arg|args|open|create|create_dir_all|read|write|read_to_string|metadata|exists|is_managed|cstr|wide|to_wide|w|key|subkey|open_subkey|create_subkey|get_value|set_value|delete_value|parse|from_str|url|header|query|post|put|request|mark|status_code|load|path|Path|PathBuf|ext|mime|eq_ignore_ascii_case|flag_or|str_or|num_or|setting|settings)$/;
+function rustTexts(src) {
+  src = src.replace(/#\[cfg\(test\)\]\s*mod [\s\S]*$/, '');            // test modules
+  const out = [];
+  const re = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|'(?:\\.|[^'\\])'|r(#*)"([\s\S]*?)"\1|b?"((?:\\[\s\S]|[^"\\])*)"/g;
+  for (let m; (m = re.exec(src));) {
+    if (m[0].startsWith('//') || m[0].startsWith('/*') || m[0].startsWith("'") || m[0].startsWith('b"')) continue;
+    let s = m[2] ?? m[3];
+    const before = src.slice(Math.max(0, m.index - 80), m.index), after = src.slice(re.lastIndex, re.lastIndex + 4);
+    const call = before.match(/([A-Za-z_][\w]*)!?\s*\(\s*$/)?.[1];
+    if (call && RUST_CODE_CALLS.test(call)) continue;
+    if (/(==|!=|\[|\|)\s*$/.test(before) || /^\s*(=>|\]|:\s*[^:]|\|)/.test(after) && !/^\s*::/.test(after)) continue;
+    if (/(json!\(\{|,)\s*$/.test(before) && /^\s*:/.test(after)) continue;   // json keys
+    if (m[3] !== undefined) s = s.replace(/\\\r?\n\s*/g, '').replace(/\\n/g, ' ').replace(/\\t/g, ' ').replace(/\\(["'\\])/g, '$1').replace(/\\u\{([0-9a-f]+)\}/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)));
+    // format! placeholders ({}, {name}, {:.1}) become {1}, {2}…; {{ and }} are literal braces
+    let n = 0;
+    s = s.replace(/\{\{|\}\}|\{[^{}]*\}/g, (t) => t === '{{' ? '\u0001' : t === '}}' ? '\u0002' : `{${++n}}`).replace(/\u0001/g, '{').replace(/\u0002/g, '}');
+    s = s.replace(/\s+/g, ' ').trim().replace(/([.!?])\{\d+\}$/, '$1'); // "…too busy.{fix}": the fix is its own sentence
+    if (!s || !/ /.test(s) && !/^[A-Z][a-z]+$/.test(s)) continue;     // one-word names are rarely shown
+    if (/^[a-z]/.test(s) && !/ [a-z]+ [a-z]+/.test(s)) continue;     // "voicemeeter out", "the stream output"
+    if (/[\\/]\w+[\\/]|^[A-Z]:\\|\.exe\b|\.dll\b|::|\bfn\b|^\w+=/.test(s)) continue; // paths, code
+    if (looksLikeText(s)) out.push(s);
+  }
+  return out;
+}
+// Text that is never shown in the window, so needs no translation: one per line, # for notes.
+const ignored = new Set(readFileSync(resolve('scripts/i18n-ignore.txt'), 'utf8').split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#')));
+const rustDir = resolve('src-tauri/src');
+for (const f of readdirSync(rustDir).filter(f => f.endsWith('.rs')).sort())
+  for (const t of rustTexts(readFileSync(join(rustDir, f), 'utf8'))) codeTexts.add(t);
+
 /* ---------- the page, in headless Edge ---------- */
 const root = resolve('src'), output = resolve('dist/i18n');
 mkdirSync(output, { recursive: true });
@@ -218,7 +252,10 @@ try {
       for (const t of doc.querySelectorAll('template')) { const d = doc.createElement('div'); d.append(t.content.cloneNode(true)); doc.body.append(d); }
       const page = SleekI18n.scan(doc.body);
       const words = SleekI18n.words(lang);
-      const fromCode = code.filter(s => SleekI18n.t(s) === s && !(s in words));
+      // Code often adds sentences together, and src/i18n.js then looks each one up on its own,
+      // so text with no translation as a whole is checked sentence by sentence.
+      const fromCode = [...new Set(code.flatMap(s => SleekI18n.has(s) || s in words ? []
+        : s.split(/(?<=[.!?…])\s+(?=[A-Z“"(])/).filter(p => !SleekI18n.has(p) && !(p in words))))];
       const unused = Object.keys(words);
       out[lang] = { page, fromCode, total: Object.keys(words).length };
     }
@@ -228,7 +265,7 @@ try {
   let anyMissing = 0;
   for (const [lang, r] of Object.entries(report)) {
     // Page text first, in page order would be nicer, but sorted keeps the files stable.
-    const missing = [...new Set([...r.page.filter(looksLikeText), ...r.fromCode])].sort((a, b) => a.localeCompare(b));
+    const missing = [...new Set([...r.page.filter(looksLikeText), ...r.fromCode])].filter(s => !ignored.has(s)).sort((a, b) => a.localeCompare(b));
     anyMissing += missing.length;
     const file = join(output, `missing-${lang}.json`);
     writeFileSync(file, JSON.stringify(Object.fromEntries(missing.map(s => [s, ''])), null, 2) + '\n');

@@ -148,10 +148,10 @@ fn mic_gpu_check(
 const VOICEMEETER_TESTED: [(i32, &str, &str); 3] = [
     (1, "Voicemeeter", "1.1.3.2"),
     (2, "Voicemeeter Banana", "2.1.3.2"),
-    (3, "Voicemeeter Potato", "3.1.3.2"),
+    (3, "Voicemeeter Potato", "3.1.3.3"),
 ];
 
-/// "Running and connected: Voicemeeter Potato 3.1.3.2.", plus a note when that Voicemeeter is
+/// "Running and connected: Voicemeeter Potato 3.1.3.3.", plus a note when that Voicemeeter is
 /// newer than the one Sleekmeeter was tested with, so a report says which version it was.
 fn voicemeeter_version_text(edition: i32, version: &str) -> String {
     let Some((_, name, tested)) = VOICEMEETER_TESTED.iter().find(|(e, ..)| *e == edition) else {
@@ -462,12 +462,12 @@ mod tests {
     #[test]
     fn voicemeeter_version_is_shown_and_newer_ones_are_flagged() {
         assert_eq!(
-            voicemeeter_version_text(3, "3.1.3.2"),
-            "Running and connected: Voicemeeter Potato 3.1.3.2."
+            voicemeeter_version_text(3, "3.1.3.3"),
+            "Running and connected: Voicemeeter Potato 3.1.3.3."
         );
         assert!(!voicemeeter_version_text(2, "2.1.2.0").contains("newer"));
         let newer = voicemeeter_version_text(3, "3.1.4.0");
-        assert!(newer.contains("newer than the one Sleekmeeter was tested with (3.1.3.2)"));
+        assert!(newer.contains("newer than the one Sleekmeeter was tested with (3.1.3.3)"));
         assert_eq!(voicemeeter_version_text(3, ""), "Running and connected: Voicemeeter Potato.");
         assert_eq!(voicemeeter_version_text(9, "9.0"), "Running and connected.");
     }

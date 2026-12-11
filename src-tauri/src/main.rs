@@ -1152,12 +1152,16 @@ fn render_osd(app: &AppHandle, state: &OsdState, fresh_notice: bool) {
         return;
     }
     place_osd(app, &window);
-    let theme = settings::theme(&app.state::<Settings>().0.locked());
+    let (theme, language) = {
+        let s = app.state::<Settings>();
+        let s = s.0.locked();
+        (settings::theme(&s), s["language"].as_str().unwrap_or("").to_string())
+    };
     let notice = state.notice.as_ref().map(|(_, payload)| payload);
     let _ = app.emit_to(
         "osd",
         "osd",
-        json!({ "theme": theme, "notice": notice, "freshNotice": fresh_notice, "speakers": state.speakers }),
+        json!({ "theme": theme, "language": language, "notice": notice, "freshNotice": fresh_notice, "speakers": state.speakers }),
     );
     if !visible {
         osd_memory(&window, false);

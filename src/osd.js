@@ -14,8 +14,22 @@
   }
   const fmt = (db) => (db <= -60 ? "−∞ dB" : (db > 0.04 ? "+" : db < -0.04 ? "−" : "") + Math.abs(db).toFixed(1) + " dB");
   document.getElementById("discordIcon").innerHTML = window.SleekIcons.svg("chat", 16);
-  function show({ theme = "graphite", notice: p, freshNotice, speakers = [] }) {
+  // The overlay speaks the language chosen in Settings, with any lang folder corrections.
+  let language = null, langFiles = null;
+  function useLanguage(code) {
+    const i18n = window.SleekI18n;
+    if (!i18n || code === language) return;
+    language = code;
+    if (!langFiles && window.__TAURI__) {
+      langFiles = window.__TAURI__.core.invoke("lang_files")
+        .then((files) => { for (const [c, w] of Object.entries(files || {})) i18n.extend(c, w); i18n.use(language || ""); })
+        .catch(() => {});
+    }
+    i18n.use(code || "");
+  }
+  function show({ theme = "graphite", language: lang = "", notice: p, freshNotice, speakers = [] }) {
     document.body.dataset.theme = theme;
+    useLanguage(lang);
     const names = document.getElementById("discordNames");
     const text = speakers.join(", ");
     if (names.textContent !== text) names.textContent = text;

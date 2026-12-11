@@ -300,11 +300,12 @@ fn tips(r: &Report) -> Vec<Value> {
         out.push(tip(
             "clip",
             "Your mic is too hot",
-            format!(
-                "Your loudest peaks reach {:.0} dBFS{}, so they distort before Voicemeeter can do anything about it. Turn the gain down on the mic or interface (or in Windows' Sound settings → Recording) until shouting stays below -6.",
-                r.loud,
-                if r.clips > 0 { format!(" and clipped {} time{}", r.clips, if r.clips == 1 { "" } else { "s" }) } else { String::new() }
-            ),
+            // Whole sentences, so each one can be translated.
+            match r.clips {
+                0 => format!("Your loudest peaks reach {:.0} dBFS, so they distort before Voicemeeter can do anything about it. Turn the gain down on the mic or interface (or in Windows' Sound settings → Recording) until shouting stays below -6.", r.loud),
+                1 => format!("Your loudest peaks reach {:.0} dBFS and clipped once, so they distort before Voicemeeter can do anything about it. Turn the gain down on the mic or interface (or in Windows' Sound settings → Recording) until shouting stays below -6.", r.loud),
+                n => format!("Your loudest peaks reach {:.0} dBFS and clipped {n} times, so they distort before Voicemeeter can do anything about it. Turn the gain down on the mic or interface (or in Windows' Sound settings → Recording) until shouting stays below -6.", r.loud),
+            },
             Value::Null,
         ));
     }

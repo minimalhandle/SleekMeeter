@@ -50,7 +50,8 @@
   function compile(map) {
     const out = [];
     for (const [k, v] of map) {
-      if (!/\{\d+\}/.test(k)) continue;
+      // A pattern kept in English ("{1} kHz") changes nothing, but could catch longer text first.
+      if (!/\{\d+\}/.test(k) || k === v) continue;
       const order = [];
       const re = new RegExp("^" + k.split(/(\{\d+\})/).map((p) => {
         const m = /^\{(\d+)\}$/.exec(p);
@@ -60,9 +61,10 @@
       }).join("") + "$");
       // The longest fixed part: a quick check before the regular expression.
       const need = k.split(/\{\d+\}/).sort((a, b) => b.length - a.length)[0];
-      out.push({ re, out: v, order, need });
+      out.push({ re, out: v, order, need, fixed: k.replace(/\{\d+\}/g, "").length });
     }
-    return out;
+    // The most specific pattern wins: "Running on {1}." before "{1}.".
+    return out.sort((a, b) => b.fixed - a.fixed);
   }
   function lookup(s) {
     const hit = dict.get(s);
@@ -74,7 +76,7 @@
       const m = p.re.exec(s);
       if (!m) continue;
       const vals = {};
-      p.order.forEach((n, i) => { vals[n] = dict.get(m[i + 1].trim()) ? m[i + 1].replace(m[i + 1].trim(), dict.get(m[i + 1].trim())) : m[i + 1]; });
+      p.order.forEach((n, i) => { vals[n] = value(m[i + 1]); });
       found = p.out.replace(/\{(\d+)\}/g, (all, n) => (n in vals ? vals[n] : all));
       break;
     }
@@ -82,10 +84,38 @@
     cache.set(s, found);
     return found;
   }
+  // A value caught by a pattern, like the {2} in "Running on {1}: {2}.": a key itself, or a list
+  // ("A, B and C") whose items are keys or patterns. "and" is translated like any other word.
+  function value(v) {
+    const s = v.trim();
+    const hit = s && (dict.get(s) || list(s));
+    return hit ? v.replace(s, hit) : v;
+  }
+  function list(s) {
+    const parts = s.split(/(, | and )/);
+    if (parts.length < 3) return null;
+    const and = dict.get("and");
+    const out = parts.map((p, i) => (i % 2 ? (p === " and " ? and && ` ${and} ` : p) : lookup(p)));
+    return out.every(Boolean) ? out.join("") : null;
+  }
+  // Text made of several sentences, some added by the code ("… is muted. It's off the stream
+  // now."): each sentence is looked up on its own. Sentences without a translation stay English.
+  function sentences(s) {
+    const parts = s.split(/(?<=[.!?…])\s+(?=[A-Z“"(])/);
+    if (parts.length < 2) return null;
+    let any = false;
+    const out = parts.map((p) => {
+      const hit = lookup(p);
+      if (hit) { any = true; return hit; }
+      if (/[A-Za-z]{2}/.test(p) && missing.size < 3000) missing.add(p);
+      return p;
+    });
+    return any ? out.join(" ") : null;
+  }
   function t(text) {
     if (!dict || !text) return text;
     const trimmed = text.trim().replace(/\s+/g, " ");
-    const hit = lookup(trimmed);
+    const hit = lookup(trimmed) || sentences(trimmed);
     if (!hit) {
       if (/[A-Za-z]{2}/.test(trimmed) && missing.size < 3000) missing.add(trimmed);
       return text;
@@ -279,6 +309,7 @@
     languages: () => Object.entries(NAMES),
     words: (code) => Object.assign({}, LANGS[code]?.words),
     missing: () => [...missing].sort(),
+    has: (text) => !!(dict && lookup(String(text).trim().replace(/\s+/g, " "))),
     // The text in a piece of markup (a parsed copy of a page) that has no translation yet.
     scan: (root) => { missing.clear(); if (dict) walk(root); return [...missing].sort(); },
   };
