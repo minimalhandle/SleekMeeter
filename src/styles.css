@@ -729,7 +729,7 @@ html:has(> body.is-panel) { background: rgba(0, 0, 0, .004); }
 .drawer-body section:last-child { border-bottom: 0; }
 .drawer-body h3, .settings-body h3, .rules h3 { margin: 0; font-size: var(--s0); font-weight: 600; color: var(--ink-2); letter-spacing: .04em; }
 .field { display: grid; grid-template-columns: 84px 1fr 48px; align-items: center; gap: 10px; }
-.field label { color: var(--ink-2); }
+.field label { color: var(--ink-2); min-width: 0; overflow-wrap: break-word; }
 .field output { text-align: right; font-weight: 600; }
 .swatches { display: flex; gap: 7px; flex-wrap: wrap; }
 .swatch {
@@ -814,7 +814,9 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 22px; border: 0; bo
 .settings-search { display: flex; gap: 8px; margin: 4px 0 16px; }
 .settings-search input { flex: 1; min-width: 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font: inherit; }
 .settings-layout { display: grid; grid-template-columns: clamp(170px, 24%, 212px) minmax(0, 1fr); gap: 20px; min-height: 0; height: min(610px, 68vh); }
-.settings-nav { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); gap: 5px; overflow: auto; padding: 5px; }
+/* max-content rows: in a short window the grid would squash every key to its 32px minimum
+   and a two-line label ("Contrôles et télécommande") would spill out; the list scrolls instead */
+.settings-nav { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: 5px; overflow: auto; padding: 5px; }
 .settings-nav .btn { min-height: 32px; height: auto; padding: 6px 12px; line-height: 1.25; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .settings-nav .btn[aria-current] { color: var(--ink); background: var(--key-hi); box-shadow: inset 3px 0 var(--amber); }
 .settings-body { overflow: auto; padding: 3px 8px 8px 3px; overflow-wrap: anywhere; }
@@ -979,7 +981,8 @@ body.is-mixwin .mx-track { flex: 1; height: auto; min-height: 80px; }
 .app-vols { display: flex; flex-direction: column; gap: 2px; max-height: min(56vh, 460px); overflow-y: auto; margin: 0 -8px; padding: 0 8px; }
 .app-row { display: grid; grid-template-columns: minmax(100px, 140px) 1fr 44px 62px minmax(130px, 200px); gap: 12px; align-items: center; padding: 5px 0; }
 .app-name { display: flex; align-items: center; gap: 9px; min-width: 0; font-weight: 600; }
-.app-name .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* two lines before "…": "Sonidos del sistema" and long app names show in full */
+.app-name .t { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25; overflow-wrap: anywhere; }
 .app-name .av { flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: hsl(var(--hue, 210) 55% 48%); color: #fff; font-size: 10px; font-weight: 700; }
 /* An app's own icon replaces its coloured initial. */
 .av.has-icon { background: none !important; border-radius: 0; }
@@ -1276,7 +1279,7 @@ body:has(#appTray:not([hidden])) .toast { bottom: 58px; }
 /* Setup guide */
 .dlg.setup-dlg { width: min(520px, calc(100vw - 32px)); }
 .setup-steps { list-style: none; display: flex; gap: 4px; margin: 2px 0 16px; padding: 0; counter-reset: step; }
-.setup-steps li { flex: 1; min-width: 0; counter-increment: step; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-top: 7px; border-top: 3px solid var(--line); }
+.setup-steps li { flex: 1; min-width: 0; counter-increment: step; font-size: 11px; line-height: 1.3; color: var(--muted); overflow-wrap: break-word; padding-top: 7px; border-top: 3px solid var(--line); }
 .setup-steps li.done { border-top-color: color-mix(in srgb, var(--amber) 45%, var(--line)); }
 .setup-steps li.now { border-top-color: var(--amber); color: var(--ink); }
 .setup-page { min-height: 150px; }
@@ -1307,6 +1310,8 @@ body:has(#appTray:not([hidden])) .toast { bottom: 58px; }
 .opt-body { display: grid; gap: 8px; margin: 8px 0 4px; }
 .opt-body h3 { margin: 10px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .opt-body input[type=number] { width: 110px; }
+/* room for translated labels like "Búfer ASIO (0 = predeterminado del driver)" next to the box */
+.opt-body .field { grid-template-columns: 10em 1fr 48px; }
 .rec-format input[type=text] { width: 90px; }
 
 /* ---------- apps tray: drag an app onto a channel ---------- */

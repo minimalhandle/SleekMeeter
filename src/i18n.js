@@ -290,6 +290,8 @@
       walk(document.body);
       observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
     }
+    // Text that is sized to fit (channel names) measures itself again in the new language.
+    document.dispatchEvent(new CustomEvent("sleek:language", { detail: current }));
     return current;
   }
   function add(code, name, words) {

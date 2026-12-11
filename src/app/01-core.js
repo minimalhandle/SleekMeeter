@@ -206,6 +206,15 @@ function fitName(el) {
   el.style.fontSize = Math.max(base * 0.8, Math.floor(base * avail / need * 10) / 10) + "px";
 }
 function fitNames() { for (const ch of chans) for (const n of ch.names) fitName(n); }
+// The translation of a new name lands after the observer in i18n.js runs, so measure a frame
+// later, or "Mix de stream" is sized as "Stream mix" and gets cut short instead of shrunk.
+const namesToFit = new Set();
+function fitNameSoon(el) {
+  if (!namesToFit.size) requestAnimationFrame(() => { for (const n of namesToFit) fitName(n); namesToFit.clear(); });
+  namesToFit.add(el);
+}
+// Another language changes every name's width, and the mini rows' name column with it.
+document.addEventListener("sleek:language", () => { lastSizes = ""; requestAnimationFrame(sizeToNames); });
 // Each strip gets the width its own name needs (within limits), so names show in full
 // without making every strip wide. The mini rows share one name column.
 function sizeToNames() {
@@ -921,7 +930,7 @@ function applyState(st) {
     // only what changed is written: every write makes the page restyle.
     const hint = channelNameHint(name);
     for (const n of ch.names) {
-      if (n.textContent !== name) { n.textContent = name; fitName(n); }
+      if (n.textContent !== name) { n.textContent = name; fitNameSoon(n); }
       if (n.title !== hint) n.title = hint;
     }
     for (const n of ch.miniNames) if (n.textContent !== name) { n.textContent = name; n.title = name; panelNamesChanged = true; }
