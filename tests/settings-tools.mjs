@@ -9,16 +9,26 @@ import { resolve, extname } from 'node:path';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 
-/* ---------- translations: every language has one entry per English key ---------- */
+/* ---------- translations: every src/lang file loads and keeps each key's {n} and tags ---------- */
 {
-  const src = readFileSync('src/i18n.js', 'utf8');
-  const list = (body) => vm.runInNewContext(`[${body}]`);
-  const keys = list(src.match(/const KEYS = \[([\s\S]*?)\n\s*\];/)[1]);
-  const langs = [...src.matchAll(/^\s*(\w+|"pt-BR"): \["[^"]+", \[([\s\S]*?)\n\s*\]\],/gm)];
-  assert(langs.length >= 5, 'found the translation lists');
-  for (const [, code, body] of langs) assert.equal(list(body).length, keys.length, `${code} has one translation per key`);
-  assert.equal(new Set(keys).size, keys.length, 'no English key appears twice');
-  console.log(`ok - ${langs.length} translations, ${keys.length} keys each`);
+  const html = readFileSync('src/index.html', 'utf8');
+  const files = [...html.matchAll(/<script src="(lang\/[^"]+\.js)"><\/script>/g)].map(m => m[1]);
+  assert(files.length >= 5, 'index.html loads the translation files');
+  const marks = (s) => [...s.matchAll(/\{\d+\}|<\/?[a-z]+>/g)].map(m => m[0]).sort().join(' ');
+  const counts = [];
+  for (const file of files) {
+    const added = [];
+    vm.runInNewContext(readFileSync(`src/${file}`, 'utf8'), { SleekI18n: { add: (code, name, words) => added.push({ code, name, words }) } });
+    assert.equal(added.length, 1, `${file} adds one language`);
+    const { code, name, words } = added[0];
+    assert(code && name, `${file} names its language`);
+    for (const [key, value] of Object.entries(words)) {
+      assert(typeof value === 'string' && value.trim(), `${code}: "${key}" has a translation`);
+      assert.equal(marks(value), marks(key), `${code}: "${key}" keeps its {n} and tags`);
+    }
+    counts.push(`${code} ${Object.keys(words).length}`);
+  }
+  console.log(`ok - ${files.length} translations (${counts.join(', ')})`);
 }
 
 /* ---------- the UI, in headless Edge ---------- */

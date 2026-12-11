@@ -481,7 +481,7 @@ async function paintHooks() {
   $("#mqttStatusText").textContent = h.mqtt.on ? s.mqtt.message || "" : "";
   const w = s.webhook;
   if (w) $("#hookStatus").textContent = `Last: ${w.event} → ${w.ok ? "sent" : "failed"} (${w.message})`;
-  $("#hooksNote").textContent = !h.on ? "" : [h.webhooks.length ? `${h.webhooks.length} webhook${h.webhooks.length === 1 ? "" : "s"}` : "", h.mqtt.on ? (s.mqtt.connected ? "MQTT connected" : "MQTT not connected") : ""].filter(Boolean).join(" · ");
+  $("#hooksNote").textContent = !h.on ? "" : [h.webhooks.length === 1 ? "1 webhook" : h.webhooks.length ? `${h.webhooks.length} webhooks` : "", h.mqtt.on ? (s.mqtt.connected ? "MQTT connected" : "MQTT not connected") : ""].filter(Boolean).join(" · ");
 }
 $("#hooksOn").addEventListener("change", (e) => { XHOOKS().on = e.target.checked; saveSettings(); syncHooks(); });
 $("#addHook").addEventListener("click", () => { XHOOKS().webhooks.push({ url: "", format: "json", events: ["*"], on: true }); saveSettings(); syncHooks(); $("#hookList").lastElementChild?.querySelector("input")?.focus(); });

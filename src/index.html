@@ -1400,7 +1400,7 @@
       <section data-settings-category="system" data-settings-keywords="language translation deutsch français español português 日本語 locale">
         <h3>Language</h3>
         <div class="field wide"><label for="setLanguage">Language</label><select id="setLanguage"></select></div>
-        <p class="hint" id="languageHint">Translations cover the main window and Settings headings; anything not yet translated stays in English. Put a translation file in the <b>lang</b> folder next to your settings to add or correct words.</p>
+        <p class="hint" id="languageHint">Translations cover the mixer, Settings and the tools; anything not yet translated stays in English. Put a translation file in the <b>lang</b> folder next to your settings to add or correct words.</p>
       </section>
       <section data-settings-category="appearance">
         <h3>Tray volume panel</h3>
@@ -1501,7 +1501,7 @@
                 <option value="private">This network, but only this PC on public networks</option>
                 <option value="pc">This PC only (Stream Deck and the OBS overlay)</option>
               </select></div>
-              <p class="hint" id="remotePublic" hidden>Windows calls the network this PC is on <b>Public</b>. If it's your home network, mark it Private in Windows so it's treated as trusted. On café, hotel or school Wi-Fi, choose "only this PC on public networks". <button class="btn" id="remoteNetworkPage" type="button">Open network settings</button></p>
+              <p class="hint" id="remotePublic" hidden><span>Windows calls the network this PC is on <b>Public</b>. If it's your home network, mark it Private in Windows so it's treated as trusted. On café, hotel or school Wi-Fi, choose "only this PC on public networks".</span> <button class="btn" id="remoteNetworkPage" type="button">Open network settings</button></p>
               <div class="field wide"><label for="remotePort">Port</label><input type="number" id="remotePort" min="1024" max="65535"></div>
               <div class="remote-url" id="remoteUrl" hidden><a id="remoteUrlText" data-setup-page="remote" target="_blank" rel="noopener noreferrer"></a><button class="btn" id="remoteCopy" type="button">Copy</button></div>
               <p class="hint obs-status" id="remoteStatusText" role="status"></p>
@@ -1760,6 +1760,11 @@
   <script src="icons.js"></script>
   <script src="engine.js"></script>
   <script src="i18n.js"></script>
+  <script src="lang/de.js"></script>
+  <script src="lang/fr.js"></script>
+  <script src="lang/es.js"></script>
+  <script src="lang/pt-BR.js"></script>
+  <script src="lang/ja.js"></script>
   <script src="app/01-core.js"></script>
   <script src="app/02-drawer.js"></script>
   <script src="app/03-mix-views.js"></script>

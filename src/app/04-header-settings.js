@@ -470,7 +470,7 @@ function renderSettingsCategory() {
     }
   }
   $("#settingsCategory").textContent = query ? "Search results" : label;
-  $("#settingsDescription").textContent = query ? (matches ? `${matches} matching ${matches === 1 ? "section" : "sections"}` : "No matching settings. Try a shorter search.") : description;
+  $("#settingsDescription").textContent = query ? (matches ? (matches === 1 ? "1 matching section" : `${matches} matching sections`) : "No matching settings. Try a shorter search.") : description;
   $("#settingsClear").hidden = !settingsSearch.value;
   $("#settingsNav").querySelectorAll("button").forEach((b) => {
     if (!query && b.dataset.category === settingsCategory) b.setAttribute("aria-current", "true");

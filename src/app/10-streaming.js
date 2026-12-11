@@ -743,7 +743,7 @@ function paintLoud(st) {
     return;
   }
   fix.hidden = false;
-  fix.textContent = `Turn ${ch.info.id} ${step > 0 ? "up" : "down"} ${Math.abs(step)} dB`;
+  fix.textContent = step > 0 ? `Turn ${ch.info.id} up ${step} dB` : `Turn ${ch.info.id} down ${-step} dB`;
   fix.dataset.step = String(step);
 }
 async function pollLoud() {
