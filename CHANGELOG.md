@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.24.0-beta.2
+This test version makes translated text fit where it's shown, and leaves the names you typed as you typed them, in every language.
+
+- **Translated labels fit:** in **Settings → Tools**, a long translated label that wraps onto two lines, as many do in French, now makes its button taller instead of spilling out of it. The column is also a little wider, so most labels stay on one line. The same check across the mixer, every Settings page and every tool, in each language and at the smallest window size, found and fixed more:
+  - Channel names that are too long now shrink to fit in every language. Before, a translated name such as "Área de trabalho" was cut short with "…".
+  - In a short window, the Settings categories on the left no longer spill out of their buttons.
+  - Long labels in **Voicemeeter options**, such as the ASIO buffer, no longer run into the box beside them.
+  - The steps in the setup guide and the app names in **Apps** can use two lines instead of being cut short.
+- **Your names stay as you typed them:** Sleekmeeter translated any name that matched a word it knows. A channel you called "Desktop" showed as "Bureau" in French, while its rename box and Voicemeeter still said "Desktop". Names now show exactly as you typed them everywhere: in the mixer, menus, windows, messages and the volume overlay. This covers channel and device names, scenes, output profiles, soundboard sounds and tabs, fader groups, VBAN remotes and commands, Twitch rewards, plugins, OBS scenes and templates. Names that come from Windows or Discord stay as they are too: app names, your Discord voice channel, your name and the people talking. Sleekmeeter's own names, such as **Virtual output 3** or **System sounds**, are still translated.
+- **Discord in your language:** Discord's status line in Settings, and the list of who's talking in the tray panel and on the volume overlay, were partly left in English. "Voice:", "Muted", "Deafened", "Talking:" and "You" are now translated.
+- **Hardware inputs** in Voicemeeter that have no name of their own now show as **Hardware input 1**, **Hardware input 2** and so on in your language.
+
 ## 0.24.0-beta.1
 This test version translates the whole of Sleekmeeter, not just Settings, keeps Settings open under the tools you open from it, and stops warning about ASIO devices in Check my setup.
 
