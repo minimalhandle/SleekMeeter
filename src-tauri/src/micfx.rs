@@ -288,7 +288,8 @@ struct Shared {
     lanes: Vec<LaneShared>,
     sample_rate: AtomicU32,
     block: AtomicUsize,
-    /// Buffers seen, so the manager notices when Voicemeeter stops calling.
+    /// Buffers seen (input and output), so the manager notices when Voicemeeter stops calling.
+    /// Joined for outputs only (EQ on an output), only output buffers arrive.
     buffers: AtomicU64,
     /// Voicemeeter asked for the callback to be restarted (sample rate or buffer changed).
     restart: AtomicBool,
@@ -402,6 +403,7 @@ unsafe fn on_audio(command: i32, data: *mut std::ffi::c_void) {
         }
         CB_BUFFER_OUT if !data.is_null() => {
             let b = unsafe { &*(data as *const AudioBuffer) };
+            sh.buffers.fetch_add(1, Ordering::Relaxed);
             process_out(sh, b);
         }
         _ => {}
