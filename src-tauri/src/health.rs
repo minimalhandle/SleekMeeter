@@ -10,6 +10,33 @@ fn item(state: &str, label: &str, detail: &str) -> Value {
     json!({ "state": state, "label": label, "detail": detail })
 }
 
+/// "Audio devices" when nothing is missing. ASIO devices are named apart: Voicemeeter uses them
+/// directly, so Windows can't say whether they're connected.
+fn devices_ok_text(windows: usize, asio: &[&String]) -> String {
+    let all = match windows {
+        0 => String::new(),
+        1 => "The Windows device Voicemeeter uses is connected.".to_string(),
+        n => format!("All {n} Windows devices Voicemeeter uses are connected."),
+    };
+    let names: Vec<&str> = asio.iter().map(|d| d.as_str()).collect();
+    let asio = match names.len() {
+        0 => String::new(),
+        1 => format!(
+            "{} is an ASIO device: Voicemeeter uses it directly, so Windows doesn't list it.",
+            names[0]
+        ),
+        _ => format!(
+            "{} are ASIO devices: Voicemeeter uses them directly, so Windows doesn't list them.",
+            names.join(", ")
+        ),
+    };
+    [all, asio]
+        .into_iter()
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 fn voicemeeter_download(label: &str, detail: &str) -> Value {
     let mut check = item("bad", label, detail);
     check["action"] = json!("downloadVoicemeeter");
@@ -98,12 +125,21 @@ fn mic_gpu_check(
         .any(|(_, t)| t == "Noise removal moved to the CPU" || t == "NVIDIA echo removal paused");
     Some((
         "warn",
-        format!(
-            "Fell behind {times} in the last 24 hours, most recently {ago}, because something (usually a game) was \
-             using nearly all of your NVIDIA GPU. That can make your voice sound robotic or choppy{}. Cap the game's \
-             frame rate, lower its graphics settings, or set Noise removal engine to CPU · RNNoise.",
-            if moved { "; Sleekmeeter eased off the GPU meanwhile" } else { "" }
-        ),
+        // Whole sentences, so each one can be translated.
+        if moved {
+            format!(
+                "Fell behind {times} in the last 24 hours, most recently {ago}, because something (usually a game) was \
+                 using nearly all of your NVIDIA GPU. That can make your voice sound robotic or choppy; Sleekmeeter eased \
+                 off the GPU meanwhile. Cap the game's frame rate, lower its graphics settings, or set Noise removal \
+                 engine to CPU · RNNoise."
+            )
+        } else {
+            format!(
+                "Fell behind {times} in the last 24 hours, most recently {ago}, because something (usually a game) was \
+                 using nearly all of your NVIDIA GPU. That can make your voice sound robotic or choppy. Cap the game's \
+                 frame rate, lower its graphics settings, or set Noise removal engine to CPU · RNNoise."
+            )
+        },
     ))
 }
 
@@ -180,18 +216,21 @@ pub fn run(app: &AppHandle) -> Vec<Value> {
                 "Couldn't read Windows' device list.",
             ));
         } else {
-            let missing: Vec<&String> = assigned
+            // ASIO drivers aren't Windows sound devices, so Windows never lists them.
+            let asio = devwatch::asio_devices(app);
+            let (asio_used, windows_used): (Vec<&String>, Vec<&String>) = assigned
                 .iter()
+                .partition(|d| asio.iter().any(|a| a.eq_ignore_ascii_case(d.trim())));
+            let missing: Vec<&String> = windows_used
+                .iter()
+                .copied()
                 .filter(|d| !system.iter().any(|s| devwatch::same_device(d, s)))
                 .collect();
             if missing.is_empty() {
                 out.push(item(
                     "ok",
                     "Audio devices",
-                    &format!(
-                        "All {} devices Voicemeeter uses are connected.",
-                        assigned.len()
-                    ),
+                    &devices_ok_text(windows_used.len(), &asio_used),
                 ));
             } else {
                 let names: Vec<String> = missing.iter().map(|d| d.to_string()).collect();
@@ -246,11 +285,11 @@ pub fn run(app: &AppHandle) -> Vec<Value> {
         "Crackles and dropouts",
         &if problems == 0 {
             "Nothing on this PC that usually causes crackles.".to_string()
+        } else if problems == 1 {
+            "1 thing that can cause crackles or dropouts. The crackle doctor explains and fixes it.".to_string()
         } else {
             format!(
-                "{problems} thing{} that can cause crackles or dropouts. The crackle doctor explains and fixes {}.",
-                if problems == 1 { "" } else { "s" },
-                if problems == 1 { "it" } else { "them" }
+                "{problems} things that can cause crackles or dropouts. The crackle doctor explains and fixes them."
             )
         },
     );
@@ -311,10 +350,11 @@ pub fn run(app: &AppHandle) -> Vec<Value> {
         out.push(item(
             "ok",
             "Shortcuts",
-            &format!(
-                "{working} shortcut{} working.",
-                if working == 1 { "" } else { "s" }
-            ),
+            &if working == 1 {
+                "1 shortcut working.".to_string()
+            } else {
+                format!("{working} shortcuts working.")
+            },
         ));
     } else {
         out.push(item(
@@ -404,6 +444,20 @@ mod echo_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn asio_devices_are_not_reported_as_missing() {
+        let focusrite = "Focusrite USB ASIO".to_string();
+        assert_eq!(
+            devices_ok_text(2, &[&focusrite]),
+            "All 2 Windows devices Voicemeeter uses are connected. Focusrite USB ASIO is an ASIO device: Voicemeeter uses it directly, so Windows doesn't list it."
+        );
+        assert_eq!(
+            devices_ok_text(0, &[&focusrite]),
+            "Focusrite USB ASIO is an ASIO device: Voicemeeter uses it directly, so Windows doesn't list it."
+        );
+        assert_eq!(devices_ok_text(1, &[]), "The Windows device Voicemeeter uses is connected.");
+    }
 
     #[test]
     fn voicemeeter_version_is_shown_and_newer_ones_are_flagged() {

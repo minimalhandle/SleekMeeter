@@ -196,15 +196,14 @@ pub fn run(app: &AppHandle) -> Vec<Value> {
             out.push(item(
                 "ok",
                 "Sample rates",
-                &format!(
-                    "Every device Voicemeeter uses runs at {}{}.",
-                    khz(rate),
-                    if vm_rate.is_some() {
-                        ", the same as Voicemeeter"
-                    } else {
-                        ""
-                    }
-                ),
+                &if vm_rate.is_some() {
+                    format!(
+                        "Every device Voicemeeter uses runs at {}, the same as Voicemeeter.",
+                        khz(rate)
+                    )
+                } else {
+                    format!("Every device Voicemeeter uses runs at {}.", khz(rate))
+                },
             ));
         } else {
             let recording = used

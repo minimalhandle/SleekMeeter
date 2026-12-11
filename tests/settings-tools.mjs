@@ -159,15 +159,19 @@ try {
       if (!button) { result[tool] = 'hidden'; continue; }
       button.click();
       await new Promise(ok => setTimeout(ok, 350));
-      result[tool] = [...document.querySelectorAll('dialog[open]')].map(d => d.id).filter(id => id !== 'settingsDlg').join(',') || 'nothing opened';
+      const opened = [...document.querySelectorAll('dialog[open]')].map(d => d.id).filter(id => id !== 'settingsDlg');
+      result[tool] = !opened.length ? 'nothing opened'
+        : !settingsDlg.open ? 'closed Settings'
+        : (opened.forEach(id => document.getElementById(id).close()), settingsDlg.open && settingsCategory === 'tools') ? opened.join(',')
+        : 'Settings did not stay on its page';
     }
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
     return result;
   })()`);
   for (const [tool, opened] of Object.entries(tools)) {
-    assert(opened !== 'hidden' && opened !== 'nothing opened', `Tools → ${tool} opens a window (got ${opened})`);
+    assert(!['hidden', 'nothing opened', 'closed Settings', 'Settings did not stay on its page'].includes(opened), `Tools → ${tool} opens a window over Settings (got ${opened})`);
   }
-  console.log(`ok - ${Object.keys(tools).length} Tools buttons each open their window`);
+  console.log(`ok - ${Object.keys(tools).length} Tools buttons each open their window over Settings, which stays on its page`);
 
   const unfound = await run(`(() => {
     openSettings('appearance');

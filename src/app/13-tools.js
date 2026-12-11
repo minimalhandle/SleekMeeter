@@ -717,8 +717,7 @@ for (const b of document.querySelectorAll("#settingsContent [data-tool]")) b.add
   }
   const open = settingsTools[b.dataset.tool];
   if (!open) return;
-  settingsDlg.close();
-  open();
+  open(); // on top of Settings, which stays open underneath
 });
 function paintQuickSelection(scroll = false) {
   const selected = quickList.children[quickSelected];

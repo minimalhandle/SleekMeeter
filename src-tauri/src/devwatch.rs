@@ -320,6 +320,22 @@ fn endpoint_devices() -> Vec<String> {
     out
 }
 
+/// Names of the ASIO drivers Voicemeeter can use. Windows never lists these as sound devices,
+/// so a device that is only here isn't missing.
+pub fn asio_devices(app: &AppHandle) -> Vec<String> {
+    let vm = app.state::<Vm>();
+    let Some(api) = &vm.api else {
+        return Vec::new();
+    };
+    let devices = api.devices();
+    ["inputs", "outputs"]
+        .iter()
+        .flat_map(|k| devices[*k].as_array().cloned().unwrap_or_default())
+        .filter(|d| d["type"] == "asio")
+        .filter_map(|d| d["name"].as_str().map(str::to_string))
+        .collect()
+}
+
 /// The devices Voicemeeter is set to use, from the latest mixer snapshot.
 pub fn assigned_devices(app: &AppHandle) -> Vec<String> {
     let snap = app.state::<Vm>().last.locked().clone();

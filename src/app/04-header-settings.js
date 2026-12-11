@@ -494,7 +494,8 @@ for (const [id, name] of settingsCategories) {
 }
 settingsSearch.addEventListener("input", renderSettingsCategory);
 $("#settingsClear").addEventListener("click", () => { settingsSearch.value = ""; renderSettingsCategory(); settingsSearch.focus(); });
-function openSettings(category = settingsCategory) {
+// Repaints what Settings shows, keeping the page, search and scroll position.
+function refreshSettings() {
   renderFaderGroups();
   paintSettingsTools();
   syncChecks();
@@ -513,12 +514,19 @@ function openSettings(category = settingsCategory) {
   refreshStreamDeck();
   syncDisplayOptions();
   renderBackups();
+}
+function openSettings(category = settingsCategory) {
+  refreshSettings();
   selectSettingsCategory(category);
   if (!settingsDlg.open) settingsDlg.showModal();
   paintPanelSetup();
   syncMidi();
   syncExtras();
 }
+// A tool opened from Settings sits on top of it; when the tool closes, Settings shows what it changed.
+document.addEventListener("close", (e) => {
+  if (e.target instanceof HTMLDialogElement && e.target !== settingsDlg && settingsDlg.open) { refreshSettings(); paintPanelSetup(); syncMidi(); syncExtras(); }
+}, true);
 $("#settingsBtn").addEventListener("click", () => openSettings());
 settingsDlg.addEventListener("click", (e) => { if (e.target === settingsDlg) settingsDlg.close(); });
 // Quick Actions: the output mix straight in its Personal / Stream view.
