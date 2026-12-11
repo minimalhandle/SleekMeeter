@@ -10,7 +10,7 @@
 use crate::LockExt;
 
 use crate::vm::{Api, Layout};
-use crate::{brb, fades, obs, show_osd_alert, show_osd_text, Settings, Vm};
+use crate::{brb, fades, obs, show_osd_alert, show_osd_own_text, show_osd_text, Settings, Vm};
 use serde_json::{json, Value};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -387,7 +387,9 @@ fn music_guard(
                 set_engaged(app, std::slice::from_ref(&key));
                 log_info!("Music off stream: {key} off");
                 let name = name_of(snap, "strips", i, "Music");
-                show_osd_text(app, &name, "Off stream", false, "music");
+                // the channel's own label stays as typed; the "Music" fallback is translated
+                let own = name != "Music";
+                show_osd_own_text(app, &name, "Off stream", false, "music", own, false);
             }
             Err(e) => log_warn!("Music off stream: couldn't switch {key} off: {e}"),
         }

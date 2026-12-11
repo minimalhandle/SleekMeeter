@@ -32,6 +32,7 @@ function readAppSessions(fresh = false) {
   appSessionRequest = engine.appVolumes().finally(() => { appSessionRequest = null; }).then(list => {
     if (generation !== appSessionGeneration) return readAppSessions();
     appSessionSnapshot = { list: list || [], at: performance.now() };
+    keepAppNames(appSessionSnapshot.list);
     return appSessionSnapshot.list;
   }, error => {
     if (generation !== appSessionGeneration) return readAppSessions();
@@ -898,6 +899,14 @@ function whyNot(ch) {
   if (!/cable|vb-?audio/i.test(dev)) return `“${displayName(ch)}” listens to a real device, so apps can't be sent to it. Use a channel that listens to a virtual cable, or one of Voicemeeter's own inputs`;
   const found = routeDevices.filter((d) => /cable/i.test(d.name)).map((d) => d.name);
   return `“${displayName(ch)}” listens to “${dev}”, but Windows doesn't list a matching playback device. Cable playback devices found: ${found.length ? found.join(", ") : "none"}`;
+}
+// Apps keep the names Windows gives them ("Discord", "Spotify") in every language, running or
+// only remembered by an assignment. "System sounds" is Sleekmeeter's word, so it's translated.
+function keepAppNames(running) {
+  const exes = new Set([...(running || []).map((a) => a.exe), ...Object.keys(settings.appRoutes || {})]);
+  const names = (running || []).filter((a) => a.exe !== "system sounds").map((a) => a.name);
+  for (const exe of exes) if (exe && exe !== "system sounds") names.push(exeName(exe));
+  keepNames("apps", names);
 }
 const exeName = (exe) => { const t = exe.replace(/\.exe$/i, ""); return exe === "system sounds" ? "System sounds" : t.charAt(0).toUpperCase() + t.slice(1); };
 const hueOf = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };

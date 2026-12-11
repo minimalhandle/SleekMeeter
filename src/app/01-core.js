@@ -124,6 +124,7 @@ function reloadImportedSetup(payload) {
   location.reload();
 }
 function saveSettings() {
+  keepSettingsNames();
   clearTimeout(saveTimer);
   if (migrationApplying || migrationReloading) return;
   saveTimer = setTimeout(async () => {
@@ -254,15 +255,38 @@ function setLook(ch, patch) {
   applyVisibility();
   if (drawerCh === ch) renderDrawerHead();
 }
-// Channel labels typed in Voicemeeter and Windows' device names are shown as they are in
-// every language. Told to the translator before the names are painted, so they never flash.
-let ownNamesKey = "";
+// Names the user typed (channel labels, scenes, output profiles, sounds…) and names Windows or
+// other apps gave (devices, apps, OBS scenes, Discord speakers) are shown as they are in every
+// language: "Desktop" isn't turned into "Bureau". Each kind is one group for the translator,
+// told before the names are painted so they never flash.
+const ownNameKeys = {};
+function keepNames(group, names) {
+  const list = [...(names || [])].filter((s) => typeof s === "string" && s.trim());
+  const key = list.join("\n");
+  if (ownNameKeys[group] === key) return;
+  ownNameKeys[group] = key;
+  window.SleekI18n?.keep(list, group);
+}
 function keepOwnNames(st) {
-  const names = [...(st.strips || []), ...(st.buses || [])].flatMap((d) => [d && d.label, d && d.device]).filter(Boolean);
-  const key = names.join("\n");
-  if (key === ownNamesKey) return;
-  ownNamesKey = key;
-  window.SleekI18n?.keep(names);
+  keepNames("channels", [...(st.strips || []), ...(st.buses || [])].flatMap((d) => [d && d.label, d && d.device]));
+}
+// In the settings, a name is any text kept under one of these keys, at any depth: output
+// profiles and their devices, soundboard sounds and tabs, fader groups, VBAN remotes and
+// commands, Twitch rewards, plugins, OBS scenes in stream rules.
+const OWN_NAME_KEYS = new Set(["name", "label", "tab", "scene", "liveScene", "offScene", "remote", "obs"]);
+function settingsNames(v, key = "", out = []) {
+  if (typeof v === "string") { if (OWN_NAME_KEYS.has(key) && v.length <= 120) out.push(v); }
+  else if (Array.isArray(v)) for (const x of v) settingsNames(x, key, out);
+  else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) settingsNames(x, k, out);
+  return out;
+}
+const keepSettingsNames = () => keepNames("settings", settingsNames(settings));
+// Settings saved in another window (the tray panel, the mix window) carry their names too.
+engine.onSettingsChanged((s) => { if (s) keepNames("settings", settingsNames(s)); }).catch(() => {});
+// Scenes are files, listed by the engine: every list of them passes through here.
+{
+  const listScenes = engine.listScenes.bind(engine);
+  engine.listScenes = () => listScenes().then((names) => { keepNames("scenes", names); return names; });
 }
 function displayName(ch) {
   const d = ch.data || {};

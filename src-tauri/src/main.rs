@@ -1105,6 +1105,28 @@ fn show_osd_text(app: &AppHandle, name: &str, text: &str, on: bool, icon: &str) 
     osd_words(app, name, text, on, icon, color, 1600);
 }
 
+/// The same, where the title (a channel label) or the words (a scene, an output profile, a
+/// saved VBAN command) are the user's own: the overlay shows those as typed, untranslated.
+fn show_osd_own_text(
+    app: &AppHandle,
+    name: &str,
+    text: &str,
+    on: bool,
+    icon: &str,
+    own_name: bool,
+    own_text: bool,
+) {
+    if !osd_on(app) {
+        return;
+    }
+    show_osd_notice(
+        app,
+        json!({ "name": name, "text": text, "on": on, "icon": icon, "color": "amber",
+                "own": own_name, "ownText": own_text }),
+        Duration::from_millis(1600),
+    );
+}
+
 /// A warning on the overlay (watch.rs: talking while muted, a silent stream), shown longer
 /// and in red, even when levels on the overlay are switched off (but not with the overlay off).
 pub fn show_osd_alert(app: &AppHandle, name: &str, text: &str, icon: &str) {

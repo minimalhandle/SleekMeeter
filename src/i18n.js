@@ -9,9 +9,10 @@
  *   SleekI18n.add(code, name, {english: translated})   a language file (src/lang/<code>.js)
  *   SleekI18n.extend(code, {english: translated})      add or correct words (the lang folder)
  *   SleekI18n.t(text)        one string, for code that builds text itself
- *   SleekI18n.keep(names)    names the user typed (channel labels, device names): never
- *                            translated, whole or as the {1} of a sentence, so a channel
- *                            called "Desktop" in Voicemeeter isn't shown as "Bureau"
+ *   SleekI18n.keep(names, group)   names the user typed or Windows gave (channel labels,
+ *                            devices, scenes, apps…), one list per group: never translated,
+ *                            whole or as the {1} of a sentence, so a channel called
+ *                            "Desktop" in Voicemeeter isn't shown as "Bureau"
  *   SleekI18n.missing()      English text seen on screen that has no translation yet
  *   SleekI18n.scan(root)     the same for a parsed copy of a page (scripts/i18n-check.mjs)
  *
@@ -302,8 +303,11 @@
   }
   // The user's names arrive after the page has been translated (Voicemeeter connects later),
   // and change when a channel is renamed: put the English back and translate again around them.
-  function keep(names) {
-    const next = new Set([...(names || [])].map((s) => String(s || "").trim().replace(/\s+/g, " ")).filter(Boolean));
+  // Each kind of name ("channels", "scenes"…) is its own group, replaced on its own.
+  const keptGroups = {};
+  function keep(names, group = "channels") {
+    keptGroups[group] = [...(names || [])].map((s) => String(s || "").trim().replace(/\s+/g, " ")).filter(Boolean);
+    const next = new Set(Object.values(keptGroups).flat());
     if (next.size === kept.size && [...next].every((s) => kept.has(s))) return;
     kept = next;
     cache.clear();

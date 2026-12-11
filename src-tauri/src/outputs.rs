@@ -10,7 +10,7 @@ use crate::LockExt;
 
 use crate::devwatch::same_device;
 use crate::vm::{Api, Layout};
-use crate::{show_osd_text, Settings, Vm};
+use crate::{show_osd_own_text, show_osd_text, Settings, Vm};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
 
@@ -189,7 +189,7 @@ pub fn cycle(app: &AppHandle) {
 /// Apply a profile and show its name on screen (shortcuts and automatic switching).
 pub fn switch_with_osd(app: &AppHandle, name: &str, because: &str) {
     match apply_named(app, name, because) {
-        Ok(_) => show_osd_text(app, "Outputs", name, true, "headphones"),
+        Ok(_) => show_osd_own_text(app, "Outputs", name, true, "headphones", false, true),
         Err(e) => {
             show_osd_text(app, "Outputs", "Couldn't switch", false, "headphones");
             log_warn!("Switching outputs to {name:?} failed: {e}");

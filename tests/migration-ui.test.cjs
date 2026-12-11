@@ -22,7 +22,7 @@ test('import handoff cancels stale saves, adopts new settings and refreshes once
     document: { body: { inert: false } },
     location: { reload: () => reloads++ },
     engine: { saveSettings: async () => { saves++; } },
-    fail: (e) => { throw e; }, showProblems: () => {},
+    fail: (e) => { throw e; }, showProblems: () => {}, keepSettingsNames: () => {},
   });
   vm.runInContext(source.slice(start, end), context);
   vm.runInContext('saveSettings()', context);

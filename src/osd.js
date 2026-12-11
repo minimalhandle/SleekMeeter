@@ -30,8 +30,11 @@
   function show({ theme = "graphite", language: lang = "", notice: p, freshNotice, speakers = [] }) {
     document.body.dataset.theme = theme;
     useLanguage(lang);
+    // People's Discord names as Discord spells them; only "You" is Sleekmeeter's word. The list
+    // is marked untranslatable in osd.html, so "You" is translated here.
     const names = document.getElementById("discordNames");
-    const text = speakers.join(", ");
+    const tr = (s) => (window.SleekI18n ? window.SleekI18n.t(s) : s);
+    const text = speakers.map((s) => (s === "You" ? tr("You") : s)).join(", ");
     if (names.textContent !== text) names.textContent = text;
     document.getElementById("discordSpeakers").hidden = !text;
     const card = document.getElementById("card");
@@ -54,7 +57,10 @@
     // Words instead of a level (ducking or recording switched by a shortcut).
     const words = typeof p.text === "string";
     card.classList.toggle("muted", !!p.mute || (words && !p.on));
-    document.getElementById("value").textContent = words ? p.text : p.mute ? "Muted" : fmt(+p.gain || 0);
+    // A scene, output profile or VBAN command name is the user's own: shown as typed.
+    const valueEl = document.getElementById("value");
+    valueEl.toggleAttribute("data-no-i18n", words && !!p.ownText);
+    valueEl.textContent = words ? p.text : p.mute ? "Muted" : fmt(+p.gain || 0);
     const pos = words ? (p.on ? 1 : 0) : dbToPos(+p.gain || 0);
     document.getElementById("fill").style.transform = `scaleX(${pos.toFixed(3)})`;
     // Fade in only when the overlay appears; while it stays up, just update it (no flicker).

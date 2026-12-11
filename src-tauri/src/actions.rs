@@ -4,8 +4,8 @@
 use crate::LockExt;
 
 use crate::{
-    brb, fades, outputs, partmute, recorder, replay, settings, show_osd_text, sounds, watch,
-    Settings, Vm,
+    brb, fades, outputs, partmute, recorder, replay, settings, show_osd_own_text, show_osd_text,
+    sounds, watch, Settings, Vm,
 };
 use serde_json::json;
 use tauri::{AppHandle, Emitter, Manager};
@@ -214,7 +214,7 @@ pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> 
         "vban" if !target.is_empty() => {
             let s = app.state::<Settings>().0.locked().clone();
             crate::vban::run_saved(&s, target)?;
-            show_osd_text(app, "VBAN", target, true, "stream");
+            show_osd_own_text(app, "VBAN", target, true, "stream", false, true);
         }
         // The next or previous scene in the Scenes list, after the one loaded last.
         "scenenext" | "sceneprev" => {
@@ -231,7 +231,7 @@ pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> 
                 (None, false) => n - 1,
             };
             crate::load_scene_auto(app, &names[i], "a command");
-            show_osd_text(app, "Scene", &names[i], true, "scene");
+            show_osd_own_text(app, "Scene", &names[i], true, "scene", false, true);
         }
         // A theme by id, or "" for the next one in the list.
         "theme" => {

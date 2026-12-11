@@ -524,7 +524,8 @@ function paintPanelDiscord() {
   const d = discordState;
   const speakers = discordSpeakers(d);
   const text = !d.ready ? (d.on ? d.message || "Connecting…" : "Connecting…") : !d.channel ? "Not in a voice channel"
-    : speakers.length ? speakers.join(", ") : "Nobody talking";
+    // names are kept as Discord spells them (keepNames); "You" in a list is translated here
+    : speakers.length ? speakers.map((s) => (s === "You" && window.SleekI18n ? SleekI18n.t("You") : s)).join(", ") : "Nobody talking";
   const status = $("#panelDiscordText");
   if (status.textContent !== text) status.textContent = text;
   const title = d.channel ? `${d.channel} · ${text}` : (d.message || text);
@@ -603,6 +604,7 @@ async function loadSettings() {
   try {
     const s = await engine.getSettings();
     settings = Object.assign(clone(DEFAULT_SETTINGS), s || {});
+    keepSettingsNames();
     // The theme an app rule asked for is transient: never part of the saved settings.
     autoTheme = settings.autoTheme || "";
     delete settings.autoTheme;

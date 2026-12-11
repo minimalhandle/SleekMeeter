@@ -386,6 +386,8 @@ function discordSpeakers(d) {
 }
 function paintDiscord(s) {
   discordState = s || discordState;
+  // Discord's voice channel, your name and the people talking, shown as Discord spells them.
+  keepNames("discord", [discordState.channel, discordState.user, ...(discordState.speaking || [])]);
   if (PANEL) { paintPanelDiscord(); return; }
   const d = discordState, on = !!XDISCORD().on;
   const note = !on ? "" : d.ready ? (d.channel ? `In ${d.channel}` : "Connected") : "Not connected";
@@ -394,9 +396,13 @@ function paintDiscord(s) {
   const live = $("#discordLive");
   live.hidden = !(on && d.ready);
   if (on && d.ready) {
-    const bits = [d.channel ? `Voice: ${d.channel}` : "Not in a voice channel", d.mute ? "muted" : null, d.deaf ? "deafened" : null].filter(Boolean).join(" · ");
-    const speakers = discordSpeakers(d);
-    live.textContent = bits + (d.channel && speakers.length ? ` — talking: ${speakers.join(", ")}` : "");
+    // Built from pieces, so each is translated here and the line is marked untranslatable: the
+    // channel and the people talking stay as Discord spells them.
+    const T = (s) => (window.SleekI18n ? window.SleekI18n.t(s) : s);
+    const bits = [d.channel ? T(`Voice: ${d.channel}`) : T("Not in a voice channel"), d.mute ? T("Muted") : null, d.deaf ? T("Deafened") : null].filter(Boolean).join(" · ");
+    const speakers = discordSpeakers(d).map((s) => (s === "You" ? T("You") : s));
+    live.setAttribute("data-no-i18n", "");
+    live.textContent = bits + (d.channel && speakers.length ? ` — ${T("Talking:")} ${speakers.join(", ")}` : "");
   }
   const badge = $("#discordBadge");
   if (badge) {
@@ -730,6 +736,8 @@ $("#templateOpen").addEventListener("click", async () => {
     const t = await engine.templateOpen();
     if (!t) return;
     if (!validTemplate(t)) { toast("That template is damaged or from a newer Sleekmeeter."); return; }
+    // A saved template's name and channel labels are someone's own words, like any channel name.
+    keepNames("template", [t.name, t.description, ...(t.strips || []), ...(t.buses || [])].map((x) => (x && typeof x === "object" ? x.label : x)));
     reviewTemplate(t);
   } catch (e) { fail(e); }
 });
