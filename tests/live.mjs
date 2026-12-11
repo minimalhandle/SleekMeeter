@@ -392,16 +392,22 @@ async function checks(page, seeded, dir) {
   counted = !!today && Object.values(today.outputs).some((c) => c.length === 5 && c[0] > 0);
   record(counted || (!sound && 'skip'), 'listening summary counts today', today ? JSON.stringify(today.outputs) : 'nothing yet today');
 
-  // 13. The tray panel's mic row (the panel window, when it's been created).
+  // 13. The tray panel's mic row (the panel window, when it's been created). The row only shows
+  // while clean-up is on for a mic, and the mic checks above have put your own setting back, so
+  // switch it on here (and back after): with clean-up normally off, the row is rightly hidden.
+  let micOnForPanel = false;
   try {
     const panel = await Page.open('window.SLEEK_FLYOUT === true', 6000).catch(() => null);
-    if (panel) {
-      await panel.run('settings.panelMicFx = true; applyPanelOptions(); return true');
-      const text = await waitFor(() => panel.run('const r = document.querySelector("#panelMic"); return !r.hidden && document.querySelector("#panelMicText").textContent'), 5000, 300);
+    if (!panel) record('skip', 'tray panel mic row', 'the panel window wasn\'t open');
+    else if (!chain) { record('skip', 'tray panel mic row', 'no mono mic chain set up in your settings'); panel.close(); }
+    else {
+      if (!chain.on) { await setChain({ on: true }); micOnForPanel = true; }
+      const text = await waitFor(() => panel.run('settings.panelMicFx = true; applyPanelOptions(); const r = document.querySelector("#panelMic"); return !r.hidden && document.querySelector("#panelMicText").textContent'), 8000, 300);
       record(!!text, 'tray panel shows mic clean-up', text || 'hidden');
       panel.close();
-    } else record('skip', 'tray panel mic row', 'the panel window wasn\'t open');
+    }
   } catch (e) { record(false, 'tray panel mic row', e.message); }
+  finally { if (micOnForPanel) await setChain({ on: false }).catch(() => {}); }
 
   // Leave the copy's Sound tab as it was.
   await page.run(`settings.soundFx = ${JSON.stringify(seeded.soundFx || {})}; return await saveNow();`);
