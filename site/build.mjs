@@ -35,9 +35,16 @@ await Promise.all([
 ]);
 
 async function buildHomepage() {
-  const { version } = JSON.parse(await readFile(path.join(repository, 'package.json'), 'utf8'));
-  const beta = version.includes('-');
-  const page = (await readFile(path.join(source, 'index.html'), 'utf8'))
+  // The "New in X.Y" section is a test version only until X.Y has a full release in CHANGELOG.md.
+  // Not package.json's version: that moves on to the next beta (0.24.0-beta.1) while the section
+  // still describes the released 0.23.
+  const template = await readFile(path.join(source, 'index.html'), 'utf8');
+  const shown = template.match(/NEW IN (\d+\.\d+)\{\{RELEASE_BADGE\}\}/)?.[1];
+  if (!shown) throw new Error('index.html: no "NEW IN X.Y{{RELEASE_BADGE}}" section label');
+  const changelog = await readFile(path.join(repository, 'CHANGELOG.md'), 'utf8');
+  const released = new RegExp(`^## ${shown.replace('.', '\\.')}\\.\\d+\\s*$`, 'm').test(changelog);
+  const beta = !released;
+  const page = template
     .replace('{{RELEASE_BADGE}}', beta ? ' <span class="new-tag">TEST VERSION</span>' : '')
     .replace('{{RELEASE_DOWNLOAD}}', beta
       ? 'Try it through <strong>Settings → Updates → Also offer test versions</strong>, or download it from the <a href="https://github.com/minimalhandle/SleekMeeter-beta/releases">test versions page</a>.'
