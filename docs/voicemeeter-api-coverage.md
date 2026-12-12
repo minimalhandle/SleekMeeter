@@ -75,7 +75,7 @@ The recorder (`recorder.*`) and VBAN streams (`vban.*`) are covered by the Recor
 | `VBVMR_AudioCallbackRegister` and the rest of the audio callback | Yes | Mic clean-up, VST3 plugins, listening EQ |
 | `VBVMR_GetMidiMessage` | No | Sleekmeeter reads MIDI controllers itself |
 | Macro Button functions | No | See `Button[i]` above |
-| `VBVMR_SetCustomButton` (Voicemeeter 3.1.2.9, Potato) | No | **Two buttons Sleekmeeter can place on Voicemeeter's own window.** For example "Open Sleekmeeter" for anyone who still opens Voicemeeter |
+| `VBVMR_SetCustomButton` (Voicemeeter 3.1.2.9, Potato) | Yes | The **Sleekmeeter** button (`vmbutton.rs`) uses button 0. Button 1 is still free. Labels fit about 11 characters |
 
 ## Not in the API at all
 
@@ -91,7 +91,7 @@ These need Voicemeeter's own window, or an API addition from VB-Audio. They come
 ## Order of work
 
 1. **Parametric EQ for outputs** (Banana and Potato), then for Potato's hardware inputs, with `EQ.AB` and `Save/LoadBUSEQ`. It's the main reason people still open Voicemeeter.
-2. **`VBVMR_SetCustomButton`:** an "Open Sleekmeeter" button on Potato's window. It's small.
+2. ~~**`VBVMR_SetCustomButton`:** an "Open Sleekmeeter" button on Potato's window.~~ Done.
 3. **`Command.Lock`** offered together with hiding the window.
 4. **Potato Pitch effect** and **Karaoke**, as easy streamer features.
 5. **Full compressor, gate and denoiser settings** in the Mic Chain on Potato.

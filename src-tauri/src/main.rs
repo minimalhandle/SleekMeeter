@@ -79,6 +79,7 @@ mod update;
 mod usage;
 mod vban;
 mod vm;
+mod vmbutton;
 mod voice;
 #[cfg_attr(not(windows), path = "vst_off.rs")]
 mod vst;
@@ -847,6 +848,14 @@ fn settings_set(app: AppHandle, value: Value) -> Result<Value, String> {
         }
     }
     problems.extend(apply_hotkeys(&app, &value["hotkeys"]));
+    let want_button = settings::flag_or(&value, "vmButton", true);
+    if want_button != settings::flag_or(&app.state::<Settings>().0.locked(), "vmButton", true)
+        && VM_CONNECTED.load(Ordering::Relaxed)
+    {
+        if let Some(api) = &app.state::<Vm>().api {
+            vmbutton::sync(api, VM_EDITION.load(Ordering::Relaxed), want_button);
+        }
+    }
     for p in &problems {
         log_warn!("Settings: {p}");
     }
@@ -1473,6 +1482,7 @@ fn spawn_poller(app: AppHandle, api: Arc<Api>) {
                             *app.state::<Vm>().hide_vm_until.locked() =
                                 Some(Instant::now() + Duration::from_secs(10));
                         }
+                        vmbutton::sync(&api, edition, settings::flag_or(&s, "vmButton", true));
                     }
                     VM_CONNECTED.store(true, Ordering::Relaxed);
                     let layout = Layout::for_edition(edition);
@@ -4213,6 +4223,7 @@ fn main() {
                 gpuload::spawn(handle.clone());
                 micfx::spawn(handle.clone());
                 devnotify::start();
+                vmbutton::start(&handle);
                 spawn_window_janitor(handle.clone());
                 winout::spawn(handle.clone());
                 usage::spawn(handle.clone());
@@ -4304,6 +4315,10 @@ fn main() {
             // Give Voicemeeter's audio insert back before logging out.
             micfx::shutdown(_handle, api.as_deref());
             if let Some(a) = &api {
+                // Voicemeeter keeps the button until it closes; take it away with us.
+                if VM_CONNECTED.load(Ordering::Relaxed) {
+                    vmbutton::sync(a, VM_EDITION.load(Ordering::Relaxed), false);
+                }
                 a.logout();
             }
             if _handle

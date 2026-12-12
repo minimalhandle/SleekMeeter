@@ -127,6 +127,8 @@ pub fn defaults() -> Value {
         "startInTray": false,
         "launchVoicemeeter": false,
         "hideVoicemeeter": false,
+        // The Sleekmeeter button on Voicemeeter Potato's own window (vmbutton.rs).
+        "vmButton": true,
         // The volume overlay at all: off hides levels, messages and warnings alike.
         "osdOn": true,
         "osdDiscord": false,

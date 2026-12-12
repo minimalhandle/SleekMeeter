@@ -116,6 +116,7 @@ SleekI18n.add("ja", "日本語", {
   "Start in the tray instead of opening the window": "ウィンドウを開かずにトレイで起動",
   "Start Voicemeeter if it isn't running": "Voicemeeter が起動していなければ起動",
   "Hide Voicemeeter's own window when it starts": "起動時に Voicemeeter のウィンドウを隠す",
+  "Put a Sleekmeeter button on Voicemeeter Potato's window that opens the mixer": "Voicemeeter Potato のウィンドウにミキサーを開く Sleekmeeter ボタンを表示",
   "Turn other audio down while you talk": "話している間はほかの音を下げる",
   "Rows (sliders across)": "行（横向きのスライダー）",
   "Columns (sliders up and down)": "列（縦向きのスライダー）",

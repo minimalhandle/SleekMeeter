@@ -116,6 +116,7 @@ SleekI18n.add("pt-BR", "Português (Brasil)", {
   "Start in the tray instead of opening the window": "Iniciar na bandeja sem abrir a janela",
   "Start Voicemeeter if it isn't running": "Iniciar o Voicemeeter se não estiver aberto",
   "Hide Voicemeeter's own window when it starts": "Ocultar a janela do Voicemeeter ao iniciar",
+  "Put a Sleekmeeter button on Voicemeeter Potato's window that opens the mixer": "Colocar na janela do Voicemeeter Potato um botão Sleekmeeter que abre o mixer",
   "Turn other audio down while you talk": "Abaixar os outros sons enquanto você fala",
   "Rows (sliders across)": "Linhas (controles na horizontal)",
   "Columns (sliders up and down)": "Colunas (controles na vertical)",

@@ -303,7 +303,7 @@ $("#panelChannelChoices").addEventListener("change", (e) => {
 });
 const CHECKS = {
   setStartWithWindows: "startWithWindows", setStartInTray: "startInTray",
-  setLaunchVoicemeeter: "launchVoicemeeter", setHideVoicemeeter: "hideVoicemeeter", setOsdOn: "osdOn", setOverlay: "overlay",
+  setLaunchVoicemeeter: "launchVoicemeeter", setHideVoicemeeter: "hideVoicemeeter", setVmButton: "vmButton", setOsdOn: "osdOn", setOverlay: "overlay",
   setCheckUpdates: "checkUpdates", setBetaUpdates: "betaUpdates", setAutoRestart: "autoRestart", setBtWarn: "btWarn", setKeepWindowsOutput: "keepWindowsOutput", setUsagePing: "usagePing", setPanelDocked: "panelDocked", setPanelIcons: "panelIcons", setPanelMeters: "panelMeters", setPanelMute: "panelMute", setExtraBuses: "showExtraBuses",
   setHideSoloMono: "hideSoloMono", setStreamerMode: "streamerMode", setLockArrangement: "lockArrangement",
   setRouteNames: "routeNames",
@@ -326,7 +326,7 @@ for (const [id, key] of Object.entries(CHECKS)) {
   });
 }
 function syncChecks() {
-  for (const [id, key] of Object.entries(CHECKS)) $("#" + id).checked = key === "osdOn" || key === "osdAppIcons" || key === "panelAppIcons" ? settings[key] !== false : !!settings[key];
+  for (const [id, key] of Object.entries(CHECKS)) $("#" + id).checked = key === "osdOn" || key === "osdAppIcons" || key === "panelAppIcons" || key === "vmButton" ? settings[key] !== false : !!settings[key];
   const tray = $("#setStartInTray");
   tray.disabled = !settings.startWithWindows;
   tray.closest(".check").classList.toggle("disabled", tray.disabled);

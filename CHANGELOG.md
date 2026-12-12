@@ -12,6 +12,7 @@ This test version makes translated text fit where it's shown, and leaves the nam
 - **Discord in your language:** Discord's status line in Settings, and the list of who's talking in the tray panel and on the volume overlay, were partly left in English. "Voice:", "Muted", "Deafened", "Talking:" and "You" are now translated.
 - **Hardware inputs** in Voicemeeter that have no name of their own now show as **Hardware input 1**, **Hardware input 2** and so on in your language.
 - **The setup guide can hide Voicemeeter's window:** its **How you use it** step now offers to hide Voicemeeter's own window, ticked by default. Voicemeeter keeps doing the audio in the background, Sleekmeeter is the only mixer you see, and **⋯ → Show Voicemeeter window** brings it back. The question only shows while the window isn't already hidden.
+- **A Sleekmeeter button in Voicemeeter:** on Voicemeeter Potato 3.1.2.9 or newer, Voicemeeter's own window gets a **Sleekmeeter** button under **Menu**. Click it to bring the mixer forward. It goes away when Sleekmeeter closes, and you can turn it off in **Settings → System & backup → Startup**.
 - **Left only and Right only output modes:** an output's mode in the channel drawer now also offers **Left only** and **Right only**, the two Voicemeeter modes that were missing.
 
 ## 0.24.0-beta.1

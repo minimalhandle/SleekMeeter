@@ -116,6 +116,7 @@ SleekI18n.add("de", "Deutsch", {
   "Start in the tray instead of opening the window": "Im Tray starten statt das Fenster zu öffnen",
   "Start Voicemeeter if it isn't running": "Voicemeeter starten, falls es nicht läuft",
   "Hide Voicemeeter's own window when it starts": "Voicemeeters eigenes Fenster beim Start ausblenden",
+  "Put a Sleekmeeter button on Voicemeeter Potato's window that opens the mixer": "Eine Sleekmeeter-Schaltfläche in Voicemeeter Potatos Fenster zeigen, die den Mixer öffnet",
   "Turn other audio down while you talk": "Andere Audioquellen absenken, während du sprichst",
   "Rows (sliders across)": "Zeilen (Regler quer)",
   "Columns (sliders up and down)": "Spalten (Regler senkrecht)",

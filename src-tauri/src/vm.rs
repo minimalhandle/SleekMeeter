@@ -23,6 +23,9 @@ type FnSetFloat = unsafe extern "system" fn(*const c_char, f32) -> i32;
 type FnSetStringW = unsafe extern "system" fn(*const c_char, *const u16) -> i32;
 type FnDevDescW = unsafe extern "system" fn(i32, *mut i32, *mut u16, *mut u16) -> i32;
 type FnScript = unsafe extern "system" fn(*const c_char) -> i32;
+/// VBVMR_SetCustomButton(index, type, state, label, hwnd, command id), Voicemeeter 3.1.2.9.
+type FnCustomButton =
+    unsafe extern "system" fn(i32, i32, i32, *const u16, *mut std::ffi::c_void, i32) -> i32;
 /// Called by Voicemeeter on its audio thread: (user, command, data, unused).
 pub type AudioCallback =
     unsafe extern "system" fn(*mut std::ffi::c_void, i32, *mut std::ffi::c_void, i32) -> i32;
@@ -80,6 +83,8 @@ pub struct Api {
     out_dev_count: FnVoid,
     out_dev_desc: FnDevDescW,
     cb: Option<CbFns>,
+    /// Buttons on Potato's own window. Missing before Voicemeeter 3.1.2.9.
+    custom_button: Option<FnCustomButton>,
     /// Potato inputs whose gain layers differ (see layers.rs).
     layer_state: std::sync::Mutex<
         std::collections::HashMap<usize, (crate::layers::Strip, std::time::Instant)>,
@@ -257,8 +262,13 @@ impl Api {
                 }),
                 _ => None,
             };
+            let custom_button = lib
+                .get::<FnCustomButton>(b"VBVMR_SetCustomButton\0")
+                .ok()
+                .map(|f| *f);
             Ok(Api {
                 cb,
+                custom_button,
                 in_dev_count,
                 in_dev_desc,
                 out_dev_count,
@@ -306,6 +316,22 @@ impl Api {
             }
             _ => Err(None),
         }
+    }
+    /// Show one of the two custom buttons on Voicemeeter Potato's window (`index` 0 or 1).
+    /// `kind` -1 removes it, 1 is a push button. A click posts WM_COMMAND with `id` to `hwnd`.
+    /// None: this Voicemeeter is older than 3.1.2.9 and has no custom buttons.
+    pub fn set_custom_button(
+        &self,
+        index: i32,
+        kind: i32,
+        label: &str,
+        hwnd: *mut std::ffi::c_void,
+        id: i32,
+    ) -> Option<Result<(), String>> {
+        let f = self.custom_button?;
+        let label = wide(label);
+        let r = unsafe { f(index, kind, 0, label.as_ptr(), hwnd, id) };
+        Some(if r == 0 { Ok(()) } else { Err(err_text(r)) })
     }
     pub fn has_audio_callback(&self) -> bool {
         self.cb.is_some()
