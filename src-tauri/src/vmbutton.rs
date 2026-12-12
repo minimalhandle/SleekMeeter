@@ -2,7 +2,7 @@
 //!
 //! Voicemeeter 3.1.2.9 lets an API app put two buttons above Potato's FX buttons
 //! (VBVMR_SetCustomButton). A click posts WM_COMMAND to a window we name, so this keeps a
-//! hidden message-only window on its own thread to receive it and bring the mixer forward.
+//! hidden window on its own thread to receive it and bring the mixer forward.
 //! Voicemeeter forgets the button when it closes, so it's set again on every connect.
 
 use crate::vm::Api;
@@ -78,8 +78,8 @@ fn clicked() {
 fn window_thread() {
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DispatchMessageW, GetMessageW, RegisterClassW, HWND_MESSAGE, MSG,
-        WNDCLASSW,
+        CreateWindowExW, DispatchMessageW, GetMessageW, RegisterClassW, MSG, WM_COMMAND, WNDCLASSW,
+        WS_EX_TOOLWINDOW, WS_POPUP,
     };
     let class: Vec<u16> = "SleekmeeterVmButton\0".encode_utf16().collect();
     unsafe {
@@ -89,16 +89,18 @@ fn window_thread() {
         wc.hInstance = instance;
         wc.lpszClassName = class.as_ptr();
         RegisterClassW(&wc);
+        // A plain top-level window that is never shown, rather than a message-only window
+        // (HWND_MESSAGE), in case Voicemeeter checks the handle like a normal window.
         let hwnd = CreateWindowExW(
-            0,
+            WS_EX_TOOLWINDOW,
             class.as_ptr(),
             class.as_ptr(),
+            WS_POPUP,
             0,
             0,
             0,
             0,
-            0,
-            HWND_MESSAGE,
+            std::ptr::null_mut(),
             std::ptr::null_mut(),
             instance,
             std::ptr::null(),
@@ -110,6 +112,15 @@ fn window_thread() {
         HWND.store(hwnd as isize, Ordering::Relaxed);
         let mut msg: MSG = std::mem::zeroed();
         while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
+            // Potato 3.1.3.3 posts each click to the window (lParam 1, once per click), so
+            // wndproc gets it. The API doc says "in the thread associated with" the window,
+            // so a click posted to the thread instead, which has no window, is caught here.
+            if msg.hwnd.is_null() && msg.message == WM_COMMAND {
+                if (msg.wParam & 0xFFFF) as i32 == COMMAND_ID {
+                    clicked();
+                }
+                continue;
+            }
             DispatchMessageW(&msg);
         }
     }
