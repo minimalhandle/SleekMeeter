@@ -1,7 +1,7 @@
 # Changelog
 
 ## 0.24.0-beta.2
-This test version makes translated text fit where it's shown, and leaves the names you typed as you typed them, in every language.
+This test version adds a Driver check for VB-Audio's drivers, a Sleekmeeter button on Voicemeeter Potato's window and an option to lock Voicemeeter's window. It also makes translated text fit where it's shown, and leaves the names you typed as you typed them, in every language.
 
 - **Translated labels fit:** in **Settings → Tools**, a long translated label that wraps onto two lines, as many do in French, now makes its button taller instead of spilling out of it. The column is also a little wider, so most labels stay on one line. The same check across the mixer, every Settings page and every tool, in each language and at the smallest window size, found and fixed more:
   - Channel names that are too long now shrink to fit in every language. Before, a translated name such as "Área de trabalho" was cut short with "…".
