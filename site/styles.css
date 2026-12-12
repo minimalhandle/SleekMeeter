@@ -187,6 +187,7 @@ section[id]{scroll-margin-top:24px}
 .install-options>div{border-top:1px solid #77362460;padding:13px 0 0;display:grid;gap:3px;align-content:start}
 .install-options strong{font-weight:650}
 .install-options p{font-size:.86rem;color:#452418}
+.download-faq{margin-top:30px}
 .site-footer{padding:30px 0 28px}
 .footer-main{display:flex;justify-content:space-between;align-items:center;gap:20px}
 .site-footer nav a{display:inline-flex;align-items:center;gap:5px}

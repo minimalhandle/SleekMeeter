@@ -501,7 +501,7 @@ You can also skip a version or turn the check off in Settings. Versions before 0
 
 ### Startup
 
-In Settings you can start Sleekmeeter with Windows (optionally straight to the tray), start Voicemeeter automatically, and hide Voicemeeter's own window when it starts. **⋯ → Show Voicemeeter window** always brings it back.
+In Settings you can start Sleekmeeter with Windows (optionally straight to the tray), start Voicemeeter automatically, and hide Voicemeeter's own window when it starts. The **Setup guide** offers to hide it too, so Sleekmeeter is the only mixer you see while Voicemeeter keeps doing the audio in the background. **⋯ → Show Voicemeeter window** always brings it back.
 
 **⋯ → Focused mixer** (or **Settings → Appearance & layout → Mixer layout**) puts faders, meters, Mute, and active sends up front. **All routes** on an input opens its full A/B grid, including A4 and A5 on Potato. The strip’s **Routing** tab also has the full grid. Turn Focused mixer off to restore your previous layout. **Settings → Appearance & layout → Channel buttons** controls whether inactive Solo, Mono and EQ buttons appear in the full mixer, and on Potato **Extra outputs** adds the A4 and A5 buttons to each input.
 

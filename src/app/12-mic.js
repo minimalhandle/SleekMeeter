@@ -808,6 +808,8 @@ const headphoneBus = () => chans.find((c) => c.kind === "bus" && isHw(c));
 const streamChoices = () => virtBuses().slice(1);
 // The names Windows gives Voicemeeter's virtual inputs, in strip order.
 const VIRT_INPUT_NAMES = ["Voicemeeter Input", "Voicemeeter AUX Input", "Voicemeeter VAIO3 Input"];
+// Only asked while Voicemeeter's window still shows at start; Settings → Startup turns it back off.
+const hideVmAsked = () => !settings.hideVoicemeeter;
 const virtInputName = (ch) => VIRT_INPUT_NAMES[strips().filter((c) => !isHw(c)).indexOf(ch)] || displayName(ch);
 
 // What each strip should send to, per scenario. A = headphones/speakers, B = virtual outputs.
@@ -861,6 +863,7 @@ function setupChanges() {
   }
   if (kind === "stream" && stream) out.push(["Stream output", `${stream}, for the go-live check, Music off stream and Instant replay`]);
   if (setup.winWrong && $("#setupWin").checked) out.push(["Windows sound", "plays through Voicemeeter"]);
+  if (hideVmAsked() && $("#setupHideVm").checked) out.push(["Voicemeeter's window", "hidden now and every time it starts"]);
   return out;
 }
 function paintSetupStart() {
@@ -886,6 +889,7 @@ function paintSetupStep() {
     $("#setupDiscordRow").hidden = !stream;
     $("#setupStreamRow").hidden = !stream || !streamChoices().length;
     $("#setupWinRow").hidden = !setup.winWrong;
+    $("#setupHideVmRow").hidden = $("#setupHideVmHint").hidden = !hideVmAsked();
   }
   if (s === SETUP_LAST) {
     $("#setupReview").hidden = setup.applied;
@@ -943,6 +947,7 @@ async function prepareSetup() {
   const saved = layout.buses[+((/^Bus\[(\d+)\]$/.exec(settings.streamBus || "") || [])[1] ?? -1)];
   st.value = saved && streamChoices().includes(saved) ? saved.param : (streamChoices()[0] || {}).param || "";
   $("#setupWin").checked = true;
+  $("#setupHideVm").checked = true;
 }
 async function applySetup() {
   const next = $("#setupNext");
@@ -963,6 +968,12 @@ async function applySetup() {
   settings.setupGuide = "done";
   saveSettings();
   if (setup.winWrong && $("#setupWin").checked) await fixAudio();
+  if (hideVmAsked() && $("#setupHideVm").checked) {
+    settings.hideVoicemeeter = true;
+    saveSettings();
+    syncChecks();
+    engine.hideWindow().catch(() => {});
+  }
   // What to change in the other apps.
   const todo = $("#setupTodo");
   todo.textContent = "";

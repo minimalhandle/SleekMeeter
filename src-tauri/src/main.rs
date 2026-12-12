@@ -623,6 +623,12 @@ fn vm_devices(vm: State<'_, Vm>) -> Result<Value, String> {
     Ok(api(&vm)?.devices())
 }
 
+/// Hide Voicemeeter's own window now (the setup guide also turns on hiding it at every start).
+#[tauri::command]
+fn vm_hide_window() -> bool {
+    win::hide_voicemeeter()
+}
+
 #[tauri::command]
 fn vm_show_window(vm: State<'_, Vm>) -> Result<(), String> {
     *vm.hide_vm_until.locked() = None;
@@ -3946,6 +3952,7 @@ fn main() {
             vm_launch,
             vm_devices,
             vm_show_window,
+            vm_hide_window,
             scene_list,
             scene_save,
             scene_load,

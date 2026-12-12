@@ -4,6 +4,7 @@
  *   getFloats(names) -> [number|null]   read mic-chain parameters (null = this edition has none)
  *   setFloat(name, value) / setString(name, value)   Voicemeeter parameters, e.g. "Strip[0].Gain"
  *   launch() / showWindow()    start Voicemeeter / bring its own window back
+ *   hideWindow()               hide Voicemeeter's own window now
  *   devices()                  {inputs:[{type,name}], outputs:[...]}
  *   listScenes() / saveScene(n) / loadScene(n) / deleteScene(n)
  *   getSettings() / saveSettings(s) -> {problems:[...]}
@@ -90,6 +91,7 @@
     ["normal", "Normal"], ["Amix", "Mix down A"], ["Bmix", "Mix down B"], ["Repeat", "Repeat"],
     ["Composite", "Composite"], ["TVMix", "TV mix"], ["UpMix21", "Up mix 2.1"], ["UpMix41", "Up mix 4.1"],
     ["UpMix61", "Up mix 6.1"], ["CenterOnly", "Center only"], ["LFEOnly", "LFE only"], ["RearOnly", "Rear only"],
+    ["LeftOnly", "Left only"], ["RightOnly", "Right only"],
   ];
   const DEFAULT_SETTINGS = {
     appearance: {},
@@ -165,6 +167,7 @@
     onMicTuneEnded(cb) { return this.listen("mic-tune-ended", (e) => cb(e.payload)); }
     launch() { return this.invoke("vm_launch"); }
     showWindow() { return this.invoke("vm_show_window"); }
+    hideWindow() { return this.invoke("vm_hide_window"); }
     devices() { return this.invoke("vm_devices"); }
     listScenes() { return this.invoke("scene_list"); }
     saveScene(name, scope = null) { return this.invoke("scene_save", { name, scope }); }
@@ -558,6 +561,7 @@
       return Promise.resolve();
     }
     showWindow() { return Promise.resolve(); }
+    hideWindow() { return Promise.resolve(true); }
     devices() {
       return Promise.resolve({
         inputs: [

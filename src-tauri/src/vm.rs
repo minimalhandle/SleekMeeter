@@ -57,6 +57,8 @@ pub const BUS_MODES: &[&str] = &[
     "CenterOnly",
     "LFEOnly",
     "RearOnly",
+    "LeftOnly",
+    "RightOnly",
 ];
 
 pub struct Api {
