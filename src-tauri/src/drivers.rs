@@ -304,8 +304,10 @@ fn bundled_versions(drivers: &[Driver]) -> HashMap<String, String> {
         };
         let text = if bytes.starts_with(&[0xFF, 0xFE]) {
             let wide: Vec<u16> = bytes[2..]
-                .chunks_exact(2)
-                .map(|c| u16::from_le_bytes([c[0], c[1]]))
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|c| u16::from_le_bytes(*c))
                 .collect();
             String::from_utf16_lossy(&wide)
         } else {
@@ -321,7 +323,7 @@ fn bundled_versions(drivers: &[Driver]) -> HashMap<String, String> {
                 // Older Windows versions get older files: the newest one is what an update installs.
                 let newer = out
                     .get(&key)
-                    .map_or(true, |v| compare_versions(&version, v) == Ordering::Greater);
+                    .is_none_or(|v| compare_versions(&version, v) == Ordering::Greater);
                 if newer {
                     out.insert(key, version.clone());
                 }
