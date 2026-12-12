@@ -339,6 +339,7 @@ pub fn open_page(page: &str) -> Result<(), String> {
         "power" => ("control", "powercfg.cpl"),
         "bluetooth" => ("explorer", "ms-settings:bluetooth"),
         "network" => ("explorer", "ms-settings:network-status"),
+        "devices" => ("control", "hdwwiz.cpl"),
         _ => return Err("Unknown page".into()),
     };
     std::process::Command::new(exe)

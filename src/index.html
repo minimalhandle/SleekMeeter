@@ -114,6 +114,7 @@
         <hr role="separator">
         <div class="menu-label" role="presentation">Audio troubleshooting</div>
         <button role="menuitem" type="button" data-action="crackle">Crackle doctor…</button>
+        <button role="menuitem" type="button" data-action="drivers">Driver check…</button>
         <button role="menuitem" type="button" data-action="events">Audio Event History…</button>
         <button role="menuitem" type="button" data-action="history">Level history</button>
         <button role="menuitem" type="button" data-action="spectrum">Spectrum analyzer…</button>
@@ -536,6 +537,19 @@
       <p class="hint" id="crackleCompareStatus" role="status"></p>
       <ul id="crackleChanges"></ul>
     </details>
+  </dialog>
+
+  <dialog class="dlg health-dlg" id="driversDlg" aria-labelledby="driversTitle">
+    <form method="dialog" class="dlg-head">
+      <h2 id="driversTitle">Driver check</h2>
+      <button class="btn icon" value="close" aria-label="Close">
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </form>
+    <p class="hint">VB-Audio's drivers on this PC: Voicemeeter's own and any VB-Cables. Voicemeeter needs its driver so apps can send sound to it.</p>
+    <ul class="health-list" id="driversList"></ul>
+    <div class="btn-row"><button class="btn" id="driversAgain" type="button">Check again</button><button class="btn" id="driversCopy" type="button">Copy report</button></div>
+    <p class="hint">Voicemeeter's drivers are compared with the ones its installer carries. VB-Cables come with their own installers, so only their version is shown: vb-audio.com has the newest.</p>
   </dialog>
 
   <dialog class="dlg mic-dlg" id="coachDlg" aria-labelledby="coachTitle">
@@ -1641,6 +1655,7 @@
         <div class="tool-list">
           <div class="tool-row"><button class="btn" type="button" data-tool="health">Check my setup</button><span class="hint">Looks over your setup and explains anything that needs fixing.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="crackle">Crackle doctor…</button><span class="hint">Finds the cause of crackles, pops and dropouts.</span></div>
+          <div class="tool-row"><button class="btn" type="button" data-tool="drivers">Driver check…</button><span class="hint">Whether Voicemeeter's and VB-Audio's drivers are installed, up to date and working.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="events">Audio Event History…</button><span class="hint">What changed and when, including "My sound just cut out".</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="spectrum">Spectrum analyzer…</button><span class="hint">Which frequencies make up a sound: hum, rumble, boom and harsh S sounds.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="history">Level history</button><span class="hint">Your levels over time, to spot clipping or a quiet mic.</span></div>

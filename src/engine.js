@@ -39,7 +39,8 @@
  *   onThemeAuto(cb)   an app rule wants a theme ({theme}, "" = back to the chosen one)
  *   healthCheck() -> [{state: ok|warn|bad, label, detail, action?}]   "Check my setup"
  *   crackleCheck() -> same shape as healthCheck (action "set" adds {button, param, value}; action "page" adds {button, page})   crackle doctor
- *   openWindowsPage(page)   page: playback | recording | power | bluetooth | network
+ *   driverCheck() -> same shape as crackleCheck, plus {ours} (Voicemeeter's own driver) and action "downloadVoicemeeter"   Driver check
+ *   openWindowsPage(page)   page: playback | recording | power | bluetooth | network | devices
  *   btStatus() -> {users: [{device, app}]} / onBtCallMode(cb) cb(same): Bluetooth headsets an app switched to call quality
  *   coachStart(target) / coachStop() / coachStatus() -> {running, target, secs, speechSecs, enough, level, noise, message, tips: [{id, title, detail, fix}]}   Mic coach
  *   goLiveCheck() -> same shape (action "set" adds {button, param, value}) / onGoLive(cb) cb({items}) when OBS went live and something's wrong
@@ -259,6 +260,7 @@
     onThemeAuto(cb) { return this.listen("theme-auto", (e) => cb(e.payload)); }
     healthCheck() { return this.invoke("health_check"); }
     crackleCheck() { return this.invoke("crackle_check"); }
+    driverCheck() { return this.invoke("driver_check"); }
     openWindowsPage(page) { return this.invoke("open_windows_page", { page }); }
     btStatus() { return this.invoke("bt_status"); }
     onBtCallMode(cb) { return this.listen("bt-callmode", (e) => cb(e.payload)); }
@@ -968,6 +970,7 @@
         out.state === "wrong" ? { state: "bad", label: "Windows sound output", detail: `Windows sends sound to ${out.output}, not Voicemeeter, so apps skip the mixer and its channels stay quiet. This often happens after plugging devices in.`, action: "fixAudio" }
           : { state: "ok", label: "Windows sound output", detail: `Windows sends sound to ${out.output}.` },
         { state: "ok", label: "Voicemeeter", detail: "Running and connected." },
+        { state: "bad", label: "VB-Audio drivers", detail: "1 VB-Audio driver needs attention. The Driver check explains.", action: "drivers" },
         { state: "warn", label: "Audio devices", detail: "Windows doesn't list: Headphones (Arctis Nova Pro Wireless). Plug it in or switch it on; Sleekmeeter restarts the audio engine when it returns." },
         { state: "warn", label: "Crackles and dropouts", detail: "2 things that can cause crackles or dropouts. The crackle doctor explains and fixes them.", action: "crackle" },
         { state: "ok", label: "Shortcuts", detail: "4 shortcuts working." },
@@ -1033,6 +1036,13 @@
         { state: "warn", label: "Audio buffer", detail: "Voicemeeter's WDM buffer is 128 samples (2.7 ms). That's quick, but the PC has to keep up every few milliseconds, and when it can't you hear a crackle. 512 samples adds about 8 ms of delay and is much safer. Voicemeeter restarts its audio when this changes.", action: "set", button: "Use 512 samples", param: "Option.buffer.wdm", value: 512 },
         { state: "ok", label: "Power plan", detail: "Windows isn't on Power saver." },
       ]), 400));
+    }
+    driverCheck() {
+      return new Promise((r) => setTimeout(() => r([
+        { state: "ok", label: "VB-Audio Voicemeeter VAIO", detail: "Version 3.5.2.0, from 2026-11-06. Working. Its sound devices in Windows: 8 playback, 8 recording.", ours: true },
+        { state: "ok", label: "VB-Audio Virtual Cable A", detail: "Version 3.3.1.9, from 2025-02-25. Working. Its sound devices in Windows: 2 playback, 1 recording.", ours: false },
+        { state: "bad", label: "VB-Audio Cable C", detail: "Version 2.1.5.0, from 2019-07-08. It's turned off in Device Manager, so its sound devices are gone. Turn it back on under Sound, video and game controllers.", action: "page", page: "devices", button: "Open Device Manager", ours: false },
+      ]), 300));
     }
     openWindowsPage() { return Promise.reject(new Error("Windows settings open in the Sleekmeeter app, not the browser preview")); }
     btStatus() { return Promise.resolve({ users: [] }); }

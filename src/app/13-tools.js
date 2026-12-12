@@ -55,6 +55,11 @@ async function runHealth() {
       open.addEventListener("click", () => { healthDlg.close(); openCrackle(); });
       body.appendChild(open);
     }
+    if (it.action === "drivers") {
+      const open = Object.assign(document.createElement("button"), { className: "btn", type: "button", textContent: "Open the Driver check" });
+      open.addEventListener("click", () => { healthDlg.close(); openDrivers(); });
+      body.appendChild(open);
+    }
     if (it.action === "micfx") {
       const open = Object.assign(document.createElement("button"), { className: "btn", type: "button", textContent: "Open mic settings" });
       open.addEventListener("click", () => { healthDlg.close(); openSettings("microphone"); });
@@ -371,6 +376,45 @@ function openCrackle() { if (!crackleDlg.open) crackleDlg.showModal(); runCrackl
 $("#crackleAgain").addEventListener("click", runCrackle);
 crackleDlg.addEventListener("click", (e) => { if (e.target === crackleDlg) crackleDlg.close(); });
 
+/* ---------- Driver check ---------- */
+const driversDlg = $("#driversDlg");
+let driverItems = [];
+async function runDrivers() {
+  const list = $("#driversList");
+  list.replaceChildren(Object.assign(document.createElement("li"), { className: "busy", textContent: "Checking…" }));
+  try { driverItems = await engine.driverCheck(); } catch (e) { driverItems = [{ state: "bad", label: "Driver check", detail: String(e && e.message ? e.message : e) }]; }
+  list.textContent = "";
+  for (const it of driverItems) {
+    const li = document.createElement("li");
+    li.dataset.state = it.state;
+    const mark = Object.assign(document.createElement("span"), { className: "mark", textContent: it.state === "ok" ? "✓" : it.state === "warn" ? "!" : "×" });
+    const body = document.createElement("div");
+    body.append(Object.assign(document.createElement("b"), { textContent: it.label }), Object.assign(document.createElement("span"), { className: "detail", textContent: it.detail }));
+    if (it.action === "page" && it.page) {
+      const btn = Object.assign(document.createElement("button"), { className: "btn", type: "button", textContent: it.button || "Open" });
+      btn.addEventListener("click", () => engine.openWindowsPage(it.page).catch(fail));
+      body.appendChild(btn);
+    }
+    if (it.action === "downloadVoicemeeter") {
+      const link = Object.assign(document.createElement("a"), { href: "https://vb-audio.com/Voicemeeter/", target: "_blank", rel: "noopener noreferrer", textContent: "vb-audio.com" });
+      body.appendChild(link);
+    }
+    li.append(mark, body);
+    list.appendChild(li);
+  }
+}
+// Plain text for a support thread: what Windows reports for each driver.
+function driverReport(items) {
+  const mark = { ok: "OK", warn: "Check", bad: "Problem" };
+  return ["Sleekmeeter Driver check", ...items.map((it) => `[${mark[it.state] || it.state}] ${it.label}: ${it.detail}`)].join("\n");
+}
+function openDrivers() { if (!driversDlg.open) driversDlg.showModal(); runDrivers(); }
+$("#driversAgain").addEventListener("click", runDrivers);
+$("#driversCopy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(driverReport(driverItems)); toast("Driver report copied"); } catch (e) { fail(e); }
+});
+driversDlg.addEventListener("click", (e) => { if (e.target === driversDlg) driversDlg.close(); });
+
 /* ---------- Bluetooth headset in call mode ---------- */
 let btUsers = [];
 if (!SIDE) engine.onBtCallMode((s) => {
@@ -648,6 +692,7 @@ function quickActions() {
   const actions = [
     ["Check my setup", "Tools", "health diagnostics fix audio", openHealth],
     ["Crackle doctor", "Tools", "crackles pops dropouts stutter glitch sample rate buffer bluetooth power", openCrackle],
+    ["Driver check", "Tools", "drivers vb-audio vb-cable vaio installation version device manager reinstall", openDrivers],
     ["Mic coach", "Tools", "microphone pops plosives sibilance esses boomy distance clipping noise", () => openCoach()],
     ["Audio Event History", "Tools", "timeline log fallback device plugin quarantine", openAudioEvents],
     ["OBS audio tracks", "Tools", "stream vod recording duplicate desktop capture", openObsAudio],
@@ -700,7 +745,7 @@ const settingsTools = {
   fallbacks: () => openOutputFallback(), scenes: () => $("#scenesBtn").click(), balance: () => openBalance(),
   pairmix: () => openPairMix(), monitor: () => openMonitor(),
   setup: () => openSetup(), templates: () => openTemplates(), vban: () => openVban(), options: () => openOptions(),
-  health: () => openHealth(), crackle: () => openCrackle(), events: () => openAudioEvents(), spectrum: () => openSpectrum(),
+  health: () => openHealth(), crackle: () => openCrackle(), drivers: () => openDrivers(), events: () => openAudioEvents(), spectrum: () => openSpectrum(),
   history: () => openHistory(), guided: () => openGuidedTest(), obs: () => openObsAudio(), perf: () => openPerf(),
 };
 // Tools that need Voicemeeter running, or Potato, are left out until they'd work.

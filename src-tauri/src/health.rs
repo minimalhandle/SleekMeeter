@@ -199,6 +199,9 @@ pub fn run(app: &AppHandle) -> Vec<Value> {
         ));
     }
 
+    // VB-Audio's drivers: installed, running, and as new as the ones Voicemeeter carries.
+    out.push(crate::drivers::summary(&crate::drivers::run()));
+
     // Devices Voicemeeter uses that Windows doesn't see
     let assigned = devwatch::assigned_devices(app);
     if assigned.is_empty() {

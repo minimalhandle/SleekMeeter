@@ -112,3 +112,8 @@ Save the Sleekmeeter Stream Deck + profile
 before {1} {2} restoring a backup
 Replay {1}
 Replay {1}.wav
+
+# The Driver check's copied report stays in English, for support threads
+Driver
+OK
+Problem

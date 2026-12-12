@@ -33,6 +33,7 @@ mod coach;
 mod crackle;
 mod devnotify;
 mod devwatch;
+mod drivers;
 mod discord;
 mod echo;
 mod endpoints;
@@ -276,6 +277,14 @@ async fn audio_report_formats(app: AppHandle) -> Result<Value, String> {
 #[tauri::command]
 fn open_windows_page(page: String) -> Result<(), String> {
     crackle::open_page(&page)
+}
+
+/// Driver check: VB-Audio's drivers on this PC, their versions and whether Windows runs them.
+#[tauri::command]
+async fn driver_check() -> Result<Vec<Value>, String> {
+    tauri::async_runtime::spawn_blocking(drivers::run)
+        .await
+        .map_err(|e| e.to_string())
 }
 
 /// Who has a Bluetooth headset in call mode: { users: [{ device, app }] }.
@@ -4055,6 +4064,7 @@ fn main() {
             crackle_check,
             audio_report_formats,
             open_windows_page,
+            driver_check,
             bt_status,
             coach_start,
             coach_stop,

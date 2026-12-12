@@ -70,6 +70,7 @@ function menuAction(a) {
   if (a === "chain") openChain();
   if (a === "coach") openCoach();
   if (a === "crackle") openCrackle();
+  if (a === "drivers") openDrivers();
   if (a === "history") openHistory();
   if (a === "subs") {
     // One click: if any device line is showing, hide them all; otherwise show them all.

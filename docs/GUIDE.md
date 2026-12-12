@@ -16,6 +16,7 @@ Everything Sleekmeeter does and where to find it. For a quick overview, see the 
   - [Devices that come back](#devices-that-come-back)
   - [Fix my audio](#fix-my-audio)
   - [Crackle doctor](#crackle-doctor)
+  - [Driver check](#driver-check)
   - [Bluetooth headset warning](#bluetooth-headset-warning)
   - [Privacy and the user count](#privacy-and-the-user-count)
   - [Output profiles](#output-profiles)
@@ -117,7 +118,7 @@ Open **Settings** with the gear button. Type in **Search settings…** to search
 | | Backups | **Save a backup…**, **Restore from a backup…**, **Export/Import complete setup…**, Voicemeeter backups |
 | | Performance | **Performance…**: Sleekmeeter's own CPU and memory, and anything that ran late |
 | | About | Version, **Check my setup**, **Open log file** |
-| **Tools** | Microphone tools, Mixing and routing, Set up and network, Troubleshooting | Every tool, what it does and a button to open it: Mic Chain, Mic coach, Hear yourself, Apps, Audio Flow, Output profiles, Device fallbacks, Scenes, Game / Chat, Personal / Stream mix, Listen to a mix, Setup guide, Setup templates, VBAN, Voicemeeter options, Check my setup, Crackle doctor, Audio Event History, Spectrum analyzer, Level history, Guided audio test, OBS audio tracks, Performance, Restart audio engine |
+| **Tools** | Microphone tools, Mixing and routing, Set up and network, Troubleshooting | Every tool, what it does and a button to open it: Mic Chain, Mic coach, Hear yourself, Apps, Audio Flow, Output profiles, Device fallbacks, Scenes, Game / Chat, Personal / Stream mix, Listen to a mix, Setup guide, Setup templates, VBAN, Voicemeeter options, Check my setup, Crackle doctor, Driver check, Audio Event History, Spectrum analyzer, Level history, Guided audio test, OBS audio tracks, Performance, Restart audio engine |
 
 Each channel has its own settings: click its icon.
 
@@ -135,7 +136,7 @@ The header and **⋯** menu hold the tools you open rather than set:
 | Header | **Apps** (Volumes, Saved assignments, Audio Flow), **Mix** (Potato), **Outputs** (output profiles and fallbacks), **Scenes** (and **Switch automatically** rules), Undo, **Clear all solos** (only while an input is soloed), **Stream** menu, Keep on top, Mini mode |
 | **⋯ → Microphone & mix** | Mic Chain, Mic coach, Hear yourself, Game / Chat balance |
 | **⋯ → Set up** | Setup guide, Setup templates, VBAN network audio |
-| **⋯ → Audio troubleshooting** | Crackle doctor, Audio Event History, Level history (its on/off switch is at the top of its window), Spectrum analyzer, Restart audio engine |
+| **⋯ → Audio troubleshooting** | Crackle doctor, Driver check, Audio Event History, Level history (its on/off switch is at the top of its window), Spectrum analyzer, Restart audio engine |
 | **⋯ → Mixer layout** | Show or hide all device names, Focused mixer, Reset channel order (also in Settings → Mixer layout) |
 | **⋯ → Voicemeeter** | Show Voicemeeter's window, Voicemeeter options |
 
@@ -250,6 +251,18 @@ Nothing changes until you press a button. **Check my setup** shows the crackle d
 If the sound is distorted right now, **Capture report and restart** copies your active routes, device formats, buffer settings, and recent events before restarting Voicemeeter. The report stays in Crackle Doctor if the clipboard is unavailable. Manual restarts appear in **Audio Event History**.
 
 In **Compare with healthy audio**, save a baseline while the same apps are playing normally. When the sound changes, compare current audio or capture before restarting. The baseline stays on this PC and can be cleared from the same panel.
+
+### Driver check
+
+Voicemeeter needs its own driver so apps can send sound to it, and VB-Cables add drivers of their own. **⋯ → Driver check…** lists every VB-Audio driver on your PC, the same ones VB-Audio's Devices Checker looks at, in plain words:
+
+- **Version and date** of each driver, as Windows reports them.
+- **Working or not:** a driver turned off in Device Manager (with an **Open Device Manager** button), one Windows reports a problem with, or one that's installed but not running until Windows restarts.
+- **Its sound devices:** how many playback and recording devices each driver gives Windows. A working driver with none usually means they were turned off in Windows' Sound settings.
+- **Out of date:** Voicemeeter's drivers are compared with the ones its installer put in its folder. If Windows runs an older one, run Voicemeeter's installer again and restart Windows. VB-Cables come with their own installers, so only their version is shown; vb-audio.com has the newest.
+- **Missing:** no VB-Audio driver at all, or Voicemeeter's own driver missing while a cable is installed.
+
+**Copy report** copies the list as plain English text, ready to paste into a support thread. Sleekmeeter only reads what Windows reports and never installs or changes a driver. **Check my setup** shows the verdict on a **VB-Audio drivers** line, with a button that opens the Driver check.
 
 ### Bluetooth headset warning
 
