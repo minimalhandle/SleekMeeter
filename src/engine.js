@@ -101,7 +101,7 @@
       { keys: "Ctrl+Alt+Down", action: "voldown", target: "Bus[0]" },
       { keys: "Ctrl+Alt+S", action: "window", target: "" },
     ],
-    startWithWindows: false, startInTray: false, launchVoicemeeter: false, hideVoicemeeter: false, vmButton: true,
+    startWithWindows: false, startInTray: false, launchVoicemeeter: false, hideVoicemeeter: false, lockVoicemeeter: false, vmButton: true,
     osdOn: true, osdDiscord: false, overlay: true, alwaysOnTop: false, mini: false, hideSoloMono: true, streamerMode: true, lockArrangement: false,
     sceneRules: [], checkUpdates: false, betaUpdates: false, skippedVersion: "", streamDeckOffered: "", usagePing: null, oled: false,
     fades: { on: true, muteMs: 250, sceneMs: 1200 },

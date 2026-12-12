@@ -501,7 +501,7 @@ You can also skip a version or turn the check off in Settings. Versions before 0
 
 ### Startup
 
-In Settings you can start Sleekmeeter with Windows (optionally straight to the tray), start Voicemeeter automatically, and hide Voicemeeter's own window when it starts. The **Setup guide** offers to hide it too, so Sleekmeeter is the only mixer you see while Voicemeeter keeps doing the audio in the background. **⋯ → Show Voicemeeter window** always brings it back.
+In Settings you can start Sleekmeeter with Windows (optionally straight to the tray), start Voicemeeter automatically, and hide Voicemeeter's own window when it starts. The **Setup guide** offers to hide it too, so Sleekmeeter is the only mixer you see while Voicemeeter keeps doing the audio in the background. **⋯ → Show Voicemeeter window** always brings it back. To keep Voicemeeter's window but stop anything being changed there by accident, tick **Lock Voicemeeter's own window while Sleekmeeter runs**. Sleekmeeter unlocks it again when it quits.
 
 On Voicemeeter Potato 3.1.2.9 or newer, Sleekmeeter puts a **Sleekmeeter** button on Voicemeeter's own window, under **Menu**. Click it to bring the mixer forward. Turn it off in **Settings → System & backup → Startup**.
 

@@ -624,6 +624,15 @@ fn vm_devices(vm: State<'_, Vm>) -> Result<Value, String> {
     Ok(api(&vm)?.devices())
 }
 
+/// Lock or unlock Voicemeeter's own window (Command.Lock, its "Lock GUI" menu option), so
+/// nothing there gets changed by accident while Sleekmeeter runs.
+fn lock_voicemeeter(api: &Api, on: bool) {
+    match api.set_float("Command.Lock", if on { 1.0 } else { 0.0 }) {
+        Ok(()) => log_info!("{} Voicemeeter's window", if on { "Locked" } else { "Unlocked" }),
+        Err(e) => log_warn!("Couldn't lock Voicemeeter's window: {e}"),
+    }
+}
+
 /// Hide Voicemeeter's own window now (the setup guide also turns on hiding it at every start).
 #[tauri::command]
 fn vm_hide_window() -> bool {
@@ -848,6 +857,14 @@ fn settings_set(app: AppHandle, value: Value) -> Result<Value, String> {
         }
     }
     problems.extend(apply_hotkeys(&app, &value["hotkeys"]));
+    let want_lock = settings::flag(&value, "lockVoicemeeter");
+    if want_lock != settings::flag(&app.state::<Settings>().0.locked(), "lockVoicemeeter")
+        && VM_CONNECTED.load(Ordering::Relaxed)
+    {
+        if let Some(api) = &app.state::<Vm>().api {
+            lock_voicemeeter(api, want_lock);
+        }
+    }
     let want_button = settings::flag_or(&value, "vmButton", true);
     if want_button != settings::flag_or(&app.state::<Settings>().0.locked(), "vmButton", true)
         && VM_CONNECTED.load(Ordering::Relaxed)
@@ -1483,18 +1500,21 @@ fn spawn_poller(app: AppHandle, api: Arc<Api>) {
                                 Some(Instant::now() + Duration::from_secs(10));
                         }
                         vmbutton::sync(&api, edition, settings::flag_or(&s, "vmButton", true));
-                        // Voicemeeter that has only just started can miss it: set it again
-                        // once its parameters have settled (see reread_until).
+                        if settings::flag(&s, "lockVoicemeeter") {
+                            lock_voicemeeter(&api, true);
+                        }
+                        // Voicemeeter that has only just started can miss these: set them
+                        // again once its parameters have settled (see reread_until).
                         let (later_app, later_api) = (app.clone(), api.clone());
                         std::thread::spawn(move || {
                             std::thread::sleep(Duration::from_secs(3));
                             if VM_CONNECTED.load(Ordering::Relaxed) {
-                                let on = settings::flag_or(
-                                    &later_app.state::<Settings>().0.locked(),
-                                    "vmButton",
-                                    true,
-                                );
+                                let s = later_app.state::<Settings>().0.locked().clone();
+                                let on = settings::flag_or(&s, "vmButton", true);
                                 vmbutton::sync(&later_api, VM_EDITION.load(Ordering::Relaxed), on);
+                                if settings::flag(&s, "lockVoicemeeter") {
+                                    lock_voicemeeter(&later_api, true);
+                                }
                             }
                         });
                     }
@@ -4333,6 +4353,11 @@ fn main() {
                 // Voicemeeter keeps the button until it closes; take it away with us.
                 if VM_CONNECTED.load(Ordering::Relaxed) {
                     vmbutton::sync(a, VM_EDITION.load(Ordering::Relaxed), false);
+                    // Without Sleekmeeter, Voicemeeter's own window is the way to change things.
+                    let s = _handle.state::<Settings>().0.locked().clone();
+                    if settings::flag(&s, "lockVoicemeeter") {
+                        lock_voicemeeter(a, false);
+                    }
                 }
                 a.logout();
             }

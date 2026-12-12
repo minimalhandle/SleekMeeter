@@ -127,6 +127,8 @@ pub fn defaults() -> Value {
         "startInTray": false,
         "launchVoicemeeter": false,
         "hideVoicemeeter": false,
+        // Lock Voicemeeter's own window while Sleekmeeter runs (Command.Lock).
+        "lockVoicemeeter": false,
         // The Sleekmeeter button on Voicemeeter Potato's own window (vmbutton.rs).
         "vmButton": true,
         // The volume overlay at all: off hides levels, messages and warnings alike.

@@ -56,7 +56,7 @@ Key: **Yes** Sleekmeeter uses it · **Part** some of it · **No** not used yet. 
 | Command | Ed. | Sleekmeeter | Notes |
 | --- | --- | --- | --- |
 | `Shutdown`, `Show`, `Restart`, `Save`, `Load` | S B P | Yes | |
-| `Lock` | S B P | No | Locks Voicemeeter's window so nobody changes it by accident. Worth offering together with hiding the window |
+| `Lock` | S B P | Yes | Settings → Startup → Lock Voicemeeter's own window. Unlocked again when Sleekmeeter quits |
 | `Eject`, `Reset` | S B P | No | `Reset` wipes the whole setup, so leave it out |
 | `Button[i].State/StateOnly/Trigger/Color` | S B P | No | Macro Buttons. Stream Deck and scene actions could press them |
 | `SaveBUSEQ[j]`, `LoadBUSEQ[j]`, `SaveStripEQ[j]`, `LoadStripEQ[j]` | B P | No | EQ presets, once the parametric EQ is in |
@@ -92,7 +92,7 @@ These need Voicemeeter's own window, or an API addition from VB-Audio. They come
 
 1. **Parametric EQ for outputs** (Banana and Potato), then for Potato's hardware inputs, with `EQ.AB` and `Save/LoadBUSEQ`. It's the main reason people still open Voicemeeter.
 2. ~~**`VBVMR_SetCustomButton`:** an "Open Sleekmeeter" button on Potato's window.~~ Done.
-3. **`Command.Lock`** offered together with hiding the window.
+3. ~~**`Command.Lock`** offered together with hiding the window.~~ Done.
 4. **Potato Pitch effect** and **Karaoke**, as easy streamer features.
 5. **Full compressor, gate and denoiser settings** in the Mic Chain on Potato.
 6. **Potato effect sends and returns** (`Reverb`, `Delay`, `Fx1/2`, `Return*`, `Fx.*.On`).
