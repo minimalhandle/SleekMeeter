@@ -78,7 +78,7 @@ pub fn sync(api: &Api, edition: i32, on: bool) {
         Some(Ok(())) if on => {
             log_info!("Added the Sleekmeeter button to Voicemeeter")
         }
-        Some(Ok(())) => {}
+        Some(Ok(())) => log_info!("Removed the Sleekmeeter button from Voicemeeter"),
         Some(Err(e)) => log_warn!("Couldn't set the Sleekmeeter button in Voicemeeter: {e}"),
     }
 }

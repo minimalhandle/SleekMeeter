@@ -4358,6 +4358,11 @@ fn main() {
                     if settings::flag(&s, "lockVoicemeeter") {
                         lock_voicemeeter(a, false);
                     }
+                    // Logging out and exiting straight after the request may drop it: the
+                    // button stayed after quitting, while the same call with a pause worked.
+                    std::thread::sleep(Duration::from_millis(400));
+                } else {
+                    log_info!("Voicemeeter wasn't connected at exit, so its button stays");
                 }
                 a.logout();
             }
