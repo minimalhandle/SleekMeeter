@@ -6,9 +6,9 @@
 //! Voicemeeter forgets the button when it closes, so it's set again on every connect.
 
 use crate::vm::Api;
-use std::sync::atomic::{AtomicIsize, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
 use std::sync::OnceLock;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::AppHandle;
 
 /// Which of Potato's two custom buttons we use.
@@ -21,6 +21,8 @@ const LABEL: &str = "Sleekmeeter";
 static APP: OnceLock<AppHandle> = OnceLock::new();
 /// The message window's handle, 0 until its thread has made it.
 static HWND: AtomicIsize = AtomicIsize::new(0);
+/// The window couldn't be made, so there's nothing to wait for.
+static FAILED: AtomicBool = AtomicBool::new(false);
 /// When the last click was handled (ms), so a press and its release open the mixer once.
 static LAST_CLICK: AtomicU64 = AtomicU64::new(0);
 
@@ -37,7 +39,20 @@ pub fn start(app: &AppHandle) {
     std::thread::Builder::new()
         .name("vm-button".into())
         .spawn(window_thread)
+        .map_err(|_| FAILED.store(true, Ordering::Relaxed))
         .ok();
+}
+
+/// The message window's handle, waiting up to `limit` for its thread to make it. 0 if it didn't.
+fn window_handle(limit: Duration) -> isize {
+    let until = Instant::now() + limit;
+    loop {
+        let hwnd = HWND.load(Ordering::Relaxed);
+        if hwnd != 0 || FAILED.load(Ordering::Relaxed) || Instant::now() >= until {
+            return hwnd;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
 }
 
 /// Show or remove the button to match `on`. Only Potato has custom buttons, and only from
@@ -46,15 +61,21 @@ pub fn sync(api: &Api, edition: i32, on: bool) {
     if edition != 3 {
         return;
     }
-    let hwnd = HWND.load(Ordering::Relaxed);
-    let result = if on && hwnd != 0 {
+    let result = if on {
+        // Right after Sleekmeeter starts, Voicemeeter can connect before the window thread
+        // has made its window. Wait for it: it takes milliseconds.
+        let hwnd = window_handle(Duration::from_secs(3));
+        if hwnd == 0 {
+            log_warn!("The window for the Sleekmeeter button in Voicemeeter wasn't ready");
+            return;
+        }
         api.set_custom_button(INDEX, 1, LABEL, hwnd as *mut _, COMMAND_ID)
     } else {
         api.set_custom_button(INDEX, -1, "", std::ptr::null_mut(), 0)
     };
     match result {
         None => {}
-        Some(Ok(())) if on && hwnd != 0 => {
+        Some(Ok(())) if on => {
             log_info!("Added the Sleekmeeter button to Voicemeeter")
         }
         Some(Ok(())) => {}
@@ -107,6 +128,7 @@ fn window_thread() {
         );
         if hwnd.is_null() {
             log_warn!("Couldn't make the window for the Sleekmeeter button in Voicemeeter");
+            FAILED.store(true, Ordering::Relaxed);
             return;
         }
         HWND.store(hwnd as isize, Ordering::Relaxed);

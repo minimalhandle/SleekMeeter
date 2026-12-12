@@ -1483,6 +1483,20 @@ fn spawn_poller(app: AppHandle, api: Arc<Api>) {
                                 Some(Instant::now() + Duration::from_secs(10));
                         }
                         vmbutton::sync(&api, edition, settings::flag_or(&s, "vmButton", true));
+                        // Voicemeeter that has only just started can miss it: set it again
+                        // once its parameters have settled (see reread_until).
+                        let (later_app, later_api) = (app.clone(), api.clone());
+                        std::thread::spawn(move || {
+                            std::thread::sleep(Duration::from_secs(3));
+                            if VM_CONNECTED.load(Ordering::Relaxed) {
+                                let on = settings::flag_or(
+                                    &later_app.state::<Settings>().0.locked(),
+                                    "vmButton",
+                                    true,
+                                );
+                                vmbutton::sync(&later_api, VM_EDITION.load(Ordering::Relaxed), on);
+                            }
+                        });
                     }
                     VM_CONNECTED.store(true, Ordering::Relaxed);
                     let layout = Layout::for_edition(edition);
@@ -4211,6 +4225,8 @@ fn main() {
             }
 
             if let Some(api) = api_for_setup.clone() {
+                // Before the poller, so the button's window is ready when Voicemeeter connects.
+                vmbutton::start(&handle);
                 spawn_poller(handle.clone(), api.clone());
                 spawn_background_jobs(handle.clone(), api);
                 spawn_scene_rules(handle.clone());
@@ -4223,7 +4239,6 @@ fn main() {
                 gpuload::spawn(handle.clone());
                 micfx::spawn(handle.clone());
                 devnotify::start();
-                vmbutton::start(&handle);
                 spawn_window_janitor(handle.clone());
                 winout::spawn(handle.clone());
                 usage::spawn(handle.clone());
