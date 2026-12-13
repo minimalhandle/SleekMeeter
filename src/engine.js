@@ -111,7 +111,7 @@
     panelLayout: "rows", panelScale: 100, panelOpacity: 100, panelIcons: true, panelMute: true, panelMeters: true,
     panelRestore: false, panelDiscord: false,
     outputProfiles: [],
-    outputFallbacks: {}, outputFallbackLinks: {}, themeMotion: "off",
+    outputFallbacks: {}, outputFallbackLinks: {}, themeMotion: "off", themeOnStart: "", themePool: [],
     faderGroups: [],
     panelDocked: true, panelPos: null,
     hold: { releaseMs: 250 },

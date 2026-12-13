@@ -24,13 +24,64 @@ async function renderAbout() {
   build.hidden = !appInfo?.buildId;
   build.textContent = appInfo?.buildId ? `Build ${appInfo.buildId}` : "";
   const d = lastState;
-  $("#aboutVm").textContent = d && d.connected
-    ? `${EDITIONS[d.edition] || "Voicemeeter"} ${d.version || ""}`.trim()
-    : d && d.installed === false ? "Voicemeeter isn't installed" : "Voicemeeter isn't running";
+  $("#aboutVm").textContent = vmLabel(d);
   $("#openLogs").hidden = !(appInfo && appInfo.logDir);
   $("#logsHint").hidden = !(appInfo && appInfo.logDir);
 }
 $("#openLogs").addEventListener("click", () => engine.openLogs().catch(fail));
+
+/* ---------- the logo in the title bar opens a small About card ---------- */
+// The version, Voicemeeter, build ID and website, without opening Settings. The tray panel
+// keeps its logo as a drag handle, so the card is only in the mixer window.
+const brandBtn = $("#brandBtn"), aboutPop = $("#aboutPop");
+const vmLabel = (d) => d && d.connected
+  ? `${EDITIONS[d.edition] || "Voicemeeter"} ${d.version || ""}`.trim()
+  : d && d.installed === false ? "Voicemeeter isn't installed" : "Voicemeeter isn't running";
+async function renderAboutPop() {
+  if (!appInfo) appInfo = await engine.appInfo().catch(() => null);
+  const v = appInfo?.version;
+  $("#aboutPopVersion").textContent = !v ? "" : v === "preview" ? "Browser preview" : `Version ${v}`;
+  $("#aboutPopVm").textContent = vmLabel(lastState);
+  $("#aboutPopBuildRow").hidden = !appInfo?.buildId;
+  $("#aboutPopBuild").textContent = appInfo?.buildId || "";
+}
+const setAboutPop = (open) => {
+  aboutPop.hidden = !open;
+  if (open) $("#aboutPopStatus").hidden = true;
+  brandBtn.setAttribute("aria-expanded", String(open));
+  if (open) renderAboutPop();
+};
+if (PANEL) brandBtn.tabIndex = -1;
+else {
+  brandBtn.addEventListener("click", () => setAboutPop(aboutPop.hidden));
+  document.addEventListener("click", (e) => { if (!e.target.closest("#brandWrap")) setAboutPop(false); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !aboutPop.hidden) { setAboutPop(false); brandBtn.focus(); }
+  });
+  aboutPop.addEventListener("click", (e) => { if (e.target.closest("a")) setAboutPop(false); });
+  // What's new and Check for updates, the same as the buttons in Settings → System & backup.
+  $("#aboutPopNews").addEventListener("click", () => { setAboutPop(false); $("#whatsNewBtn").click(); });
+  $("#aboutPopUpdate").addEventListener("click", async (e) => {
+    const btn = e.currentTarget, status = $("#aboutPopStatus");
+    btn.disabled = true;
+    status.hidden = false;
+    status.textContent = "Checking…";
+    try {
+      const u = await checkForUpdate(true);
+      status.textContent = u && u.newer
+        ? `Sleekmeeter ${u.latest} is out. Use the Update button at the top of the window.`
+        : `You have the newest version${u && u.current ? ` (${u.current})` : ""}.`;
+    } catch (err) {
+      const msg = typeof err === "string" ? err : err && err.message;
+      status.textContent = msg || "Couldn't reach GitHub. Check your internet connection and try again.";
+    }
+    btn.disabled = false;
+  });
+  $("#aboutPopBuild").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(appInfo?.buildId || ""); toast("Build ID copied"); }
+    catch { toast("Couldn't copy the build ID"); }
+  });
+}
 
 /* ---------- settings: smooth fades and talk-over ducking ---------- */
 // fmtMs, fmtDbShort and bindRange are in 01-core.js: the settings part uses them while loading.

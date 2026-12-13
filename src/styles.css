@@ -147,6 +147,28 @@ a[data-setup-page]:focus-visible { outline: 2px solid var(--amber); outline-offs
 body:not(.is-mini, .is-panel) .bar { flex-wrap: wrap; }
 .bar-utilities { display: flex; align-items: center; gap: 5px; flex: none; }
 .brand { display: inline-flex; align-items: center; gap: 10px; }
+/* The logo is a button that opens the About card, but looks just like the logo did. */
+.bar button.brand { margin: -3px -6px; padding: 3px 6px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; cursor: default; }
+body:not(.is-panel) .bar button.brand:is(:hover, :focus-visible, [aria-expanded="true"]) { background: color-mix(in srgb, currentColor 9%, transparent); }
+body:not(.is-panel) .bar button.brand:hover .brand-mark { transform: rotate(-4deg) scale(1.06); }
+.bar button.brand .brand-mark { transition: transform .18s ease; }
+.menu.about-pop { left: 0; right: auto; width: max-content; min-width: 310px; max-width: min(420px, calc(100vw - 24px)); padding: 14px; }
+.about-pop-head { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+.about-pop-head .brand-mark { flex: none; }
+.about-pop-title { display: flex; flex-direction: column; min-width: 0; }
+.about-pop-name { font-size: var(--s1); font-weight: 700; color: var(--ink); }
+.about-pop-version { font-size: var(--s-1); color: var(--muted); font-variant-numeric: tabular-nums; }
+.about-pop-list { display: grid; gap: 2px; margin: 0; }
+.about-pop-list > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 4px 2px; font-size: var(--s-1); }
+.about-pop-list dt { color: var(--muted); flex: none; }
+.about-pop-list dd { margin: 0; color: var(--ink); text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.about-pop-list a { color: var(--amber); text-decoration: none; }
+.about-pop-list a:hover { text-decoration: underline; }
+.about-pop-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.menu .about-pop-actions .btn { width: auto; min-height: 30px; height: auto; padding: 5px 10px; text-align: center; white-space: normal; line-height: 1.25; }
+.about-pop-status { margin: 8px 2px 0; font-size: var(--s-1); color: var(--ink-2); max-width: 36ch; }
+.menu .about-pop-copy { display: inline; width: auto; padding: 0 4px; margin: 0 -4px; border-radius: 4px; color: var(--ink); font: inherit; font-family: ui-monospace, Consolas, monospace; white-space: normal; text-align: right; cursor: copy; }
+@media (prefers-reduced-motion: reduce) { .bar button.brand .brand-mark { transition: none; } }
 .brand-name { font-size: var(--s2); font-weight: 700; letter-spacing: .02em; line-height: 28px; }
 .status { display: inline-flex; align-items: center; gap: 9px; color: var(--ink-2); font-size: var(--s-1); margin-left: 10px; min-width: 0; }
 .bar .status { min-height: 28px; padding: 3px 8px; border: 1px solid transparent; border-radius: 7px; background: none; }
@@ -366,6 +388,9 @@ body.hide-solo-mono .strip .modes .tog:not([aria-pressed="true"]) { visibility: 
   display: grid; grid-template-columns: 30px 20px 40px; gap: 5px; justify-content: center;
   touch-action: none; border-radius: 8px;
 }
+/* A short window (down to the 520 px minimum, where the header takes two rows) gives the fader
+   less room so Mute and Mono stay inside the channel. */
+@media (max-height: 640px) { .fader { min-height: 90px; } }
 .well {
   position: relative; border-radius: 6px; background: var(--well);
   box-shadow: inset 0 2px 6px rgba(0, 0, 0, .85), 0 1px 0 var(--mod-edge);
@@ -604,12 +629,14 @@ body.hide-solo-mono .strip .modes .tog:not([aria-pressed="true"]) { visibility: 
 
 /* ---------- settings: about ---------- */
 .about-card {
-  display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; padding: 11px 14px; border-radius: 8px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; width: 100%; padding: 11px 14px; border-radius: 8px;
   background: linear-gradient(180deg, var(--mod-a), var(--mod-b)); box-shadow: inset 0 1px 0 var(--mod-edge), var(--mod-shadow);
 }
 .about-text { display: flex; flex-direction: column; min-width: 0; }
 .about-version { font-weight: 600; font-size: var(--s1); }
 .about-vm { color: var(--muted); font-size: var(--s-1); }
+/* In a narrow window the buttons go under the version rather than squeezing onto two lines. */
+.about-card .btn { white-space: nowrap; }
 .about .hint b { color: var(--ink); font-weight: 600; }
 
 /* ---------- settings: fades and ducking ---------- */
@@ -813,10 +840,10 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 22px; border: 0; bo
 .hint { margin: 0 0 14px; color: var(--ink-2); max-width: 60ch; }
 .settings-search { display: flex; gap: 8px; margin: 4px 0 16px; }
 .settings-search input { flex: 1; min-width: 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font: inherit; }
-.settings-layout { display: grid; grid-template-columns: clamp(170px, 24%, 212px) minmax(0, 1fr); gap: 20px; min-height: 0; height: min(610px, 68vh); }
+.settings-layout { display: grid; grid-template-columns: clamp(214px, 24%, 224px) minmax(0, 1fr); gap: 20px; min-height: 0; height: min(610px, 68vh); }
 /* max-content rows: in a short window the grid would squash every key to its 32px minimum
    and a two-line label ("Contrôles et télécommande") would spill out; the list scrolls instead */
-.settings-nav { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: 5px; overflow: auto; padding: 5px; }
+.settings-nav { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: 5px; overflow: auto; padding: 5px; scrollbar-width: thin; }
 .settings-nav .btn { min-height: 32px; height: auto; padding: 6px 12px; line-height: 1.25; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .settings-nav .btn[aria-current] { color: var(--ink); background: var(--key-hi); box-shadow: inset 3px 0 var(--amber); }
 .settings-body { overflow: auto; padding: 3px 8px 8px 3px; overflow-wrap: anywhere; }
@@ -846,6 +873,10 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 22px; border: 0; bo
   .settings-nav, .settings-body .theme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .settings-body section h3 { margin-bottom: 2px; }
+.theme-pool { margin: 4px 0 0; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.theme-pool legend { padding: 0 4px; font-size: var(--s-1); color: var(--ink-2); }
+.theme-pool-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 10px; }
+@media (max-width: 680px) { .theme-pool-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .settings-body .hint { margin: 0 0 4px; }
 .hotkeys { display: flex; flex-direction: column; gap: 6px; width: 100%; }
 .hotkey { display: grid; grid-template-columns: 1.1fr 1fr 1fr 32px; gap: 6px; align-items: center; }
@@ -1060,6 +1091,11 @@ body:has(#appTray:not([hidden])) .toast { bottom: 58px; }
 .theme-more:hover { background: var(--key-hi); color: var(--ink); }
 .theme-more svg { transition: transform .15s; }
 .theme-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+/* Surprise me sits beside Show all, or under it when the window is too narrow for both. */
+.theme-more-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.theme-more-row .theme-more { flex: 1 1 auto; width: auto; margin-top: 0; padding-inline: 14px; white-space: nowrap; }
+.theme-more-row .theme-surprise { flex-grow: 0; }
+@media (max-width: 900px) { .theme-more-row .theme-surprise { flex-grow: 1; } }
 
 /* ---------- collapsible settings groups ---------- */
 .fold details { width: 100%; }

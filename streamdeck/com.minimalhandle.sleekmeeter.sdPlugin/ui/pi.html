@@ -199,8 +199,8 @@ function buildFields() {
     h += `<p class="hint">How loud your stream is in LUFS against your target: green on target, amber too quiet, red too loud. Press to start the whole-stream reading again. Turn it on first in Sleekmeeter: Settings → Streaming → Going live → Stream loudness.</p>`;
   } else if (action === "theme") {
     const themes = (lists && lists.themes) || [];
-    h += row("Theme", `<select data-k="theme">${opts(themes.map((t) => ({ v: t[0], t: t[1] })), settings.theme || "", "Next theme")}</select>`);
-    h += `<p class="hint">Switches Sleekmeeter to this theme, or to the next one in the list each press.</p>`;
+    h += row("Theme", `<select data-k="theme">${opts([{ v: "random", t: "Random theme" }, ...themes.map((t) => ({ v: t[0], t: t[1] }))], settings.theme || "", "Next theme")}</select>`);
+    h += `<p class="hint">Switches Sleekmeeter to this theme, to the next one in the list, or to a random one (from those ticked for Theme on start, if any), each press.</p>`;
   } else if (action === "audiofix") {
     h += row("When pressed", `<select data-k="what">${opts([{ v: "fix", t: "Fix my audio" }, { v: "restart", t: "Restart the audio engine" }], settings.what || "fix")}</select>`);
     h += `<p class="hint">Fix my audio puts Windows' sound back on Voicemeeter and restarts the audio engine, like the button in Sleekmeeter. Restart only restarts Voicemeeter's audio engine.</p>`;

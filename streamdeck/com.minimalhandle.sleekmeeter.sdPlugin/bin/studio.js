@@ -165,6 +165,7 @@ function renderKey(c,e) {
     }
     case 'theme':{
       const id=s.theme||'',now=THEMES.find(t=>t[0]===st.theme),pick=THEMES.find(t=>t[0]===id);
+      if(id==='random')return draw({name:'RANDOM THEME',icon:'palette',caption:now?now[1]:'Random theme',color:now?now[2]:C.cyan});
       if(!id)return draw({name:'NEXT THEME',icon:'palette',caption:now?now[1]:'Next theme',color:now?now[2]:C.cyan});
       if(!pick)return tile({name:'THEME',icon:'settings',caption:'Choose a theme',color:C.amber});
       return draw({name:'THEME',icon:'palette',caption:pick[1],color:pick[2],active:st.theme===id});
@@ -174,7 +175,7 @@ function renderKey(c,e) {
   }
 }
 // Themes a key can switch to, with the colour each key shows (the site's swatches).
-const THEMES=[['graphite','Graphite','#3fe0ff'],['oled','OLED black','#9a9ba3'],['halo','Halo','#b6a8ff'],['abyss','Abyss','#3ff2d6'],['glass','Glass','#b18bff'],['overclock','Overclock','#00e5ff'],['neon','Neon','#ec48be'],['terminal','Terminal','#76d48e'],['arcade','Arcade','#b271f3'],['block','Block','#ffe358'],['transit','Transit','#4aa3e8'],['nordic','Nordic','#9fb0a9'],['aero','Aero','#1aa7e8'],['riso','Riso','#ff48b0'],['bubblegum','Bubblegum','#f1a4c9']];
+const THEMES=[['graphite','Graphite','#3fe0ff'],['oled','OLED black','#9a9ba3'],['holo','Holo','#c9b8ff'],['abyss','Abyss','#3ff2d6'],['snowfall','Snowfall','#9fd0ff'],['glass','Glass','#b18bff'],['overclock','Overclock','#00e5ff'],['neon','Neon','#ec48be'],['outrun','Outrun','#ff2a6d'],['terminal','Terminal','#76d48e'],['glitch','Glitch','#ff2bd6'],['arcade','Arcade','#b271f3'],['block','Block','#ffe358'],['transit','Transit','#4aa3e8'],['nordic','Nordic','#9fb0a9'],['sakura','Sakura','#f29ab3'],['aero','Aero','#1aa7e8'],['riso','Riso','#ff48b0'],['bricks','Bricks','#e3242b'],['clay','Clay','#e2725b'],['bubblegum','Bubblegum','#f1a4c9']];
 const GOLIVE_SHOWN_MS=120000;
 // Talk-over ducking dial: how far other audio goes down, and whether ducking is on.
 function renderDuckDial(c,e) {

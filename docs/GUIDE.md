@@ -87,7 +87,7 @@ Open **Settings** with the gear button. Type in **Search settings…** to search
 
 | Settings category | Section | What's there |
 | --- | --- | --- |
-| **Appearance & layout** | Appearance | 15 themes (**Show all 15 themes**) and **Theme motion** (Off, Subtle, Full) |
+| **Appearance & layout** | Appearance | 21 themes (**Show all 21 themes**), **Theme motion** (Off, Subtle, Full) and **Theme on start** |
 | | Tray volume panel | Rows or Columns, size, opacity, channel icons, the app's icon for inputs with apps assigned, level meters, mute buttons, snap to the corner by the clock |
 | | Mixer layout | **Focused mixer**, show output names on the routing buttons, hide Solo/Mono (inputs) and Mono/EQ (outputs), show A4 and A5 (Potato), lock channel arrangement, **Show / hide all device names**, **Reset channel order**, **Reset the layout**, when to show the **Game / Chat** button |
 | | Volume overlay | Show the overlay, which monitor, show level changes made while you're in another app, show the app's icon for inputs with apps assigned |
@@ -142,22 +142,31 @@ The header and **⋯** menu hold the tools you open rather than set:
 
 ### Themes
 
-Choose from fifteen themes in **Settings → Appearance & layout → Appearance**, ordered from dark to light. Use **Show all 15 themes** to browse the full lineup. The mixer, mini mode, tray panel, and volume overlay follow your selection. **Theme motion** sets how much every theme moves: Off (the default for new installs), Subtle, or Full. Subtle only uses cheap effects, effects that redraw every frame are Full only, and every theme effect pauses while Sleekmeeter isn't the window in front, so a game or stream gets the GPU. The meters keep moving. Windows reduced motion takes priority.
+Choose from twenty-one themes in **Settings → Appearance & layout → Appearance**, ordered from dark to light. Use **Show all 21 themes** to browse the full lineup. The mixer, mini mode, tray panel, and volume overlay follow your selection. **Theme motion** sets how much every theme moves: Off (the default for new installs), Subtle, or Full. Subtle only uses cheap effects, effects that redraw every frame are Full only, and every theme effect pauses while Sleekmeeter isn't the window in front, so a game or stream gets the GPU. The meters keep moving. Windows reduced motion takes priority.
+
+**Theme on start** can give you a different theme each time Sleekmeeter starts. Choose **A random theme** to pick from all of them, or **A random one of those I tick** and untick the ones you don't want (with fewer than two ticked, it picks from all of them). It never picks the same theme twice in a row, and you can still pick one yourself at any time. **Surprise me**, beside **Show all 21 themes**, switches to a random theme right away, and the Stream Deck **Theme** key has a **Random theme** choice that does the same on each press.
+
+Halo was retired in 0.24 because it was too close to Holo. If you were using it, Sleekmeeter moves you to Holo and says so once, with a button to choose another theme.
 
 <table>
 <tr>
 <td align="center" valign="top"><img src="../site/img/themes/graphite.webp" alt="Graphite with flat charcoal cards, tinted icons, soft keys and pill faders" width="260"><br><sub><b>Graphite</b> (default)</sub></td>
 <td align="center" valign="top"><img src="../site/img/themes/oled.webp" alt="OLED black with hairline outlines and meters lit in each channel’s colour" width="260"><br><sub><b>OLED black</b></sub></td>
-<td align="center" valign="top"><img src="../site/img/themes/halo.webp" alt="Halo with smoked-glass cards under an eclipse ring and ring-shaped fader caps" width="260"><br><sub><b>Halo</b></sub></td>
+<td align="center" valign="top"><img src="../site/img/themes/holo.webp" alt="Holo with pearl-black cards, rainbow foil rims and pearl chrome fader caps" width="260"><br><sub><b>Holo</b></sub></td>
 </tr>
 <tr>
 <td align="center" valign="top"><img src="../site/img/themes/abyss.webp" alt="Abyss with dark glass channels lit by bioluminescent rims, plankton meters and glowing lure faders" width="260"><br><sub><b>Abyss</b></sub></td>
+<td align="center" valign="top"><img src="../site/img/themes/snowfall.webp" alt="Snowfall with snow on every channel, knitted bands, fairy lights and snowball faders" width="260"><br><sub><b>Snowfall</b></sub></td>
 <td align="center" valign="top"><img src="../site/img/themes/glass.webp" alt="Glass with clear panes, prism rims and spectrum meters over bright moving light" width="260"><br><sub><b>Glass</b></sub></td>
-<td align="center" valign="top"><img src="../site/img/themes/overclock.webp" alt="Overclock with carbon-fibre panels, RGB light pipes, RGB meters and angled faders" width="260"><br><sub><b>Overclock</b></sub></td>
 </tr>
 <tr>
+<td align="center" valign="top"><img src="../site/img/themes/overclock.webp" alt="Overclock with carbon-fibre panels, RGB light pipes, RGB meters and angled faders" width="260"><br><sub><b>Overclock</b></sub></td>
 <td align="center" valign="top"><img src="../site/img/themes/neon.webp" alt="The Neon theme" width="260"><br><sub><b>Neon</b></sub></td>
+<td align="center" valign="top"><img src="../site/img/themes/outrun.webp" alt="Outrun with a striped sunset sun over a neon grid, slanted keys and chrome faders" width="260"><br><sub><b>Outrun</b></sub></td>
+</tr>
+<tr>
 <td align="center" valign="top"><img src="../site/img/themes/terminal.webp" alt="The Terminal theme" width="260"><br><sub><b>Terminal</b></sub></td>
+<td align="center" valign="top"><img src="../site/img/themes/glitch.webp" alt="Glitch with scanlined black channels, magenta and cyan colour-split edges, pixel-block meters and block faders" width="260"><br><sub><b>Glitch</b></sub></td>
 <td align="center" valign="top"><img src="../site/img/themes/arcade.webp" alt="The Arcade theme" width="260"><br><sub><b>Arcade</b></sub></td>
 </tr>
 <tr>
@@ -166,8 +175,13 @@ Choose from fifteen themes in **Settings → Appearance & layout → Appearance*
 <td align="center" valign="top"><img src="../site/img/themes/nordic.webp" alt="Nordic with sage felt channels, linen keys and oak fader knobs" width="260"><br><sub><b>Nordic</b></sub></td>
 </tr>
 <tr>
+<td align="center" valign="top"><img src="../site/img/themes/sakura.webp" alt="Sakura with washi-white cards, an ink cherry branch and blossom-shaped faders" width="260"><br><sub><b>Sakura</b></sub></td>
 <td align="center" valign="top"><img src="../site/img/themes/aero.webp" alt="Aero with glossy glass channels over a bright sky and green hills, gel buttons and orb faders" width="260"><br><sub><b>Aero</b></sub></td>
 <td align="center" valign="top"><img src="../site/img/themes/riso.webp" alt="Riso with blue-ink channel cards, off-register pink, halftone meters and yellow sticker faders" width="260"><br><sub><b>Riso</b></sub></td>
+</tr>
+<tr>
+<td align="center" valign="top"><img src="../site/img/themes/bricks.webp" alt="Bricks with glossy plastic channels in each colour, studs on top and brick faders" width="260"><br><sub><b>Bricks</b></sub></td>
+<td align="center" valign="top"><img src="../site/img/themes/clay.webp" alt="Clay with lumpy hand-pressed clay channels, fingerprints, rolled-clay meters and clay-ball faders" width="260"><br><sub><b>Clay</b></sub></td>
 <td align="center" valign="top"><img src="../site/img/themes/bubblegum.webp" alt="The Bubblegum theme" width="260"><br><sub><b>Bubblegum</b></sub></td>
 </tr>
 </table>
@@ -526,4 +540,4 @@ All of this is saved in `settings.json`, in `%APPDATA%\Sleekmeeter` when install
 
 In **Check my setup**, choose **Copy audio report** to collect your Windows playback devices, mixer and app routes, and recent audio events for a bug report. If only one app sounds wrong, compare its route with a working app in **Audio Flow** while both are playing.
 
-**Settings → System & backup → About** shows the version and build ID. The **Performance** tool shows how often Sleekmeeter enumerates Windows audio sessions and how long those lookups take. Sleekmeeter also keeps an event log. Click **Open log file** and attach `sleekmeeter.log` to your [issue](https://github.com/minimalhandle/SleekMeeter/issues). The log lives in a `logs` folder next to the exe (or in `%LOCALAPPDATA%\Sleekmeeter\logs` if that folder can't be written to) and never grows past about 2 MB.
+Click the Sleekmeeter logo in the top left for a quick **About** card with the Sleekmeeter version, your Voicemeeter edition and version, the build ID (click it to copy) and a link to the website. Its **What's new** button shows this version's release notes, and **Check for updates** checks straight away, even with automatic checks turned off. **Settings → System & backup → About** shows the version and build ID too. The **Performance** tool shows how often Sleekmeeter enumerates Windows audio sessions and how long those lookups take. Sleekmeeter also keeps an event log. Click **Open log file** and attach `sleekmeeter.log` to your [issue](https://github.com/minimalhandle/SleekMeeter/issues). The log lives in a `logs` folder next to the exe (or in `%LOCALAPPDATA%\Sleekmeeter\logs` if that folder can't be written to) and never grows past about 2 MB.

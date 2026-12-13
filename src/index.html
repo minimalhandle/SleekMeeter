@@ -13,11 +13,29 @@
   <div class="theme-light" aria-hidden="true"></div>
   <div class="theme-fx" aria-hidden="true"></div>
   <header class="bar">
-    <span class="brand">
+    <div class="menu-wrap brand-wrap" id="brandWrap">
+    <button class="brand" id="brandBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="aboutPop" title="About Sleekmeeter">
       <svg class="brand-mark" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="6" fill="var(--panel-hi)"/><rect x="6" y="5" width="2.2" height="14" rx="1.1" fill="var(--track)"/><rect x="6" y="12" width="2.2" height="7" rx="1.1" fill="var(--amber)"/><rect x="11" y="5" width="2.2" height="14" rx="1.1" fill="var(--track)"/><rect x="11" y="8" width="2.2" height="11" rx="1.1" fill="var(--amber)"/><rect x="16" y="5" width="2.2" height="14" rx="1.1" fill="var(--track)"/><rect x="16" y="10" width="2.2" height="9" rx="1.1" fill="var(--cyan)"/></svg>
       <span class="brand-name">Sleekmeeter</span>
       <span class="dev-badge" id="devBadge" hidden></span>
-    </span>
+    </button>
+    <div class="menu about-pop" id="aboutPop" role="dialog" aria-label="About Sleekmeeter" hidden>
+      <div class="about-pop-head">
+        <svg class="brand-mark" viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"></svg>
+        <div class="about-pop-title">
+          <span class="about-pop-name">Sleekmeeter</span>
+          <span class="about-pop-version" id="aboutPopVersion"></span>
+        </div>
+      </div>
+      <dl class="about-pop-list">
+        <div><dt>Voicemeeter</dt><dd id="aboutPopVm"></dd></div>
+        <div id="aboutPopBuildRow" hidden><dt>Build ID</dt><dd><button type="button" class="about-pop-copy" id="aboutPopBuild" title="Copy build ID"></button></dd></div>
+        <div><dt>Website</dt><dd><a data-setup-page="sleekmeeter" href="https://sleekmeeter.app/" target="_blank" rel="noopener noreferrer">sleekmeeter.app</a></dd></div>
+      </dl>
+      <div class="about-pop-actions"><button class="btn" id="aboutPopNews" type="button">What's new</button><button class="btn" id="aboutPopUpdate" type="button">Check for updates</button></div>
+      <p class="about-pop-status" id="aboutPopStatus" role="status" hidden></p>
+    </div>
+    </div>
     <button class="status full-only" id="status" type="button" data-state="connecting" title="Check my setup">
       <span class="dot" aria-hidden="true"></span><span id="statusText">Looking for Voicemeeter…</span>
     </button>
@@ -1091,9 +1109,12 @@
       <section data-settings-category="appearance">
         <h3>Appearance</h3>
         <div class="theme-grid" id="themePicker" role="radiogroup" aria-label="Theme"></div>
-        <button type="button" class="theme-more" id="themeMore" aria-expanded="false" aria-controls="themePicker"><span id="themeMoreText"></span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="theme-more-row"><button type="button" class="theme-more" id="themeMore" aria-expanded="false" aria-controls="themePicker"><span id="themeMoreText"></span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="theme-more theme-surprise" id="themeSurprise" title="Switch to a random theme"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M16 4h4v4M20 4l-6.5 6.5M4 20l6-6M16 20h4v-4M20 20L4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Surprise me</span></button></div>
         <div class="field wide"><label for="themeMotion">Theme motion</label><select id="themeMotion"><option value="off">Off</option><option value="subtle">Subtle</option><option value="full">Full</option></select></div>
         <p class="hint">Controls the motion in every theme: Off stops it, Subtle keeps the calm parts, Full adds the rest. Windows reduced motion takes priority.</p>
+        <div class="field wide"><label for="themeOnStart">Theme on start</label><select id="themeOnStart"><option value="">The one I chose</option><option value="random">A random theme</option><option value="picked">A random one of those I tick</option></select></div>
+        <p class="hint">A random theme each time Sleekmeeter starts, never the same one twice in a row.</p>
+        <fieldset class="theme-pool" id="themePool" hidden><legend>Pick from</legend><div class="theme-pool-list" id="themePoolList"></div></fieldset>
       </section>
       <section data-settings-category="mixer">
         <h3>Linked fader groups</h3>

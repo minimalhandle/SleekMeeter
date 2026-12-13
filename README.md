@@ -8,7 +8,7 @@ A modern face for Voicemeeter Standard, Banana and Potato. Voicemeeter keeps doi
 
 ## What makes it different
 
-- **A mixer you'll actually enjoy:** 15 themes, a slim mini mode and a tray volume panel, smooth fades instead of clicks, undo, and output names on the routing buttons instead of A1 and B2. It adapts to the Voicemeeter edition you run.
+- **A mixer you'll actually enjoy:** 21 themes, a slim mini mode and a tray volume panel, smooth fades instead of clicks, undo, and output names on the routing buttons instead of A1 and B2. It adapts to the Voicemeeter edition you run.
 - **Mic clean-up inside Voicemeeter:** noise removal (NVIDIA RTX or RNNoise on the CPU), room echo removal, speaker echo removal that works on any PC, and automatic level riding. It runs before the fader, so every output gets the clean voice. **How do I sound?** plays a take back without and with it.
 - **Your VST3 plugins on any mic or output,** with no plugin host or ASIO setup. They run in a separate helper, so a plugin that crashes can't take your mic down with it.
 - **Drag an app onto a channel** to play it through that fader. **Audio Flow** shows where every app really plays.

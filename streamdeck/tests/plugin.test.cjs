@@ -308,6 +308,7 @@ test('new keys show Discord, go-live, loudness, theme and fix states', () => {
   assert.match(draw('loudness', {}, { loudness: { running: true, shortTerm: -20, target: -14 } }), /TOO QUIET/);
   assert.match(draw('loudness', {}, { loudness: { running: true, shortTerm: null, target: -14 } }), /NO SOUND/);
   assert.match(draw('theme', {}, { theme: 'neon' }), /NEXT THEME[\s\S]*Neon/);
+  assert.match(draw('theme', { theme: 'random' }, { theme: 'clay' }), /RANDOM THEME[\s\S]*Clay/);
   assert.match(draw('theme', { theme: 'riso' }, { theme: 'graphite' }), /Riso/);
   assert.match(draw('audiofix', { what: 'restart' }, {}), /RESTART/);
   assert.match(draw('scene', { scene: '@next' }, { scene: 'Gaming' }), /NEXT SCENE/);

@@ -37,22 +37,50 @@ fn swap_pair(target: &str) -> Result<(&str, &str), String> {
 }
 
 /// Run one action. `kind` is the same word shortcuts use ("mute", "volup", "brb", ...).
+/// A random theme other than `now`: from `themePool` if two or more valid ids are ticked, else all.
+fn random_theme(s: &serde_json::Value, now: &str) -> &'static str {
+    let ticked: Vec<&'static str> = s["themePool"]
+        .as_array()
+        .map(|a| {
+            THEMES
+                .iter()
+                .map(|(t, _)| *t)
+                .filter(|t| a.iter().any(|v| v.as_str() == Some(t)))
+                .collect()
+        })
+        .unwrap_or_default();
+    let pool: Vec<&'static str> = if ticked.len() >= 2 { ticked } else { THEMES.iter().map(|(t, _)| *t).collect() };
+    let left: Vec<&'static str> = pool.iter().copied().filter(|t| *t != now).collect();
+    let pick = if left.is_empty() { &pool } else { &left };
+    let seed = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.subsec_nanos() as u64 ^ d.as_secs().wrapping_mul(2_654_435_761))
+        .unwrap_or(0);
+    pick[(seed % pick.len() as u64) as usize]
+}
+
 /// The themes a command can pick, in the order of Settings → Appearance (15-start.js THEMES).
 pub const THEMES: &[(&str, &str)] = &[
     ("graphite", "Graphite"),
     ("oled", "OLED black"),
-    ("halo", "Halo"),
+    ("holo", "Holo"),
     ("abyss", "Abyss"),
+    ("snowfall", "Snowfall"),
     ("glass", "Glass"),
     ("overclock", "Overclock"),
     ("neon", "Neon"),
+    ("outrun", "Outrun"),
     ("terminal", "Terminal"),
+    ("glitch", "Glitch"),
     ("arcade", "Arcade"),
     ("block", "Block"),
     ("transit", "Transit"),
     ("nordic", "Nordic"),
+    ("sakura", "Sakura"),
     ("aero", "Aero"),
     ("riso", "Riso"),
+    ("bricks", "Bricks"),
+    ("clay", "Clay"),
     ("bubblegum", "Bubblegum"),
 ];
 
@@ -233,13 +261,16 @@ pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> 
             crate::load_scene_auto(app, &names[i], "a command");
             show_osd_own_text(app, "Scene", &names[i], true, "scene", false, true);
         }
-        // A theme by id, or "" for the next one in the list.
+        // A theme by id, "" for the next one in the list, or "random" for a random one (from the
+        // themes ticked for Theme on start if two or more are, never the one in use).
         "theme" => {
             let s = {
                 let st = app.state::<Settings>();
                 let mut s = st.0.locked();
                 let now = settings::theme(&s);
-                let id = if target.is_empty() {
+                let id = if target == "random" {
+                    random_theme(&s, &now)
+                } else if target.is_empty() {
                     let i = THEMES
                         .iter()
                         .position(|(t, _)| *t == now)
@@ -310,6 +341,18 @@ pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn random_theme_skips_the_current_one_and_keeps_to_the_ticked_ones() {
+        for _ in 0..50 {
+            assert_ne!(random_theme(&json!({}), "graphite"), "graphite");
+            let two = json!({ "themePool": ["sakura", "clay", "halo"] });
+            assert_eq!(random_theme(&two, "sakura"), "clay");
+            // One ticked is too few: any theme but the current one.
+            let one = json!({ "themePool": ["clay"] });
+            assert_ne!(random_theme(&one, "clay"), "clay");
+        }
+    }
 
     #[test]
     fn route_swaps_need_two_different_routes() {

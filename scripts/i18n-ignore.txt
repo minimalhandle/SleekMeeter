@@ -117,3 +117,7 @@ Replay {1}.wav
 Driver
 OK
 Problem
+
+# Log lines in main.rs (the Voicemeeter window lock)
+Locked
+Unlocked

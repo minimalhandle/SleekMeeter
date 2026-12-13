@@ -18,7 +18,7 @@ const motions = opt('--motion', 'off,full').split(',');
 const secs = Number(opt('--secs', '8'));
 const headed = flag('--headed');
 const withSettings = flag('--settings');
-const themes = args.length ? args : ['graphite', 'halo', 'abyss', 'glass', 'neon', 'oled', 'overclock', 'aero', 'nordic', 'riso', 'transit', 'arcade', 'block', 'bubblegum', 'terminal'];
+const themes = args.length ? args : ['graphite', 'holo', 'abyss', 'snowfall', 'glass', 'neon', 'outrun', 'oled', 'overclock', 'aero', 'nordic', 'sakura', 'riso', 'clay', 'glitch', 'transit', 'arcade', 'block', 'bricks', 'bubblegum', 'terminal'];
 
 const root = resolve(process.env.PERF_ROOT || 'src'), profile = resolve('dist/perf-themes', String(Date.now()));
 mkdirSync(profile, { recursive: true });

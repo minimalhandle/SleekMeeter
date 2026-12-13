@@ -387,6 +387,8 @@ pub fn theme(s: &Value) -> String {
         Some("greenhouse") => "nordic".into(),
         Some("cassette") | Some("groovy") => "nordic".into(),
         Some("darkroom") | Some("watercolour") => "riso".into(),
+        // Retired in 0.24: Holo took its place.
+        Some("halo") => "holo".into(),
         Some(t) if !t.is_empty() => t.to_string(),
         _ if flag(s, "oled") => "oled".into(),
         _ => "graphite".into(),
@@ -463,7 +465,8 @@ mod tests {
         assert_eq!(t("sumi"), "graphite");
         assert_eq!(t("console"), "graphite");
         assert_eq!(theme(&serde_json::json!({})), "graphite");
-        assert_eq!(t("halo"), "halo");
+        assert_eq!(t("halo"), "holo");
+        assert_eq!(t("holo"), "holo");
         assert_eq!(t("abyss"), "abyss");
         assert_eq!(t("watercolour"), "riso");
         assert_eq!(t("aero"), "aero");
