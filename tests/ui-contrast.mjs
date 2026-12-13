@@ -256,14 +256,24 @@ try {
   const hideText = `(() => { const s = document.createElement('style'); s.id = 'contrast-hide'; s.textContent = '*,*::before,*::after,::placeholder{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}'; document.head.append(s); return 1; })()`;
   const showText = `(document.getElementById('contrast-hide')?.remove(), 1)`;
   // Measures one screenful (the page as it is now) and records what's too faint.
+  // Where everything is: if this changes between reading the text and taking the pictures (a
+  // layout pass that lands late on a busy PC, such as fitting names after mini mode opens), the
+  // text would be measured against whatever slid under it, so it's read and shot again. Only
+  // positions count (to the pixel), so live numbers that change width don't keep it waiting.
+  const where = ({ items, switches }) => JSON.stringify([items.map((it) => it.rects.map(([x, y]) => [Math.round(x), Math.round(y)])), switches.map((sw) => [Math.round(sw.r[0]), Math.round(sw.r[1])])]);
   const measure = async (theme, view, sel) => {
-    const { items, switches } = await run(`(${collect})(${JSON.stringify(sel)})`);
-    if (!items.length && !switches.length) return;
-    const lit = switches.length ? await shot() : null;
+    let items, switches, lit, bare;
+    for (let tries = 0; ; tries++) {
+      ({ items, switches } = await run(`(${collect})(${JSON.stringify(sel)})`));
+      if (!items.length && !switches.length) return;
+      lit = switches.length ? await shot() : null;
+      await run(hideText);
+      bare = await shot();
+      await run(showText);
+      if (tries === 4 || where(await run(`(${collect})(${JSON.stringify(sel)})`)) === where({ items, switches })) break;
+      await sleep(200);
+    }
     if (process.env.CONTRAST_SHOTS && switches.length) writeFileSync(`${output}/${shots}.json`, JSON.stringify({ view, switches }, null, 1));
-    await run(hideText);
-    const bare = await shot();
-    await run(showText);
     for (const it of items) {
       const vals = [];
       for (const [x, y, w, h] of it.rects) {

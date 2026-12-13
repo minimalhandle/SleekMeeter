@@ -2039,7 +2039,7 @@ body:not([data-theme="arcade"], [data-theme="bubblegum"], [data-theme="abyss"], 
 /* Muted: the colour plate is left off; only a faint blue proof remains. */
 :root body[data-theme="riso"] :is(.strip, .mini-row).muted { box-shadow: inset 0 0 0 2px #0078bf73, 4px 4px 0 #0078bf26; }
 :root body[data-theme="riso"] .strip.muted::before { opacity: .12; }
-:root body[data-theme="riso"] .strip.muted :is(.name, .readout) { color: #6a86a3; text-shadow: none; }
+:root body[data-theme="riso"] .strip.muted :is(.name, .readout) { color: #5a7896; text-shadow: none; }
 /* The channel icon: a dot of the channel's colour with the glyph knocked out of it. */
 :root body[data-theme="riso"] :is(.strip .head .chip, .mini-row .chip) {
   border-radius: 50%; color: #f8f4eb; background: var(--acc); box-shadow: 2px 1.5px 0 var(--rs-blue);
