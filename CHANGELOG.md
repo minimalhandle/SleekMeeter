@@ -19,6 +19,7 @@ This test version adds eight new themes and retires Halo, Overclock and Outrun, 
 - **Lighter themes:** Transit's little train no longer re-lays out the page on every frame (about 8 times less work with Full motion), and Abyss's drifting specks cost about a third less.
 - **About card:** click the Sleekmeeter logo in the top left to see the Sleekmeeter version, your Voicemeeter edition and version, the build ID and a link to the website. Click the build ID to copy it for a bug report. Press Esc or click anywhere else to close it. **What's new** and **Check for updates** are right there in the card too.
 - **Logo button:** in Bricks the logo showed a white box behind it when you hovered or clicked it; it now gets a faint tint in every theme. In Arcade the About card no longer wraps the Voicemeeter version onto two lines.
+- **Quitting with mic clean-up on:** Sleekmeeter could hook back into Voicemeeter in the moment it was closing, leaving Voicemeeter waiting on a mic clean-up that was no longer there. It now lets go once and stays out while it quits.
 - **Stream Deck:** the **Theme** key can pick the eight new themes, or **Random theme**: each press switches to a random one (from the ones ticked for Theme on start, if you ticked some). The update comes with Stream Deck plugin 0.24.0.1.
 
 ## 0.24.0-beta.2
