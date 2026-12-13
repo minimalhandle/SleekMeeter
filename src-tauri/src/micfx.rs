@@ -1846,6 +1846,11 @@ fn stop_listening(app: &AppHandle) {
 
 /* ---------- running ---------- */
 
+/// True once Sleekmeeter is quitting. Held while joining or leaving Voicemeeter's insert, so the
+/// loop can't join again between `shutdown` giving it back and the process exiting (that left
+/// Voicemeeter waiting on a client that no longer exists).
+static INSERT_GATE: Mutex<bool> = Mutex::new(false);
+
 fn unregister(api: &crate::vm::Api) {
     for l in &shared().lanes {
         l.active.store(false, Ordering::Release);
@@ -1860,9 +1865,12 @@ fn unregister(api: &crate::vm::Api) {
 /// Quitting: give Voicemeeter's insert back before the DLL goes, then close the plugins.
 pub fn shutdown(app: &AppHandle, api: Option<&crate::vm::Api>) {
     stop_listening(app);
+    let mut quitting = INSERT_GATE.locked();
+    *quitting = true;
     if let Some(api) = api {
         unregister(api);
     }
+    drop(quitting);
     crate::pluginhost::shutdown();
     crate::nvhost::shutdown();
 }
@@ -2351,6 +2359,11 @@ pub fn spawn(app: AppHandle) {
             } else if !vm_up {
                 global = "Waiting for Voicemeeter".into();
             }
+            let gate = INSERT_GATE.locked();
+            if *gate {
+                // Quitting: the insert has been given back and must stay that way.
+                break;
+            }
             if want_mode == 0 {
                 unregister(&api);
             } else {
@@ -2397,6 +2410,7 @@ pub fn spawn(app: AppHandle) {
                     seen = (n, Instant::now());
                 }
             }
+            drop(gate);
             if !global.is_empty() {
                 for v in chain_status.values_mut() {
                     v["running"] = json!(false);
