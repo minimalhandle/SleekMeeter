@@ -13,59 +13,28 @@ published version when it becomes available.
 
 ## What to try
 
-- **VB-Cable routes.** Assign Spotify to the Music input and open **Apps → Audio Flow**. Check that
-  the regular **CABLE-A Input** is shown when Music listens to the regular Cable A output.
-  Explicit assignments to **CABLE-A In 16ch** can still be selected in **Apps → Volumes**.
-- **Discord voice routing.** With Discord's output on **Windows Default**, drag Discord from the
-  Apps tray to its mixer input during a call. Check the input meter or **Apps → Audio Flow**
-  to verify that the voice stream moved to the selected input.
-- **App assignment feedback.** Drag an app to another input and use **Undo** in the notification.
-  Open the app chip’s **Check audio route** action to compare its saved destination and live
-  playback. If an input’s device changes, open **Apps → Saved assignments** to move its apps
-  to the new device.
-
-1. **Settings, reorganised.** Open each category and check nothing is missing or hard to find:
-   - **Microphone** starts with **Your mic** and **Talking while muted** (it used to be under
-     Streaming → Going live).
-   - **Appearance & layout → Mixer layout** holds Focused mixer, output names on routing buttons,
-     hiding Solo/Mono, A4/A5 (Potato), lock arrangement, Show / hide all device names,
-     Reset channel order and Reset the layout. Turn **Focused mixer** on here, then check the
-     ⋯ menu shows it ticked, and the other way round.
-   - **System & backup** now has **Language**, and **Backups** (was Backup and layout).
-   - Try **Search settings…** for "mic", "layout", "language" and "backup".
-2. **Level history** has no Settings section any more: open **⋯ → Level history** and use the
-   switch at the top of the window. With it off, the window says how to turn it on.
-3. **Clear all solos** is now a header button next to Undo. Solo an input: the button should
-   appear (with a Solo-coloured dot); click it and it should go away. It's no longer in the ⋯ menu,
-   and Ctrl+K finds it.
-4. **Themes.** Switch through them in Settings → Appearance:
-   - In Neon, Riso, Block, Arcade and Terminal, *Headphones* and *Stream mix* should show in full.
-     Rename a channel to something long and check it shrinks slightly before "…" cuts it.
-   - Arcade: B1/B2 should read clearly (not D1/D2).
-   - Block: the 0 dB mark is a black line. Riso: **Show hidden** sits on a paper chip.
-   - Nordic: Mute is red, not the orange used for routes that are on.
-   - Abyss: meters glow in each channel's colour. Halo: one blue-to-violet light. Neon: warm pink,
-     orange and yellow meters. Push a channel near 0 dB to see the top colours.
-5. **Stream Deck.** Sleekmeeter should offer the updated plugin (0.22.0.0); accept it, or install it
-   from Settings → Controls & remote → Stream Deck. Then try the new actions:
-   - **Discord mute** (mute or deafen), with Discord linked in Settings → Connected apps.
-   - **Go-live check**: press it; it shows ALL GOOD, what to check or how many problems for two
-     minutes, and ON AIR while OBS is streaming.
-   - **Stream loudness**: turn on Stream loudness in Settings → Streaming → Going live first.
-   - **Theme** (pick one, or Next theme): the main window should change straight away.
-   - **Fix my audio**, or set it to just restart the audio engine.
-   - **Load scene** set to **Next scene** / **Previous scene**; a fixed scene key lights up while
-     its scene is loaded.
-   - **Ducking dial**: turn to change how far ducking goes down, press to turn ducking on or off.
-   - **Channel dial**: hold it down while turning for 0.1 dB steps. A plain press still mutes, but
-     now on release, and not if you turned while holding.
-   - **Mute mic** key: with "You're muted" on, mute the mic and talk; the key should flash.
+1. **The 21 themes.** Open **Settings → Appearance & layout → Appearance** and use **Show all 21
+   themes** to switch through them. The mixer, mini mode, the tray volume panel and the volume
+   overlay should all follow.
+   - **Lacquer** (new, next to Neon): candy-paint channels with metal flake and a clear coat,
+     chrome keys, chrome-ringed meters and chrome caps with a dot of each channel’s colour.
+     Set **Theme motion** to Subtle or Full and a highlight glides across the paint now and then.
+   - **Ceramic** (new, just before Block): glossy white porcelain, with each channel’s colour as
+     a glaze on its icon, lit keys, meter and fader cap. Lit keys should be easy to read on every
+     channel colour, light or dark.
+   - **Overclock and Outrun are retired.** If you used one, this build moves you to Glitch
+     (from Overclock) or Neon (from Outrun) on its first start and says so once, with a button to
+     choose another theme.
+2. **Stream Deck.** Sleekmeeter should offer the updated plugin (0.24.0.1); accept it, or install it
+   from Settings → Controls & remote → Stream Deck. The **Theme** key should list Lacquer and
+   Ceramic and no longer offer Overclock or Outrun, and **Random theme** can land on the new ones.
 
 ## What still needs hands-on testing
 
-Automated checks passed: 146 Rust tests, 28 Stream Deck plugin tests and the headless UI check.
-The new Stream Deck actions have not been tried on a real Stream Deck yet, so the feel of the
-dial press-on-release, the key artwork at real size and Discord/OBS states need a look on hardware.
+Automated checks passed: the layout check for all 21 themes, the contrast check for Lacquer and
+Ceramic, and the Rust test for retired themes.
+The new themes haven’t been seen on a real high-DPI screen or with Windows reduced motion on,
+and the Stream Deck Theme key hasn’t been pressed on hardware with this plugin.
 To return to the normal version, quit this beta and start your installed Sleekmeeter;
 restore a Voicemeeter backup if you want to undo mixer changes.
 
