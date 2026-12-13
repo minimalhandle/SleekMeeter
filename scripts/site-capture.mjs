@@ -2,7 +2,7 @@
 // using headless Microsoft Edge, so every theme is shot the same way.
 //   1. Serve src/ (npm run preview, or any static server).
 //   2. node scripts/site-capture.mjs http://localhost:8000
-//      Put theme ids after the address (… http://localhost:8000 overclock) to shoot only those, without the output mix.
+//      Put theme ids after the address (… http://localhost:8000 glitch) to shoot only those, without the output mix.
 // Writes site/img/themes/<id>.webp (1440x812) and site/img/mix.webp.
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 const BASE = (process.argv[2] || "http://localhost:8000").replace(/\/$/, "");
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "site", "img");
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
-const THEMES = ["graphite", "oled", "holo", "abyss", "snowfall", "glass", "overclock", "neon", "outrun", "terminal", "glitch", "arcade", "block", "transit", "nordic", "sakura", "aero", "riso", "bricks", "clay", "bubblegum"];
+const THEMES = ["graphite", "oled", "holo", "abyss", "snowfall", "glass", "lacquer", "neon", "terminal", "glitch", "arcade", "ceramic", "block", "transit", "nordic", "sakura", "aero", "riso", "bricks", "clay", "bubblegum"];
 const ONLY = process.argv.slice(3);
 const W = 1440, H = 812;
 

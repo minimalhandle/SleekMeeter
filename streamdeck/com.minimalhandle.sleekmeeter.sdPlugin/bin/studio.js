@@ -175,7 +175,7 @@ function renderKey(c,e) {
   }
 }
 // Themes a key can switch to, with the colour each key shows (the site's swatches).
-const THEMES=[['graphite','Graphite','#3fe0ff'],['oled','OLED black','#9a9ba3'],['holo','Holo','#c9b8ff'],['abyss','Abyss','#3ff2d6'],['snowfall','Snowfall','#9fd0ff'],['glass','Glass','#b18bff'],['overclock','Overclock','#00e5ff'],['neon','Neon','#ec48be'],['outrun','Outrun','#ff2a6d'],['terminal','Terminal','#76d48e'],['glitch','Glitch','#ff2bd6'],['arcade','Arcade','#b271f3'],['block','Block','#ffe358'],['transit','Transit','#4aa3e8'],['nordic','Nordic','#9fb0a9'],['sakura','Sakura','#f29ab3'],['aero','Aero','#1aa7e8'],['riso','Riso','#ff48b0'],['bricks','Bricks','#e3242b'],['clay','Clay','#e2725b'],['bubblegum','Bubblegum','#f1a4c9']];
+const THEMES=[['graphite','Graphite','#3fe0ff'],['oled','OLED black','#9a9ba3'],['holo','Holo','#c9b8ff'],['abyss','Abyss','#3ff2d6'],['snowfall','Snowfall','#9fd0ff'],['glass','Glass','#b18bff'],['lacquer','Lacquer','#e0283f'],['neon','Neon','#ec48be'],['terminal','Terminal','#76d48e'],['glitch','Glitch','#ff2bd6'],['arcade','Arcade','#b271f3'],['ceramic','Ceramic','#2448a8'],['block','Block','#ffe358'],['transit','Transit','#4aa3e8'],['nordic','Nordic','#9fb0a9'],['sakura','Sakura','#f29ab3'],['aero','Aero','#1aa7e8'],['riso','Riso','#ff48b0'],['bricks','Bricks','#e3242b'],['clay','Clay','#e2725b'],['bubblegum','Bubblegum','#f1a4c9']];
 const GOLIVE_SHOWN_MS=120000;
 // Talk-over ducking dial: how far other audio goes down, and whether ducking is on.
 function renderDuckDial(c,e) {

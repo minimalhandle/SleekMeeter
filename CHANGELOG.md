@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+- **Two new themes:** pick them in **Settings → Appearance & layout → Appearance**. The mixer, mini mode, the tray volume panel and the volume overlay all follow them.
+  - **Lacquer:** show-car paint, with each channel a panel of deep candy lacquer in its own colour, metal flake under a glossy clear coat, chrome keys, chrome-ringed meters and machined chrome fader caps. When Theme motion is on, a highlight glides across the paint now and then.
+  - **Ceramic:** glazed porcelain, with glossy white ceramic channels, each channel's colour as a glaze on its icon, lit keys and meter, and glossy ceramic pebbles for fader caps.
+- **Overclock and Outrun retired:** they were too close to Glitch and Neon. If you used Overclock, Sleekmeeter switches you to Glitch; if you used Outrun, to Neon. It says so once, with a button to choose another theme. Sleekmeeter still has 21 themes.
+- **Stream Deck:** the **Theme** key can pick Lacquer and Ceramic, and no longer offers Overclock or Outrun.
+
 ## 0.24.0-beta.3
 This test version adds seven new themes and retires Halo, taking Sleekmeeter to 21 (seven full rows of three in Settings). It can pick a random theme each time it starts, makes text, buttons and switches easy to read in every theme, and shows the version, What's new and an update check when you click the Sleekmeeter logo.
 

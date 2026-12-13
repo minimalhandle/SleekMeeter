@@ -379,7 +379,6 @@ pub fn theme(s: &Value) -> String {
         | Some("afterhours") | Some("caldera") | Some("blueprint") | Some("letterpress")
         | Some("eventhorizon") | Some("lunar") | Some("observatory") | Some("mission")
         | Some("sumi") | Some("console") => "graphite".into(),
-        Some("hyrule") => "overclock".into(),
         Some("hadal") => "glass".into(),
         Some("sticker") => "block".into(),
         // Retired in 0.22: each moves to the closest theme that stays.
@@ -387,8 +386,10 @@ pub fn theme(s: &Value) -> String {
         Some("greenhouse") => "nordic".into(),
         Some("cassette") | Some("groovy") => "nordic".into(),
         Some("darkroom") | Some("watercolour") => "riso".into(),
-        // Retired in 0.24: Holo took its place.
+        // Retired in 0.24: Holo took Halo's place; Overclock and Outrun were too close to Glitch and Neon.
         Some("halo") => "holo".into(),
+        Some("hyrule") | Some("overclock") => "glitch".into(),
+        Some("outrun") => "neon".into(),
         Some(t) if !t.is_empty() => t.to_string(),
         _ if flag(s, "oled") => "oled".into(),
         _ => "graphite".into(),
@@ -461,7 +462,9 @@ mod tests {
         assert_eq!(t("cassette"), "nordic");
         assert_eq!(t("groovy"), "nordic");
         assert_eq!(t("darkroom"), "riso");
-        assert_eq!(t("hyrule"), "overclock");
+        assert_eq!(t("hyrule"), "glitch");
+        assert_eq!(t("overclock"), "glitch");
+        assert_eq!(t("outrun"), "neon");
         assert_eq!(t("sumi"), "graphite");
         assert_eq!(t("console"), "graphite");
         assert_eq!(theme(&serde_json::json!({})), "graphite");

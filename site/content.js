@@ -91,8 +91,8 @@ export const featureGroups = [
   },
   {
     id: 'workspace', name: 'Appearance & workspace', items: [
-      ['21 themes', 'Choose Graphite, OLED black, Holo, Abyss, Snowfall, Glass, Overclock, Neon, Outrun, Terminal, Glitch, Arcade, Block, Transit, Nordic, Sakura, Aero, Riso, Bricks, Clay or Bubblegum.'],
-      ['Holo, Snowfall, Outrun, Glitch, Sakura, Bricks and Clay', 'Seven new themes: holographic foil, a snowy night with fairy lights, an 80s sunset drive, a corrupted signal, spring blossom, toy building bricks and claymation.', 'New in 0.24 · test version'],
+      ['21 themes', 'Choose Graphite, OLED black, Holo, Abyss, Snowfall, Glass, Lacquer, Neon, Terminal, Glitch, Arcade, Ceramic, Block, Transit, Nordic, Sakura, Aero, Riso, Bricks, Clay or Bubblegum.'],
+      ['Holo, Snowfall, Lacquer, Glitch, Ceramic, Sakura, Bricks and Clay', 'Eight new themes: holographic foil, a snowy night with fairy lights, show-car candy paint, a corrupted signal, glazed porcelain, spring blossom, toy building bricks and claymation.', 'New in 0.24 · test version'],
       ['Theme motion', 'Set Off, Subtle or Full motion for every theme. Windows reduced-motion settings take priority.'],
       ['Channel personalization', 'Rename strips, pick icons and colors, reorder or hide channels, lock the arrangement and show or hide device names.'],
       ['Focused mixer', 'Show faders, meters, Mute and active sends. Open the full controls for each input as needed.'],
@@ -123,8 +123,8 @@ export const themes = [
   ['graphite', 'Graphite', '#3fe0ff'], ['oled', 'OLED black', '#73746d'],
   ['holo', 'Holo', '#c9b8ff'], ['abyss', 'Abyss', '#3ff2d6'],
   ['snowfall', 'Snowfall', '#9fd0ff'], ['glass', 'Glass', '#b18bff'],
-  ['overclock', 'Overclock', '#00e5ff'], ['neon', 'Neon', '#ec48be'], ['outrun', 'Outrun', '#ff2a6d'],
-  ['terminal', 'Terminal', '#76d48e'], ['glitch', 'Glitch', '#ff2bd6'], ['arcade', 'Arcade', '#b271f3'],
+  ['lacquer', 'Lacquer', '#e0283f'], ['neon', 'Neon', '#ec48be'],
+  ['terminal', 'Terminal', '#76d48e'], ['glitch', 'Glitch', '#ff2bd6'], ['arcade', 'Arcade', '#b271f3'], ['ceramic', 'Ceramic', '#2448a8'],
   ['block', 'Block', '#ffe358'], ['transit', 'Transit', '#0a7ad1'],
   ['nordic', 'Nordic', '#71807a'], ['sakura', 'Sakura', '#f29ab3'], ['aero', 'Aero', '#1aa7e8'], ['riso', 'Riso', '#ff48b0'],
   ['bricks', 'Bricks', '#e3242b'], ['clay', 'Clay', '#e2725b'], ['bubblegum', 'Bubblegum', '#f1a4c9'],

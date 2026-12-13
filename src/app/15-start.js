@@ -15,12 +15,12 @@ const THEMES = [
   ["abyss", "Abyss", "The deep sea at night: bioluminescent rims, plankton meters and glowing lure faders"],
   ["snowfall", "Snowfall", "A snowy winter night: snow on every channel, knitted bands, fairy lights and snowball faders"],
   ["glass", "Glass", "Clear panes with prism rims over a bright, ever-moving spectrum of light"],
-  ["overclock", "Overclock", "Carbon-fibre gaming rig with RGB light pipes, RGB meters and angled faders"],
+  ["lacquer", "Lacquer", "Show-car paint: candy lacquer channels with metal flake under a glossy clear coat, chrome keys and machined chrome faders"],
   ["neon", "Neon", "Neon signs on a brick wall: glass-tube outlines, tube-capsule faders and synth-coloured meters"],
-  ["outrun", "Outrun", "An 80s sunset drive: a striped sun over a rolling neon grid, chrome type and slanted keys"],
   ["terminal", "Terminal", "Green phosphor, monospace, square corners"],
   ["glitch", "Glitch", "A corrupted signal: scanlines, magenta and cyan colour-split edges, pixel-block meters and block faders"],
   ["arcade", "Arcade", "8-bit cabinet with pixel corners and bright colours"],
+  ["ceramic", "Ceramic", "Glazed porcelain: glossy white ceramic channels, each in its own coloured glaze, with ceramic pebble faders"],
   ["block", "Block", "Thick outlines, hard shadows and bright colour blocks"],
   ["transit", "Transit", "Station signage: line-coloured channels, interchange faders and a little train"],
   ["nordic", "Nordic", "Sage wool felt, linen keys, oak knobs and an oak shelf under each group"],
@@ -40,15 +40,15 @@ const RETIRED = {
   afterhours: "graphite", caldera: "graphite", blueprint: "graphite",
   letterpress: "graphite", eventhorizon: "graphite", lunar: "graphite",
   observatory: "graphite", mission: "graphite", sumi: "graphite",
-  hyrule: "overclock", hadal: "glass", sticker: "block",
+  hyrule: "glitch", hadal: "glass", sticker: "block",
   // Retired in 0.22: each moves to the closest theme that stays.
   peach: "bubblegum", greenhouse: "nordic", cassette: "nordic", groovy: "nordic", console: "graphite",
   darkroom: "riso", watercolour: "riso",
-  // Retired in 0.24: Holo took its place.
-  halo: "holo",
+  // Retired in 0.24: Holo took Halo's place; Overclock and Outrun were too close to Glitch and Neon.
+  halo: "holo", overclock: "glitch", outrun: "neon",
 };
 // Said once, to anyone still on a theme retired in this version: [its name, where it went].
-const RETIRED_NOTICE = { halo: ["Halo", "Holo"] };
+const RETIRED_NOTICE = { halo: ["Halo", "Holo"], overclock: ["Overclock", "Glitch"], outrun: ["Outrun", "Neon"] };
 const currentTheme = () => {
   const t = RETIRED[settings.theme] || settings.theme;
   return THEMES.some((x) => x[0] === t) ? t : settings.oled ? "oled" : "graphite";
@@ -81,7 +81,6 @@ const THEME_LOGOS = {
   aero: '<defs><linearGradient id="bm-ae" x2="0" y2="1"><stop stop-color="#8fdcff"/><stop offset="1" stop-color="#1590d6"/></linearGradient></defs><rect x="1" y="1" width="22" height="22" rx="7" fill="url(#bm-ae)" stroke="#0d6fb0" stroke-width=".6"/>' + markBars("#fff", "#fff", "#c9f7c1", "#ffffff40") + '<path d="M1.5 8a6.5 6.5 0 0 1 6.5-6.5h8A6.5 6.5 0 0 1 22.5 8v2H1.5z" fill="#fff" fill-opacity=".35"/>',
   riso: '<rect x="3" y="3" width="20" height="20" fill="#ff48b0"/><rect x="1" y="1" width="20" height="20" fill="#f8f4eb" stroke="#0078bf" stroke-width="1.6"/>' + markBars("#0078bf", "#0078bf", "#ff48b0", "", 0, [5.4, 9.9, 14.4]),
   glass: '<circle cx="12" cy="12" r="11" fill="#ffffff3a" stroke="#ffffffcc" stroke-width=".8"/><ellipse cx="9" cy="6" rx="6" ry="3" fill="#ffffff70"/>' + markBars("#fff", "#fff", "#cfefff", "#ffffff40"),
-  overclock: '<path d="M5 1h18v17l-5 5H1V5z" fill="#12141b" stroke="#2c3240" stroke-width=".7"/><path d="M1.6 5.5v17" stroke="#00e5ff" stroke-width="1.4"/>' + markBars("#00e5ff", "#7b5cff", "#2bff9a", "#1a1d26", 0),
   transit: '<rect x="1" y="1" width="22" height="22" rx="5" fill="#1b1b1b"/><path d="M7.1 5v14M12.1 5v14M17.1 5v14" stroke="#ffffff30" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="2 2"/><path d="M7.1 19v-7M12.1 19V8M17.1 19v-5" stroke-width="2.2" stroke-linecap="round"/><circle cx="7.1" cy="12" r="2.2" fill="#fff" stroke="#e8502e" stroke-width="1.2"/><circle cx="12.1" cy="8" r="2.2" fill="#fff" stroke="#0a7ad1" stroke-width="1.2"/><circle cx="17.1" cy="14" r="2.2" fill="#fff" stroke="#00985f" stroke-width="1.2"/>',
   neon: '<rect x="1.8" y="1.8" width="20.4" height="20.4" rx="6" fill="none" stroke="#ff2e97" stroke-width="1.6"/>' + markBars("#ff2e97", "#ff2e97", "#19f0ff", ""),
   terminal: '<rect x="1.5" y="1.5" width="21" height="21" fill="#021a0a" stroke="#3dff7a" stroke-width="1"/>' + markBars("#3dff7a", "#3dff7a", "#b6ff5c", "#0a3318", 0),
@@ -89,12 +88,13 @@ const THEME_LOGOS = {
   block: '<rect x="4" y="4" width="19" height="19" fill="#111"/><rect x="1" y="1" width="19" height="19" fill="#ffe24a" stroke="#111" stroke-width="2"/><rect x="4.5" y="9" width="3" height="8" fill="#ff6b1a" stroke="#111"/><rect x="9" y="5.5" width="3" height="11.5" fill="#8a5cff" stroke="#111"/><rect x="13.5" y="8" width="3" height="9" fill="#2ad1ff" stroke="#111"/>',
   bubblegum: '<defs><linearGradient id="bm-bg" x2="0" y2="1"><stop stop-color="#ff9ed2"/><stop offset="1" stop-color="#ff3d9a"/></linearGradient></defs><path d="M12 22C4 16.5 1 12.5 1 8.3 1 4.8 3.6 2.4 6.7 2.4c2.1 0 3.9 1.1 5.3 2.9 1.4-1.8 3.2-2.9 5.3-2.9 3.1 0 5.7 2.4 5.7 5.9 0 4.2-3 8.2-11 13.7z" fill="url(#bm-bg)"/><ellipse cx="6.5" cy="6.4" rx="2.4" ry="1.4" fill="#ffffffaa" transform="rotate(-25 6.5 6.4)"/>' + markBars("#fff", "#fff", "#e9dcff", "#ffffff40", 1.1, [7.4, 11, 14.6], 7.5, 10),
   holo: '<defs><linearGradient id="bm-ho" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#7df3ff"/><stop offset=".35" stop-color="#b99bff"/><stop offset=".7" stop-color="#ff8fcf"/><stop offset="1" stop-color="#ffe08a"/></linearGradient></defs><rect x="1" y="1" width="22" height="22" rx="7" fill="#15141d"/><rect x="1.6" y="1.6" width="20.8" height="20.8" rx="6.4" fill="none" stroke="url(#bm-ho)" stroke-width="1.2"/>' + markBars("url(#bm-ho)", "url(#bm-ho)", "#7df3ff", "#ffffff14"),
-  outrun: '<defs><linearGradient id="bm-or" x2="0" y2="1"><stop stop-color="#ffe26a"/><stop offset=".5" stop-color="#ff8a3d"/><stop offset="1" stop-color="#ff2a6d"/></linearGradient></defs><rect x="1" y="1" width="22" height="22" rx="2" fill="#1d0640"/><circle cx="12" cy="13" r="8" fill="url(#bm-or)"/><path d="M3 14.2h18M3 16.6h18M3 18.8h18" stroke="#1d0640" stroke-width="1.1"/><path d="M1 20.5h22" stroke="#2de2e6" stroke-width="1"/>',
   snowfall: '<rect x="1" y="1" width="22" height="22" rx="7" fill="#1d2b4b"/><path d="M1 7.5V8a7 7 0 0 1 7-7h8a7 7 0 0 1 7 7v-.5c-1.6 1.6-3 .6-4.4 1.4-1.6.9-3.2-.4-4.9.3-1.8.7-3.3-.6-5 .1C5.9 10 3 9.6 1 7.5z" fill="#fff"/>' + markBars("#e0435a", "#3aa36b", "#f2c14e", "#ffffff1f", 1.1, [6, 11, 16], 10, 10),
   sakura: '<g transform="translate(12 12)" fill="#ffd3df" stroke="#e0618a" stroke-width=".7"><path id="bm-sk" d="M0 0C-4-3-4-9 0-11-.8-9.6.8-9.6 0-11 4-9 4-3 0 0Z"/><use href="#bm-sk" transform="rotate(72)"/><use href="#bm-sk" transform="rotate(144)"/><use href="#bm-sk" transform="rotate(216)"/><use href="#bm-sk" transform="rotate(288)"/></g><circle cx="12" cy="12" r="2.6" fill="#c8323a"/>',
   bricks: '<rect x="1" y="5" width="22" height="17" rx="2.5" fill="#e3242b"/><rect x="1" y="19" width="22" height="3" rx="1.5" fill="#9a1015"/><rect x="4" y="2" width="6" height="4" rx="1.2" fill="#e3242b"/><rect x="14" y="2" width="6" height="4" rx="1.2" fill="#e3242b"/><rect x="4" y="2" width="6" height="1.4" rx=".7" fill="#ff7a7e"/><rect x="14" y="2" width="6" height="1.4" rx=".7" fill="#ff7a7e"/>' + markBars("#fff", "#fff", "#ffe14a", "#00000033", 1.1, [6, 11, 16], 8, 10),
   clay: '<path d="M3 3.5c5-3 13-3 18 0 2.2 5 2.2 12 0 16.5-5 3-13 3-18 0-2.2-5-2.2-11.5 0-16.5z" fill="#e2725b"/><path d="M4 5c4-2 10-2 15-.5" stroke="#ffffff70" stroke-width="1.4" fill="none" stroke-linecap="round"/>' + markBars("#fff7ec", "#fff7ec", "#fff7ec", "#00000026", 1.1),
   glitch: '<rect x="0" y="0" width="22" height="22" fill="none" stroke="#ff2bd6" stroke-width="1" opacity=".8"/><rect x="2" y="2" width="21.5" height="21.5" fill="none" stroke="#00f0ff" stroke-width="1" opacity=".8"/><rect x="1" y="1" width="22" height="22" fill="#0b0a10"/>' + markBars("#ff2bd6", "#00f0ff", "#e8ff00", "#ffffff14", 0),
+  lacquer: '<defs><radialGradient id="bm-lq" cx=".3" cy="0" r="1.1"><stop stop-color="#e0606e"/><stop offset=".4" stop-color="#b3001b"/><stop offset="1" stop-color="#4a000b"/></radialGradient></defs><rect x="1" y="1" width="22" height="22" rx="6" fill="url(#bm-lq)"/><path d="M1.6 9.5 9.5 1.6h3.4L1.6 12.9z" fill="#ffffff38"/>' + markBars("#fff", "#fff", "#fff", "#00000045"),
+  ceramic: '<rect x="1" y="1" width="22" height="22" rx="8" fill="#fbfbf9" stroke="#00000014" stroke-width=".6"/><ellipse cx="9" cy="4.5" rx="6" ry="2" fill="#fff"/>' + markBars("#2448a8", "#5f9a84", "#c8643c", "#00000014"),
   graphite: '<rect x="1" y="1" width="22" height="22" rx="7" fill="#1d1e23" stroke="#ffffff24" stroke-width=".8"/>' + markBars("#7b93ff", "#7b93ff", "#3ddc97", "#2c2d34"),
   abyss: '<defs><radialGradient id="bm-ab" cx=".5" cy=".1" r="1"><stop stop-color="#0f4a66"/><stop offset=".6" stop-color="#06182a"/><stop offset="1" stop-color="#020812"/></radialGradient></defs><rect x="1" y="1" width="22" height="22" rx="7" fill="url(#bm-ab)" stroke="#3ff2d666" stroke-width=".6"/>' + markBars("#3ff2d6", "#3ff2d6", "#7fb8ff", "#7fe9ff1f") + '<circle cx="18.6" cy="4.4" r=".8" fill="#e6fffb" opacity=".8"/><circle cx="4.8" cy="7.2" r=".5" fill="#e6fffb" opacity=".5"/>',
   nordic: '<defs><radialGradient id="bm-no" cx=".5" cy="0" r="1.1"><stop stop-color="#71807a"/><stop offset="1" stop-color="#4b5853"/></radialGradient></defs><rect x="1" y="1" width="22" height="22" rx="7" fill="url(#bm-no)"/>' + markBars("#f5f2ec", "#f5f2ec", "#d9774b", "#0000003a"),

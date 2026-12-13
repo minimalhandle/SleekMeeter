@@ -146,7 +146,7 @@ Choose from twenty-one themes in **Settings → Appearance & layout → Appearan
 
 **Theme on start** can give you a different theme each time Sleekmeeter starts. Choose **A random theme** to pick from all of them, or **A random one of those I tick** and untick the ones you don't want (with fewer than two ticked, it picks from all of them). It never picks the same theme twice in a row, and you can still pick one yourself at any time. **Surprise me**, beside **Show all 21 themes**, switches to a random theme right away, and the Stream Deck **Theme** key has a **Random theme** choice that does the same on each press.
 
-Halo was retired in 0.24 because it was too close to Holo. If you were using it, Sleekmeeter moves you to Holo and says so once, with a button to choose another theme.
+Halo was retired in 0.24 because it was too close to Holo, and Overclock and Outrun because they were too close to Glitch and Neon. If you were using one of them, Sleekmeeter moves you to the closest theme (Holo, Glitch or Neon) and says so once, with a button to choose another theme.
 
 <table>
 <tr>
@@ -160,14 +160,14 @@ Halo was retired in 0.24 because it was too close to Holo. If you were using it,
 <td align="center" valign="top"><img src="../site/img/themes/glass.webp" alt="Glass with clear panes, prism rims and spectrum meters over bright moving light" width="260"><br><sub><b>Glass</b></sub></td>
 </tr>
 <tr>
-<td align="center" valign="top"><img src="../site/img/themes/overclock.webp" alt="Overclock with carbon-fibre panels, RGB light pipes, RGB meters and angled faders" width="260"><br><sub><b>Overclock</b></sub></td>
+<td align="center" valign="top"><img src="../site/img/themes/lacquer.webp" alt="Lacquer with candy-paint channels under a glossy clear coat, chrome keys and chrome fader caps" width="260"><br><sub><b>Lacquer</b></sub></td>
 <td align="center" valign="top"><img src="../site/img/themes/neon.webp" alt="The Neon theme" width="260"><br><sub><b>Neon</b></sub></td>
-<td align="center" valign="top"><img src="../site/img/themes/outrun.webp" alt="Outrun with a striped sunset sun over a neon grid, slanted keys and chrome faders" width="260"><br><sub><b>Outrun</b></sub></td>
+<td align="center" valign="top"><img src="../site/img/themes/terminal.webp" alt="The Terminal theme" width="260"><br><sub><b>Terminal</b></sub></td>
 </tr>
 <tr>
-<td align="center" valign="top"><img src="../site/img/themes/terminal.webp" alt="The Terminal theme" width="260"><br><sub><b>Terminal</b></sub></td>
 <td align="center" valign="top"><img src="../site/img/themes/glitch.webp" alt="Glitch with scanlined black channels, magenta and cyan colour-split edges, pixel-block meters and block faders" width="260"><br><sub><b>Glitch</b></sub></td>
 <td align="center" valign="top"><img src="../site/img/themes/arcade.webp" alt="The Arcade theme" width="260"><br><sub><b>Arcade</b></sub></td>
+<td align="center" valign="top"><img src="../site/img/themes/ceramic.webp" alt="Ceramic with glossy white porcelain channels, coloured glazes and ceramic pebble fader caps" width="260"><br><sub><b>Ceramic</b></sub></td>
 </tr>
 <tr>
 <td align="center" valign="top"><img src="../site/img/themes/block.webp" alt="The Block theme" width="260"><br><sub><b>Block</b></sub></td>
