@@ -94,8 +94,15 @@ fn payload(id: &str, edition: &str) -> Value {
     json!({ "id": id, "version": env!("CARGO_PKG_VERSION"), "edition": edition })
 }
 
-fn send(url: &str, body: &Value) -> Result<(), String> {
-    ureq::post(url)
+/// Why a ping didn't go: worth another try later, or turned away by the server (a 4xx), which
+/// trying again the same day won't change.
+enum Failed {
+    Later(String),
+    Refused(String),
+}
+
+fn send(url: &str, body: &Value) -> Result<(), Failed> {
+    match ureq::post(url)
         .set(
             "User-Agent",
             concat!("Sleekmeeter/", env!("CARGO_PKG_VERSION")),
@@ -103,9 +110,15 @@ fn send(url: &str, body: &Value) -> Result<(), String> {
         .set("Content-Type", "application/json")
         .timeout(Duration::from_secs(8))
         .send_string(&body.to_string())
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+    {
+        Ok(_) => Ok(()),
+        Err(e @ ureq::Error::Status(400..=499, _)) => Err(Failed::Refused(e.to_string())),
+        Err(e) => Err(Failed::Later(e.to_string())),
+    }
 }
+
+/// The day the server last turned the ping away: no more tries until tomorrow.
+static REFUSED_ON: Mutex<Option<String>> = Mutex::new(None);
 
 /// Sends today's ping if the user agreed and it hasn't gone yet; forgets the ID if they didn't.
 fn tick(app: &AppHandle) {
@@ -131,13 +144,21 @@ fn tick(app: &AppHandle) {
     if saved["id"] == json!(id) && saved["sent"] == json!(day) {
         return;
     }
+    if REFUSED_ON.locked().as_deref() == Some(day.as_str()) {
+        return;
+    }
     match send(URL, &payload(&id, edition)) {
         Ok(()) => {
             saved = json!({ "id": id, "sent": day });
             let _ = std::fs::write(&path, saved.to_string());
         }
         // Offline or the site is down: try again later, quietly.
-        Err(e) => log_info!("Usage count not sent this time: {e}"),
+        Err(Failed::Later(e)) => log_info!("Usage count not sent this time: {e}"),
+        // Turned away: once a day is enough (it was every 10 minutes, all day).
+        Err(Failed::Refused(e)) => {
+            log_info!("Usage count turned away by the server ({e}); trying again tomorrow");
+            *REFUSED_ON.locked() = Some(day);
+        }
     }
 }
 

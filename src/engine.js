@@ -107,6 +107,7 @@
     sceneRules: [], checkUpdates: false, betaUpdates: false, skippedVersion: "", streamDeckOffered: "", usagePing: null, oled: false,
     fades: { on: true, muteMs: 250, sceneMs: 1200 },
     ducking: { on: false, trigger: "Strip[0]", also: [], targets: [], amount: 12, threshold: -40, attackMs: 150, releaseMs: 800, holdMs: 700, voiceAware: false, speechThreshold: 0.6 },
+    autoUpmix: { on: false, source: "", bus: "", mode: "UpMix41" },
     autoRestart: true, btWarn: true, keepWindowsOutput: false, overlayScreen: "",
     panelLayout: "rows", panelScale: 100, panelOpacity: 100, panelIcons: true, panelMute: true, panelMeters: true,
     panelRestore: false, panelDiscord: false,
@@ -163,6 +164,7 @@
     clearAudioEvents() { return this.invoke("audio_events_clear"); }
     onAudioEventsChanged(cb) { return this.listen("audio-events-changed", cb); }
     micTuneMeter(strip) { return this.invoke("mic_tune_meter", { strip }); }
+    meterDetail(strip, bus) { return this.invoke("vm_meter_detail", { strip, bus }); }
     micTuneChange(strip, expected, next, preview) { return this.invoke("mic_tune_change", { strip, expected, next, preview }); }
     micTuneFinish(keep) { return this.invoke("mic_tune_finish", { keep }); }
     onMicTuneEnded(cb) { return this.listen("mic-tune-ended", (e) => cb(e.payload)); }
@@ -473,6 +475,7 @@
       return { playback: (await this.appRouteDevices()).map(({ id }) => ({ id, rate: 48000 })), mixer: [], insertRate: null };
     }
     onAudioEventsChanged(cb) { this._audioEventsChanged = cb; return Promise.resolve(); }
+    meterDetail(strip, bus) { this._detail = strip != null ? { strip } : bus != null ? { bus } : null; return Promise.resolve(); }
     micTuneMeter(strip, phase) { this._micTuneMeter = strip == null ? null : { strip, phase }; return Promise.resolve(); }
     async micTuneChange(strip, expected, next, preview) {
       if (this._micTunePreview) throw new Error("Stop the current preview first.");
@@ -1389,7 +1392,17 @@
       const m = this._micTuneMeter;
       const pre = m ? [-57, -27, -15][m.phase] + Math.sin(t * 12) * 3 : undefined;
       const micTune = m ? { strip: m.strip, pre, post: pre + st.strips[m.strip].gain } : undefined;
-      return { inputs, outputs, micTune };
+      // The drawer's multichannel meter: L/R from the pair, a film-like spread on the rest.
+      let detail;
+      const d = this._detail;
+      const pair = d && (d.strip != null ? inputs[d.strip] : outputs[d.bus]);
+      if (pair) {
+        const base = Math.max(pair[0], pair[1]);
+        const film = d.strip != null ? n(0.15, 0) > 0.5 : true;
+        const rest = [-4, -10, -8, -8, -14, -14].map((off, c) => (film && base > -150 ? base + off + 2 * Math.sin(t * (3 + c)) : -200));
+        detail = { ...d, db: [pair[0], pair[1], ...rest] };
+      }
+      return { inputs, outputs, micTune, detail };
     }
   }
 

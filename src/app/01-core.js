@@ -1142,6 +1142,7 @@ function applyLevels(lv) {
     if (pair) ch.meter.target = pair;
   });
   wakeMeters();
+  if (mcMeter) paintMultichannel(lv);
   if (settingsDlg.open) paintDuckLevel(false, lv);
   if (recDlg.open) paintRecLevel(lv);
   checkClip(lv);

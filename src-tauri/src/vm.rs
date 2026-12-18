@@ -12,6 +12,21 @@ use libloading::Library;
 use serde_json::{json, Value};
 use std::ffi::{c_char, CString};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicI32, Ordering};
+
+/// The channel whose every channel the drawer's multichannel meter shows: a strip's index, a
+/// bus's index + 100, or -1 for none. Only that one channel's 8 levels go out with the meters.
+static METER_DETAIL: AtomicI32 = AtomicI32::new(-1);
+
+/// Ask for (or, with both None, stop) the 8 per-channel levels of one strip or bus.
+pub fn set_meter_detail(strip: Option<usize>, bus: Option<usize>) {
+    let v = match (strip, bus) {
+        (Some(i), _) if i < 100 => i as i32,
+        (_, Some(j)) if j < 100 => 100 + j as i32,
+        _ => -1,
+    };
+    METER_DETAIL.store(v, Ordering::Relaxed);
+}
 
 type FnVoid = unsafe extern "system" fn() -> i32;
 type FnLongIn = unsafe extern "system" fn(i32) -> i32;
@@ -660,8 +675,41 @@ impl Api {
         })
     }
 
+    /// dBFS of every channel in a block (kind as in level_db), to 0.1 dB. Poll thread only.
+    pub fn channel_levels(&self, kind: i32, base: usize, count: usize) -> Vec<f32> {
+        (0..count)
+            .map(|c| (self.level_db(kind, base + c) * 10.0).round() / 10.0)
+            .collect()
+    }
+
+    /// Where an 8-channel virtual input's channels start (None for a hardware input).
+    pub fn virtual_strip_base(layout: &Layout, strip: usize) -> Option<usize> {
+        (strip >= layout.hw_strips && strip < layout.strips())
+            .then(|| layout.hw_strips * 2 + (strip - layout.hw_strips) * 8)
+    }
+
     /// Meter data for every strip and bus. Must be called from the poll thread only.
     pub fn levels(&self, layout: &Layout) -> Value {
+        let mut out = self.level_pairs(layout);
+        // The drawer's multichannel meter: all 8 channels of the one strip or bus it shows.
+        let d = METER_DETAIL.load(Ordering::Relaxed);
+        let detail = if d >= 100 && ((d - 100) as usize) < layout.buses() {
+            let j = (d - 100) as usize;
+            Some(json!({ "bus": j, "db": self.channel_levels(3, j * 8, 8) }))
+        } else if d >= 0 {
+            Self::virtual_strip_base(layout, d as usize)
+                .map(|base| json!({ "strip": d, "db": self.channel_levels(1, base, 8) }))
+        } else {
+            None
+        };
+        if let Some(detail) = detail {
+            out["detail"] = detail;
+        }
+        out
+    }
+
+    /// [left, right] of every strip and bus.
+    fn level_pairs(&self, layout: &Layout) -> Value {
         let mut inputs = Vec::new();
         let mut ch = 0;
         for _ in 0..layout.hw_strips {

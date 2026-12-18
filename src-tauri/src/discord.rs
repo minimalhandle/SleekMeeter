@@ -603,6 +603,9 @@ fn switch_channel(p: &mut pipe::Pipe, v: &mut Voice, id: &str) -> Result<(), Str
 pub fn spawn(app: AppHandle) {
     std::thread::spawn(move || {
         let mut wait;
+        // The last error logged: the same one again (Discord still not running, every 10 s)
+        // isn't logged, so it doesn't push everything else out of the log.
+        let mut last_error = String::new();
         loop {
             let mut gen = crate::settings::generation();
             let c = cfg(&app.state::<Settings>().0.locked());
@@ -626,9 +629,15 @@ pub fn spawn(app: AppHandle) {
                 continue;
             }
             match session(&app, &c) {
-                Ok(()) => wait = Duration::from_secs(1),
+                Ok(()) => {
+                    wait = Duration::from_secs(1);
+                    last_error.clear();
+                }
                 Err(e) => {
-                    log_info!("Discord: {e}");
+                    if e != last_error {
+                        log_info!("Discord: {e}");
+                        last_error = e.clone();
+                    }
                     idle(&app, &e);
                     wait = if e == "Discord isn't running" {
                         Duration::from_secs(10)

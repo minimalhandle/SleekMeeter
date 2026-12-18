@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.24.0-beta.4
+
+- **Every channel's meter:** a virtual input's or an output's **Sound** tab now starts with **Channels**, a meter for each of its 8 channels (L, R, center, subwoofer, side and back), so you can see 5.1 and 7.1 sound the way Voicemeeter shows it. The mixer still shows them as a left/right pair. ([#6](https://github.com/minimalhandle/SleekMeeter/issues/6))
+- **Auto upmix:** on Banana and Potato, an output can switch its bus mode by itself. Tick **Switch automatically** under **Bus mode** in its **Sound** tab and pick a virtual input to watch. Stereo and 2.1 sound gets Voicemeeter's up mix (**4.1, no center** by default, or 2.1 or 6.1), and 5.1 and 7.1 sound plays as it is. It goes back to the up mix after 8 seconds of stereo alone, and leaves a mode you picked yourself alone. ([#7](https://github.com/minimalhandle/SleekMeeter/issues/7))
+- Fixed: with CPU noise removal on and Voicemeeter running at a rate other than 48 kHz (44.1 kHz, for example, which a Bluetooth headset coming back can cause), mic clean-up left and joined Voicemeeter's audio insert about once a second, for hours, briefly interrupting the mic each time. It now remembers Voicemeeter's rate after leaving, checks it again every 2 minutes or when you change the rate in Voicemeeter, and the log says which rate Voicemeeter runs at.
+- When the server turns the user count away, Sleekmeeter now tries again the next day instead of every 10 minutes all day.
+- Smaller log: "Discord isn't running" was written every 10 seconds, so the log only went back a few days. It's now written once, until something changes.
+
 ## 0.24.0-beta.3
 This test version adds eight new themes and retires Halo, Overclock and Outrun, taking Sleekmeeter to 21 themes. It can pick a random theme each time it starts, makes text, buttons and switches easy to read in every theme, and shows the version, What's new and an update check when you click the Sleekmeeter logo. It comes with Stream Deck plugin 0.24.0.1.
 

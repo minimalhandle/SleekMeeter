@@ -69,6 +69,7 @@ mod recover;
 mod remote;
 mod replay;
 mod routing;
+mod upmix;
 mod selftest;
 mod settings;
 mod soundfx;
@@ -229,6 +230,13 @@ fn vm_set_float(app: AppHandle, vm: State<'_, Vm>, name: String, value: f32) -> 
         );
     }
     Ok(())
+}
+
+/// The channel drawer's multichannel meter: which strip or bus to send all 8 channels of
+/// (both None when the drawer closes).
+#[tauri::command]
+fn vm_meter_detail(strip: Option<usize>, bus: Option<usize>) {
+    vm::set_meter_detail(strip, bus);
 }
 
 /// Read mic-chain parameters (compressor, gate, denoiser) for the Mic chain panel. A parameter
@@ -1532,6 +1540,8 @@ fn spawn_poller(app: AppHandle, api: Arc<Api>) {
                     laps.skip();
                     fades::tick(&app, &api, &layout);
                     laps.mark("Fades and ducking");
+                    upmix::tick(&app, &api, &layout, edition);
+                    laps.mark("Auto upmix");
                     // The setup watch and a mic level audition run in the background jobs loop
                     // (spawn_background_jobs), so a slow one can't hold up the meters.
                     let settling = Instant::now() < reread_until;
@@ -3973,6 +3983,7 @@ fn main() {
             vm_snapshot,
             vm_set_float,
             vm_get_floats,
+            vm_meter_detail,
             audio_events_list,
             audio_events_clear,
             mic_tune_meter,

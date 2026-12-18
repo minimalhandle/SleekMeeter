@@ -38,6 +38,9 @@ strip-{1}
 {1} output
 
 # Voicemeeter, Windows registry and OBS parameter names
+UpMix21
+UpMix41
+UpMix61
 Amix
 Bmix
 Bus
@@ -121,3 +124,10 @@ Problem
 # Log lines in main.rs (the Voicemeeter window lock)
 Locked
 Unlocked
+
+# Speaker channel names (L R C LFE SL SR BL BR), the same in every language
+LFE
+SL
+SR
+BL
+BR

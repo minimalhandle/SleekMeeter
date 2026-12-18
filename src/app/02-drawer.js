@@ -28,6 +28,7 @@ function closeDrawer() {
   const ch = drawerCh;
   drawerCh = null;
   drawer.hidden = true;
+  if (mcMeter) { mcMeter = null; meterDetailFor(null); }
   if (ch && ch.chips[0]) ch.chips[0].focus();
 }
 $("#drawerClose").addEventListener("click", closeDrawer);
@@ -85,10 +86,101 @@ function rangeField(parent, { id, label, param, min, max, step, center, format, 
   return input;
 }
 
+/* ---------- multichannel meter: every channel of an 8-channel input or output ---------- */
+// Virtual inputs and buses carry 8 channels, which the mixer folds into a stereo pair. Here
+// each one gets its own bar, like Voicemeeter's own meters. The app reads the 8 levels only
+// for the channel this drawer shows, and only while it's open.
+const MC_LABELS = ["L", "R", "C", "LFE", "SL", "SR", "BL", "BR"];
+const MC_NAMES = ["Front left", "Front right", "Center", "Subwoofer", "Side left", "Side right", "Back left", "Back right"];
+let mcMeter = null;
+function meterDetailFor(ch) {
+  const want = ch && (ch.kind === "bus" || !isHw(ch));
+  engine.meterDetail?.(want && ch.kind === "strip" ? ch.i : null, want && ch.kind === "bus" ? ch.i : null)?.catch(() => {});
+  return want;
+}
+function multichannelSection(ch) {
+  mcMeter = null;
+  if (!meterDetailFor(ch)) return;
+  const sec = section("Channels");
+  const row = Object.assign(document.createElement("div"), { className: "mc-meter" });
+  row.setAttribute("role", "group");
+  row.setAttribute("aria-label", `Level of each channel of ${displayName(ch)}`);
+  const bars = MC_LABELS.map((label, c) => {
+    const col = Object.assign(document.createElement("div"), { className: "mc-ch", title: MC_NAMES[c] });
+    col.innerHTML = `<div class="meter"><div class="unlit"></div><div class="lit"><b></b></div></div><span>${label}</span>`;
+    row.appendChild(col);
+    return { lit: $(".lit", col), led: $(".lit b", col), shown: -200, drawn: -1 };
+  });
+  sec.append(row, Object.assign(document.createElement("p"), {
+    className: "hint",
+    textContent: ch.kind === "bus"
+      ? "What this output sends to each speaker."
+      : "Stereo sound lights only L and R. For 5.1 or 7.1 to reach Voicemeeter, set this input's Windows playback device to 5.1 or 7.1 speakers.",
+  }));
+  mcMeter = { ch, bars, at: performance.now() };
+}
+function paintMultichannel(lv) {
+  const m = mcMeter, d = lv.detail;
+  if (!m || !d || !m.bars[0].lit.isConnected) return;
+  if (m.ch.kind === "strip" ? d.strip !== m.ch.i : d.bus !== m.ch.i) return;
+  const now = performance.now(), dt = Math.min(0.1, (now - m.at) / 1000);
+  m.at = now;
+  m.bars.forEach((b, c) => {
+    const target = connected ? d.db[c] ?? -200 : -200;
+    b.shown = target >= b.shown ? target : Math.max(target, b.shown - 26 * dt);
+    const p = dbToPos(b.shown);
+    if (Math.abs(p - b.drawn) < 0.0015) return;
+    b.drawn = p;
+    const off = ((1 - p) * 100).toFixed(2);
+    b.lit.style.transform = `translateY(${off}%)`;
+    b.led.style.transform = `translateY(-${off}%)`;
+  });
+}
+
+/* ---------- auto upmix: stereo spread over the speakers, 5.1/7.1 passed through ---------- */
+// One output at a time follows what one virtual input plays (upmix.rs does the switching).
+function autoUpmixFields(parent, ch) {
+  const cfg = () => ({ on: false, source: "", bus: "", mode: "UpMix41", ...settings.autoUpmix });
+  const sources = chans.filter((c) => c.kind === "strip" && !isHw(c));
+  if (!sources.length) return;
+  const box = Object.assign(document.createElement("div"), { className: "auto-upmix" });
+  box.innerHTML = `<label class="check"><input type="checkbox" id="autoUpmixOn"><span>Switch automatically: up mix stereo, play 5.1 and 7.1 as they are</span></label>
+    <div class="auto-upmix-opts"><label for="autoUpmixMode">Stereo and 2.1</label><select id="autoUpmixMode"></select>
+    <label for="autoUpmixSource">Watch</label><select id="autoUpmixSource"></select></div>`;
+  const on = $("#autoUpmixOn", box), mode = $("#autoUpmixMode", box), src = $("#autoUpmixSource", box), opts = $(".auto-upmix-opts", box);
+  mode.append(new Option("Up mix 4.1 (no center)", "UpMix41"), new Option("Up mix 2.1", "UpMix21"), new Option("Up mix 6.1", "UpMix61"));
+  for (const s of sources) src.appendChild(new Option(displayName(s), s.prefix));
+  const hint = Object.assign(document.createElement("p"), { className: "hint" });
+  const paint = () => {
+    const c = cfg(), mine = c.on && c.bus === ch.prefix;
+    on.checked = mine;
+    mode.value = c.mode;
+    src.value = sources.some((s) => s.prefix === c.source) ? c.source : sources[0].prefix;
+    opts.hidden = !mine;
+    const other = c.on && c.bus !== ch.prefix && chans.find((x) => x.prefix === c.bus);
+    hint.textContent = mine
+      ? "5.1 and 7.1 sound plays as it is (Normal). After 8 seconds of stereo only, the up mix comes back. Another mode picked above stays until you pick Normal again."
+      : other ? `On for ${displayName(other)} now. Turning it on here moves it.`
+      : "Spread stereo over your speakers and let 5.1 and 7.1 play as they are.";
+  };
+  const save = () => {
+    settings.autoUpmix = { on: on.checked, bus: on.checked ? ch.prefix : cfg().bus, source: src.value, mode: mode.value };
+    saveSettings();
+    paint();
+  };
+  on.addEventListener("change", save);
+  mode.addEventListener("change", save);
+  src.addEventListener("change", save);
+  paint();
+  box.appendChild(hint);
+  parent.appendChild(box);
+}
+
 function buildDrawerBody() {
   const ch = drawerCh;
   for (const panel of Object.values(drawerPanels)) panel.replaceChildren();
   $("#drawerAppsTab").hidden = ch.kind !== "strip";
+  multichannelSection(ch);
   if (ch.kind === "strip") {
     const dest = section("Mute button destination", "routing");
     const mode = Object.assign(document.createElement("select"), { ariaLabel: "Mute button destination" });
@@ -248,6 +340,7 @@ function buildDrawerBody() {
     for (const [v, label] of BUS_MODES) sel.appendChild(new Option(label, v));
     sel.addEventListener("change", () => sendFloat(`${ch.prefix}.mode.${sel.value}`, 1));
     modeSec.appendChild(sel);
+    if (layout.edition >= 2) autoUpmixFields(modeSec, ch);
     const plug = section("Plugins");
     const open = Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: "Add VST3 plugins to this output…" });
     open.addEventListener("click", () => openInputEffects(ch));

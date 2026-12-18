@@ -747,6 +747,15 @@ html:has(> body.is-panel) { background: rgba(0, 0, 0, .004); }
 .drawer-apps li { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
 .drawer-sources { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .drawer-sources .btn { height: auto; min-height: 32px; padding: 5px 8px; white-space: normal; overflow-wrap: anywhere; }
+/* the drawer's multichannel meter: one bar per channel, the mixer's own LED look */
+.mc-meter { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; padding: 8px 8px 6px; border-radius: 6px; background: var(--field); box-shadow: inset 0 0 0 1px var(--line); }
+.mc-ch { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.mc-ch .meter { width: 8px; height: 96px; }
+.mc-ch span { font-size: var(--s-1); color: var(--ink-2); letter-spacing: .02em; }
+.auto-upmix { margin-top: 10px; }
+.auto-upmix-opts { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 10px; margin: 8px 0; }
+.auto-upmix-opts[hidden] { display: none; }
+.auto-upmix .hint { margin: 6px 0 0; }
 #outputDevices li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 #outputDevices span { display: block; color: var(--ink-2); }
 .drawer-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; }

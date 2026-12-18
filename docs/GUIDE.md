@@ -10,6 +10,7 @@ Everything Sleekmeeter does and where to find it. For a quick overview, see the 
   - [Rearranging channels](#rearranging-channels)
   - [Listening EQ, Steadier volume and Volume limit](#listening-eq-steadier-volume-and-volume-limit)
   - [A different mix on each output (Potato)](#a-different-mix-on-each-output-potato)
+  - [Surround sound: every channel, and auto upmix](#surround-sound-every-channel-and-auto-upmix)
   - [Smooth fades](#smooth-fades)
   - [Talk-over ducking](#talk-over-ducking)
   - [Recorder](#recorder)
@@ -209,6 +210,12 @@ They run inside Voicemeeter's audio with no added delay, on Standard, Banana and
 Voicemeeter Potato can give every input its own level on each output (its "gain layers"), so your stream can hear less game than your headphones do, the way VB-Audio's Streamer View works. **Mix** in the header shows every input's level on every output at once, like Streamer View, with each output's on/off button under its slider. The button next to its close button pops it out into a window of its own, for example to keep it on a second screen; it reopens where you left it. You can also open an input's settings (click its icon) and use **Level on each output**, or choose an output in **Faders set** above the inputs: the input faders then set that output's mix, and **All outputs** goes back to normal. Moving an input's main fader, muting it, ducking, scenes and Be right back all keep the differences between outputs. Scenes save and restore these per-output levels too (Voicemeeter's own scene file doesn't keep them), and on a Stream Deck the **Output mix** dial, **Faders set** key and **Level step** key (with an output picked) do the same from hardware. Inputs on Banana and Potato also have Voicemeeter's **limiter** under Dynamics in their settings.
 
 On Banana and Standard, **Mix** opens **Your mix and your stream** instead: ways to keep an input or your music off stream, turn the whole stream down, and balance game against chat, which together cover most of what a separate mix is for.
+
+### Surround sound: every channel, and auto upmix
+
+Virtual inputs and every output carry 8 channels, which the mixer shows as a left/right pair. Open a virtual input's or an output's settings (click its icon) and its **Sound** tab starts with **Channels**: a meter for each one, **L R C LFE SL SR BL BR**, like Voicemeeter's own meters. Sleekmeeter only reads them while that tab is open. A virtual input only gets 5.1 or 7.1 if its Windows playback device (for example **Voicemeeter Input**) is set to 5.1 or 7.1 speakers in Windows' sound settings; set to stereo, Windows mixes everything down to L and R first.
+
+On Banana and Potato, an output can also switch its **Bus mode** by itself. In the output's **Sound** tab, under **Bus mode**, tick **Switch automatically**, pick the up mix for stereo (**Up mix 4.1 (no center)** by default, or 2.1 or 6.1) and the virtual input to watch. While that input plays stereo or 2.1, the output uses the up mix, so music fills your speakers. As soon as the center or a surround channel carries sound, as in a 5.1 or 7.1 film, it goes back to **Normal** and plays the channels as they are. It returns to the up mix only after 8 seconds of stereo alone, so a quiet stretch of a film doesn't flip it back and forth. If you pick another mode yourself (Composite, TV mix and so on), it's left alone until you pick **Normal** again. One output at a time can switch automatically, and it works while Sleekmeeter is in the tray.
 
 ### Smooth fades
 

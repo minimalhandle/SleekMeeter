@@ -1933,6 +1933,27 @@ fn prune_states(app: &AppHandle) {
     }
 }
 
+/// A rate Voicemeeter reported is trusted after leaving its insert for this long, then
+/// checked again by joining (its rate can change with its output device).
+const RECHECK_RATE: Duration = Duration::from_secs(120);
+
+/// The rate to build for: Voicemeeter's own while in its insert; out of it, the last one it
+/// reported, until Option.sr changes or RECHECK_RATE passes; 48 kHz when nothing is known.
+fn rate_to_use(
+    registered: bool,
+    vm_rate: u32,
+    known: Option<(u32, Option<u32>, Instant)>,
+    preferred: Option<u32>,
+) -> u32 {
+    if registered && vm_rate != 0 {
+        return vm_rate;
+    }
+    match known {
+        Some((r, p, at)) if p == preferred && at.elapsed() < RECHECK_RATE => r,
+        _ => RATE,
+    }
+}
+
 pub fn spawn(app: AppHandle) {
     let Some(api) = app.state::<Vm>().api.clone() else {
         return;
@@ -1955,6 +1976,8 @@ pub fn spawn(app: AppHandle) {
         // Another app holds Voicemeeter's output insert: no speaker echo removal for a while.
         let mut out_blocked: Option<(String, Instant)> = None;
         let mut seen = (0u64, Instant::now());
+        // The rate Voicemeeter last reported, its Option.sr then, and when (see rate_to_use).
+        let mut known_rate: Option<(u32, Option<u32>, Instant)> = None;
         // The first look is straight away, so a mic's clean-up starts half a second sooner after
         // Sleekmeeter starts; after that, every 500 ms.
         let mut first = true;
@@ -1966,18 +1989,26 @@ pub fn spawn(app: AppHandle) {
             let c = cfg(&app);
             let edition = api.edition();
             let layout = crate::vm::Layout::for_edition(edition.unwrap_or(2));
-            // Voicemeeter's rate once it has told us; 48 kHz until then.
-            let vm_rate = sh.sample_rate.load(Ordering::Relaxed);
-            let rate = if REG_MODE.load(Ordering::Acquire) != 0 && vm_rate != 0 {
-                vm_rate
-            } else {
-                RATE
-            };
             // What Voicemeeter's System Settings ask for, to tell which fix applies.
             let preferred = api
                 .get_float("Option.sr")
                 .map(|v| v.round() as u32)
                 .filter(|&v| v >= 8000);
+            // Voicemeeter's rate once it has told us; 48 kHz until then. Only the insert tells
+            // it, so it's remembered after leaving: forgetting it had a mic on CPU clean-up with
+            // Voicemeeter at 44.1 kHz join (assuming 48 kHz), hear 44.1 kHz, leave, assume
+            // 48 kHz and join again, every second for hours.
+            let vm_rate = sh.sample_rate.load(Ordering::Relaxed);
+            let registered = REG_MODE.load(Ordering::Acquire) != 0;
+            if edition.is_none() {
+                known_rate = None;
+            } else if registered && vm_rate != 0 {
+                if vm_rate != RATE && known_rate.map(|k| k.0) != Some(vm_rate) {
+                    log_info!("Mic clean-up: Voicemeeter runs at {vm_rate} Hz");
+                }
+                known_rate = Some((vm_rate, preferred, Instant::now()));
+            }
+            let rate = rate_to_use(registered, vm_rate, known_rate, preferred);
             let chains: Vec<&Chain> = c.chains.iter().take(LANES).collect();
             // Sleekmeeter may ease off the GPU while a game leaves NVIDIA too little of it
             // (gpuload.rs), if the option is on and a mic uses NVIDIA: first noise removal moves
@@ -2491,6 +2522,30 @@ mod rate_note_tests {
             let n = rate_note("CPU noise removal needs 48 kHz", 44_100, pref);
             assert!(n.contains("set Preferred Main SampleRate to 48000"));
         }
+    }
+}
+
+#[cfg(test)]
+mod rate_to_use_tests {
+    use super::*;
+
+    #[test]
+    fn keeps_voicemeeters_rate_after_leaving_its_insert() {
+        let now = Instant::now();
+        // In the insert: what Voicemeeter says.
+        assert_eq!(rate_to_use(true, 44_100, None, None), 44_100);
+        // Out of it: the rate it last said, not 48 kHz (that made the insert flap).
+        let known = Some((44_100, Some(44_100), now));
+        assert_eq!(rate_to_use(false, 0, known, Some(44_100)), 44_100);
+        // System Settings asked for another rate: look again.
+        assert_eq!(rate_to_use(false, 0, known, Some(48_000)), RATE);
+        // Long ago: look again.
+        let old = now.checked_sub(RECHECK_RATE + Duration::from_secs(1));
+        if let Some(old) = old {
+            assert_eq!(rate_to_use(false, 0, Some((44_100, Some(44_100), old)), Some(44_100)), RATE);
+        }
+        // Nothing known yet: 48 kHz.
+        assert_eq!(rate_to_use(false, 0, None, None), RATE);
     }
 }
 
