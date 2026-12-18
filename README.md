@@ -74,6 +74,10 @@ Sleekmeeter asks once whether you'd like to be counted as a user. If you say yes
 
 In **Check my setup**, choose **Copy audio report**, then open an [issue](https://github.com/minimalhandle/SleekMeeter/issues) with the report and `sleekmeeter.log` (**Settings → System & backup → About → Open log file**).
 
+## Support Sleekmeeter
+
+Sleekmeeter is free. If it's useful to you, you can support it on [Ko-fi](https://ko-fi.com/minimalhandle).
+
 ## License and credits
 
 Sleekmeeter is released under the MIT License (see [LICENSE](LICENSE)). It uses the [Voicemeeter Remote API](https://github.com/vburel2018/Voicemeeter-SDK) by Vincent Burel / VB-Audio, free to use in projects that interact with Voicemeeter. Voicemeeter itself is donationware from VB-Audio. Font: Saira Semi Condensed (SIL Open Font License, see `src/fonts/OFL.txt`).
