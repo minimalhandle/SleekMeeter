@@ -518,6 +518,8 @@ $("#micFxListen").addEventListener("click", async () => {
 const compareBtn = $("#micFxCompare");
 const compare = (on) => {
   compareBtn.classList.toggle("held", on);
+  // Held, it lights like any switched-on key, in each theme's own readable colours.
+  compareBtn.setAttribute("aria-pressed", String(on));
   compareBtn.textContent = on ? "Without clean-up…" : "Hold to hear it without";
   engine.micFxCompare(CH().id, on).catch(() => {});
 };

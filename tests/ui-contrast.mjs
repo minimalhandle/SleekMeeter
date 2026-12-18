@@ -4,6 +4,8 @@
 // what the text really sits on (gradients, pictures and theme effects included), so the contrast of
 // each piece of text is measured against the pixels behind it, not a guess from the CSS.
 //   node tests/ui-contrast.mjs [theme ...] [--report]
+// --states measures every button, key, tab, link and field again as pointed at, focused from the
+// keyboard and pressed (it takes about four times as long).
 // --report lists the faintest text in each theme without failing. CONTRAST_DEBUG=low prints the
 // colour, class and background of everything too faint; CONTRAST_SHOTS=1 keeps the screenshots
 // (in dist/ui-contrast).
@@ -14,7 +16,7 @@ import { resolve, extname } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import assert from 'node:assert/strict';
 
-const args = process.argv.slice(2), report = args.includes('--report'), only = args.filter((a) => !a.startsWith('--'));
+const args = process.argv.slice(2), report = args.includes('--report'), states = args.includes('--states'), only = args.filter((a) => !a.startsWith('--'));
 // Text needs 3:1 against what is behind it (WCAG's floor for large text and for controls). A
 // switch needs its knob to stand out 1.6:1 from its track; when off, 2:1 from the row it sits in;
 // when on, its lit track 1.4:1 from the row, so it can be found and on and off told apart.
@@ -33,8 +35,10 @@ const server = createServer((req, res) => {
 await new Promise(ok => server.listen(0, '127.0.0.1', ok));
 const port = server.address().port;
 const W = 1280, H = 800;
+// CONTRAST_PORT runs several at once (one group of themes each).
+const DEBUG_PORT = +process.env.CONTRAST_PORT || 9337;
 const edge = spawn(process.env.EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-  ['--headless=new', '--remote-debugging-port=9337', `--user-data-dir=${output}/profile`, '--mute-audio', '--hide-scrollbars', `--window-size=${W},${H}`, '--force-color-profile=srgb', 'about:blank'],
+  ['--headless=new', `--remote-debugging-port=${DEBUG_PORT}`, `--user-data-dir=${output}/profile`, '--mute-audio', '--hide-scrollbars', `--window-size=${W},${H}`, '--force-color-profile=srgb', 'about:blank'],
   { stdio: 'ignore', windowsHide: true });
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 
@@ -195,6 +199,33 @@ async function open(view) {
   }
   return null;
 }
+// Puts every control in `sel` into a state as if pointed at (hover), focused from the keyboard
+// (focus) or held down (pressed: hover and active together); null clears it. Each :hover,
+// :focus-visible and :active rule gets a twin right after it that matches a class instead, so
+// the twin wins and loses against the same rules the real state would.
+function pose(sel, state) {
+  // This function is sent to the page afresh each time: the flag lives on the page.
+  if (!window.__posed) {
+    window.__posed = true;
+    const swap = (t) => t.split(':focus-visible').join('.pose-focus').split(':hover').join('.pose-hover').split(':active').join('.pose-active');
+    const twin = (owner, list) => {
+      for (let i = 0; i < list.length; i++) {
+        const r = list[i];
+        if (r.cssRules && !r.selectorText) { twin(r, r.cssRules); continue; }
+        if (!r.selectorText || !/:hover|:focus-visible|:active/.test(r.selectorText)) continue;
+        try { owner.insertRule(swap(r.cssText), i + 1); i++; } catch {}
+      }
+    };
+    for (const s of document.styleSheets) { try { twin(s, s.cssRules); } catch {} }
+  }
+  document.querySelectorAll('.pose-hover, .pose-focus, .pose-active').forEach((e) => e.classList.remove('pose-hover', 'pose-focus', 'pose-active'));
+  if (!state) return 1;
+  const host = document.querySelector(sel) || document.body;
+  const add = state === 'pressed' ? ['pose-hover', 'pose-active'] : ['pose-' + state];
+  for (const e of host.querySelectorAll('button, [role=button], [role=tab], [role=menuitem], [role=option], a, select, summary, input, textarea, label, .route, .tog, .chip, .btn'))
+    if (!e.matches(':disabled, [aria-disabled="true"]')) e.classList.add(...add);
+  return 1;
+}
 // Scrolls the view's longest scrolling part to `step` screens down; false once past the end.
 function scrollTo(sel, step) {
   const host = document.querySelector(sel) || document.body;
@@ -211,7 +242,7 @@ let socket;
 try {
   let target;
   for (let i = 0; i < 60 && !target; i++) {
-    try { target = (await (await fetch('http://127.0.0.1:9337/json/list')).json()).find(t => t.type === 'page'); } catch {}
+    try { target = (await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/list`)).json()).find(t => t.type === 'page'); } catch {}
     if (!target) await sleep(100);
   }
   assert(target, 'Headless Edge started');
@@ -312,12 +343,22 @@ try {
       for (let step = 0; step < 12 && (await run(`(${scrollTo})(${JSON.stringify(sel)}, ${step})`)); step++) {
         await sleep(40);
         await measure(theme, view, sel);
+        if (states) for (const st of ['hover', 'focus', 'pressed']) {
+          await run(`(${pose})(${JSON.stringify(sel)}, ${JSON.stringify(st)})`);
+          await measure(theme, `${view} (${st})`, sel);
+          await run(`(${pose})(null, null)`);
+        }
       }
     }
     // The tray panel and the volume overlay are their own windows.
     await run(`localStorage.setItem('sleekmeeter-preview-settings', JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('sleekmeeter-preview-settings')||'{}'), { theme: ${JSON.stringify(theme)} }))), 1`);
     await load('index.html?panel', MAIN);
     await measure(theme, 'tray panel', 'body');
+    if (states) for (const st of ['hover', 'focus', 'pressed']) {
+      await run(`(${pose})('body', ${JSON.stringify(st)})`);
+      await measure(theme, `tray panel (${st})`, 'body');
+      await run(`(${pose})(null, null)`);
+    }
     await load('osd.html', `typeof showOsd === 'function'`);
     for (const [n, notice] of [['level', { name: 'Mic', gain: -4.5, color: 'amber', icon: 'mic' }], ['muted', { name: 'Desktop', mute: true, color: 'cyan', icon: 'speaker' }], ['words', { name: 'Scene', text: 'Streaming', on: true, ownText: true, color: 'slate', icon: 'scene' }]]) {
       await run(`showOsd(${JSON.stringify({ theme, notice, speakers: n === 'level' ? ['You', 'Sam'] : [] })}), new Promise(ok => setTimeout(ok, 80))`);

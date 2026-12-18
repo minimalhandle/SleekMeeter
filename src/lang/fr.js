@@ -2684,4 +2684,7 @@ SleekI18n.add("fr", "Français", {
   "Side right": "Côté droit",
   "Back left": "Arrière gauche",
   "Back right": "Arrière droite",
+  "Auto: {1}": "Auto : {1}",
+  "Bus mode, switched automatically. Click to change": "Mode du bus, changé automatiquement. Cliquez pour le modifier",
+  "Bus mode. Click to change": "Mode du bus. Cliquez pour le modifier",
 });

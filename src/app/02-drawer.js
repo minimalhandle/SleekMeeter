@@ -167,6 +167,7 @@ function autoUpmixFields(parent, ch) {
     settings.autoUpmix = { on: on.checked, bus: on.checked ? ch.prefix : cfg().bus, source: src.value, mode: mode.value };
     saveSettings();
     paint();
+    paintBusModes();
   };
   on.addEventListener("change", save);
   mode.addEventListener("change", save);

@@ -882,9 +882,32 @@ function buildMixerStrip(ch) {
   } else {
     makeToggle($(".mono", el), ch, "Mono");
     makeToggle($(".eq", el), ch, "EQ.on");
+    // The bus mode, under Mono and EQ, when it isn't Normal (or auto upmix switches it), so what
+    // Voicemeeter plays is visible without its window. Click: the Sound tab, where it's set.
+    const mode = Object.assign(document.createElement("button"), { type: "button", className: "tog bus-mode", hidden: true });
+    mode.addEventListener("click", () => openDrawer(ch, "sound"));
+    $(".modes", el).appendChild(mode);
+    ch.modeBtn = mode;
     $("#outputs").appendChild(el);
   }
 }
+
+const BUS_MODE_NAMES = Object.fromEntries(BUS_MODES.map(([v, label]) => [v.toLowerCase(), label]));
+function paintBusMode(ch) {
+  const mode = String(ch.data?.mode || "normal"), au = settings.autoUpmix;
+  const auto = !!(au && au.on && au.bus === ch.prefix && layout.edition >= 2);
+  const label = BUS_MODE_NAMES[mode.toLowerCase()] || mode;
+  const show = auto || mode.toLowerCase() !== "normal";
+  const key = show ? (auto ? "a:" : "") + label : "";
+  const b = ch.modeBtn;
+  if (b._mode === key) return;  // state comes many times a second: write only on a change
+  b._mode = key;
+  b.hidden = !show;
+  if (!show) return;
+  b.textContent = auto ? `Auto: ${label}` : label;
+  b.title = auto ? "Bus mode, switched automatically. Click to change" : "Bus mode. Click to change";
+}
+const paintBusModes = () => { for (const ch of chans) if (ch.modeBtn && ch.data) paintBusMode(ch); };
 
 function buildMiniRow(ch) {
   const el = $("#miniTpl").content.firstElementChild.cloneNode(true);
@@ -992,6 +1015,7 @@ function applyState(st) {
     if (settings.simpleMode && ch.routeExpand && ch.routeExpand.parentElement.contains(document.activeElement)
         && document.activeElement.matches('.route[aria-pressed="false"]') && !ch.routeExpand.parentElement.classList.contains("expanded")) ch.routeExpand.focus();
     markMuted(ch, !!d.mute);
+    if (ch.modeBtn) paintBusMode(ch);
     if (ch.kind === "strip") reconcilePartMute(ch);
     for (const r of ch.rows) r.classList.toggle("ducked", !!d.ducked);
   }

@@ -2684,4 +2684,7 @@ SleekI18n.add("de", "Deutsch", {
   "Side right": "Seite rechts",
   "Back left": "Hinten links",
   "Back right": "Hinten rechts",
+  "Auto: {1}": "Auto: {1}",
+  "Bus mode, switched automatically. Click to change": "Bus-Modus, automatisch umgeschaltet. Zum Ändern klicken",
+  "Bus mode. Click to change": "Bus-Modus. Zum Ändern klicken",
 });

@@ -30,6 +30,7 @@ rule hook-rule
 rule vban-command
 rule vban-remote
 strip-{1}
+tog bus-mode
 
 # Units and readouts shown as numbers
 {1} dB RMS

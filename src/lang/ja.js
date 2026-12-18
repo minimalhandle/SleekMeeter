@@ -2684,4 +2684,7 @@ SleekI18n.add("ja", "日本語", {
   "Side right": "サイド右",
   "Back left": "バック左",
   "Back right": "バック右",
+  "Auto: {1}": "自動: {1}",
+  "Bus mode, switched automatically. Click to change": "バスモード（自動で切り替え）。クリックで変更",
+  "Bus mode. Click to change": "バスモード。クリックで変更",
 });

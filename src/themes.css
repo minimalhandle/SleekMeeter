@@ -543,7 +543,7 @@ body[data-theme="bubblegum"] {
 [data-theme="block"] [data-reveal] { color: #111; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
 
 /* ============================================================ window buttons */
-[data-theme="glass"] .wc:hover { background: rgba(255, 255, 255, .16); }
+[data-theme="glass"] .wc:hover { background: rgba(13, 10, 48, .42); }
 [data-theme="glass"] .winctl { margin-right: 6px; }
 [data-theme="glass"] .wc { border-radius: 0 0 12px 12px; width: 40px; margin-left: 2px; }
 [data-theme="bubblegum"] .winctl { margin: -4px 10px 0 6px; gap: 4px; }
@@ -617,7 +617,7 @@ body[data-theme="arcade"] {
 }
 /* Arcade's capitals are wide: the Settings section list keeps each name on one line. */
 [data-theme="arcade"] .settings-nav .btn { letter-spacing: 0; padding-inline: 10px; }
-[data-theme="arcade"] .btn:hover, [data-theme="arcade"] .route:hover, [data-theme="arcade"] .tog:hover { background: #3a1c80; box-shadow: inset 0 0 0 2px #fff; }
+[data-theme="arcade"] .btn:not([aria-pressed="true"]):hover, [data-theme="arcade"] .route:hover, [data-theme="arcade"] .tog:not([aria-pressed="true"]):hover { background: #3a1c80; box-shadow: inset 0 0 0 2px #fff; }
 [data-theme="arcade"] .btn:active, [data-theme="arcade"] .route:active, [data-theme="arcade"] .tog:active { transform: translate(2px, 2px); }
 [data-theme="arcade"] .route[aria-pressed="true"], [data-theme="arcade"] .modes .tog[aria-pressed="true"], [data-theme="arcade"] .tog.mono[aria-pressed="true"] {
   background: var(--c, var(--amber)); color: #170a35; box-shadow: inset 0 0 0 2px #fff;
@@ -1319,7 +1319,7 @@ body:not([data-theme="arcade"], [data-theme="bubblegum"], [data-theme="abyss"], 
 :root body[data-theme="graphite"] :is(.btn, .route, .tog, .keys, select, .scene-list .load, .route-expand) {
   border-radius: 8px; background: var(--key); color: var(--key-ink); box-shadow: none; font-weight: 600;
 }
-:root body[data-theme="graphite"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"]):hover { background: var(--key-hi); color: var(--ink); }
+:root body[data-theme="graphite"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"], .primary, .update-btn):hover { background: var(--key-hi); color: var(--ink); }
 :root body[data-theme="graphite"] .strip-routes .route.a[aria-pressed="true"], :root body[data-theme="graphite"] :is(.strip, .mini-row) :is(.modes .tog, .tog.mono, .tog.eq)[aria-pressed="true"] {
   --lp: var(--amber); color: color-mix(in srgb, var(--lp) 45%, #fff); background: color-mix(in srgb, var(--lp) 22%, var(--key)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lp) 50%, transparent);
 }
@@ -1540,7 +1540,7 @@ body:not([data-theme="arcade"], [data-theme="bubblegum"], [data-theme="abyss"], 
 :root body[data-theme="oled"] :is(.btn, .route, .tog, .keys, select, .scene-list .load, .route-expand) {
   border-radius: 9px; color: var(--key-ink); background: #000; box-shadow: inset 0 0 0 1px #2c2c33;
 }
-:root body[data-theme="oled"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"]):hover { color: #fff; background: #0b0b0d; box-shadow: inset 0 0 0 1px #4a4a53; }
+:root body[data-theme="oled"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"], .primary, .update-btn):hover { color: #fff; background: #0b0b0d; box-shadow: inset 0 0 0 1px #4a4a53; }
 :root body[data-theme="oled"] :is(.route, .tog) { font-weight: 600; letter-spacing: .04em; }
 :root body[data-theme="oled"] .strip-routes .route.a[aria-pressed="true"], :root body[data-theme="oled"] :is(.strip, .mini-row) :is(.modes .tog, .tog.mono, .tog.solo, .tog.eq)[aria-pressed="true"] {
   color: #ffc23d; background: radial-gradient(ellipse 90% 120% at 50% 100%, #ffb0002e, #000 70%); box-shadow: inset 0 0 0 1.5px #ffb000, 0 0 14px #ffb00059;
@@ -1639,7 +1639,9 @@ body:not([data-theme="arcade"], [data-theme="bubblegum"], [data-theme="abyss"], 
 :root body[data-theme="glass"] .strip .head .chip svg { filter: drop-shadow(0 1px 1px #0007); }
 /* Keys: clear capsules; lit keys are bright pastel glass. */
 :root body[data-theme="glass"] :is(.strip-routes .route, .strip .tog, .bar .btn, .bar .keys, .route-expand) { background: #0d0a3047; box-shadow: inset 0 1px 0 #ffffff80, inset 0 -1px 0 #ffffff26, 0 0 0 1px #ffffff1f; }
-:root body[data-theme="glass"] :is(.strip-routes .route, .strip .tog, .bar .btn, .bar .keys):not([aria-pressed="true"]):hover { background: #ffffff2e; }
+:root body[data-theme="glass"] :is(.strip-routes .route, .strip .tog):not([aria-pressed="true"]):hover { background: #ffffff2e; }
+/* The header's keys sit on bright glass with white text: pointing at one deepens its tint. */
+:root body[data-theme="glass"] .bar :is(.btn, .keys):not([aria-pressed="true"], .primary, .update-btn):hover { background: #0d0a3070; }
 :root body[data-theme="glass"] .strip-routes .route.a[aria-pressed="true"], :root body[data-theme="glass"] .strip :is(.modes .tog, .tog.mono, .tog.eq)[aria-pressed="true"] { background: linear-gradient(135deg, #a6f7ff, #7cf3ff 40%, #b9a4ff); color: #120a3a; box-shadow: inset 0 1px 0 #fff, 0 0 0 1px #ffffffb0, 0 0 16px #7cf3ffaa; }
 :root body[data-theme="glass"] .strip-routes .route.b[aria-pressed="true"] { background: linear-gradient(135deg, #ffc2e6, #ff9ad5 40%, #ffc08a); color: #3a0a24; box-shadow: inset 0 1px 0 #fff, 0 0 0 1px #ffffffb0, 0 0 16px #ff9ad5aa; }
 :root body[data-theme="glass"] .strip .tog.mute[aria-pressed="true"] { background: linear-gradient(135deg, #f2407a, #d01848); color: #fff; box-shadow: inset 0 1px 0 #ffffffc0, 0 0 0 1px #ffffff80, 0 0 20px #ff4f7acc; }
@@ -1891,7 +1893,7 @@ body:not([data-theme="arcade"], [data-theme="bubblegum"], [data-theme="abyss"], 
 :root body[data-theme="abyss"] .strip .bus-tag { color: #7df9e3; }
 /* Keys: dark water glass; switched-on keys glow like bioluminescence, with dark labels. */
 :root body[data-theme="abyss"] :is(.btn, .route, .tog, .keys, select, .scene-list .load, .route-expand) { border-radius: 9px; background: var(--key); color: var(--key-ink); box-shadow: inset 0 0 0 1px var(--key-edge); }
-:root body[data-theme="abyss"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"]):hover { background: var(--key-hi); color: var(--ink); box-shadow: inset 0 0 0 1px #7fe9ff33; }
+:root body[data-theme="abyss"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"], .primary, .update-btn):hover { background: var(--key-hi); color: var(--ink); box-shadow: inset 0 0 0 1px #7fe9ff33; }
 :root body[data-theme="abyss"] .strip-routes .route.a[aria-pressed="true"], :root body[data-theme="abyss"] :is(.strip, .mini-row) :is(.modes .tog, .tog.mono, .tog.eq)[aria-pressed="true"] {
   color: #01201c; background: linear-gradient(180deg, #a6fff0, #3ff2d6); box-shadow: inset 0 1px 0 #fffa, 0 0 14px #3ff2d673;
 }
@@ -2050,7 +2052,7 @@ body:not([data-theme="arcade"], [data-theme="bubblegum"], [data-theme="abyss"], 
   border-radius: 0; background: var(--key); color: var(--key-ink); font-weight: 600; box-shadow: var(--key-shadow);
 }
 :root body[data-theme="riso"] :is(.route, .tog) { font-family: var(--rs-mono); }
-:root body[data-theme="riso"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"]):hover { background: #fff; box-shadow: inset 0 0 0 2px var(--rs-blue), 2px 2px 0 var(--rs-pink); }
+:root body[data-theme="riso"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"], .primary, .update-btn):hover { background: #fff; box-shadow: inset 0 0 0 2px var(--rs-blue), 2px 2px 0 var(--rs-pink); }
 :root body[data-theme="riso"] .strip-routes .route.a[aria-pressed="true"], :root body[data-theme="riso"] :is(.strip, .mini-row) :is(.modes .tog, .tog.mono, .tog.eq)[aria-pressed="true"] {
   color: #f8f4eb; background: var(--rs-blue); box-shadow: inset 0 0 0 1.5px var(--rs-blue), 2px 2px 0 var(--rs-pink);
 }
@@ -2197,7 +2199,7 @@ body:not([data-theme="arcade"], [data-theme="bubblegum"], [data-theme="abyss"], 
   border-radius: 999px; color: var(--key-ink); font-weight: 700;
   background: linear-gradient(180deg, #ffffff 0 48%, #e6f3fb 52%, #f7fcff); box-shadow: var(--key-shadow), 0 1px 2px #0a4a7a1a;
 }
-:root body[data-theme="aero"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"]):hover { background: linear-gradient(180deg, #ffffff 0 48%, #d8eefc 52%, #eef8ff); box-shadow: inset 0 0 0 1px #5fb0e3, 0 0 8px #5fb0e355; }
+:root body[data-theme="aero"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"], .primary, .update-btn):hover { background: linear-gradient(180deg, #ffffff 0 48%, #d8eefc 52%, #eef8ff); box-shadow: inset 0 0 0 1px #5fb0e3, 0 0 8px #5fb0e355; }
 :root body[data-theme="aero"] :is(.strip-routes .route, .strip .tog, .mini-row .tog)[aria-pressed="true"], :root body[data-theme="aero"] :is(.btn.primary, .btn[aria-pressed="true"], .update-btn) {
   --gel: var(--amber); color: #fff; text-shadow: 0 1px 1px #0006;
   background: var(--ae-gloss), linear-gradient(180deg, color-mix(in srgb, var(--gel) 55%, #fff), var(--gel) 60%, color-mix(in srgb, var(--gel) 78%, #001830));
@@ -2238,7 +2240,7 @@ body:not([data-theme="arcade"], [data-theme="bubblegum"], [data-theme="abyss"], 
 :root body[data-theme="aero"] .scale span { color: #4a7a99; font-size: 10px; }
 :root body[data-theme="aero"] .scale span.zero { color: var(--ink); font-weight: 800; }
 :root body[data-theme="aero"] .strip .readout { font-weight: 800; font-size: 21px; color: #0b4a73; background: transparent; text-shadow: 0 1px 0 #fff; font-variant-numeric: tabular-nums; }
-:root body[data-theme="aero"] .strip .readout:hover { background: color-mix(in srgb, var(--acc) 14%, transparent); }
+:root body[data-theme="aero"] .strip .readout:hover { background: color-mix(in srgb, var(--acc) 12%, #ffffffb3); }
 /* Mini mode and the tray panel: a glass track and a gel pill that carries the level. */
 :root body[data-theme="aero"] .fader.h { --cap-w: 46px; }
 :root body[data-theme="aero"] .fader.h .track { border-radius: 999px; background: linear-gradient(to right, color-mix(in srgb, var(--acc) 30%, transparent) calc(var(--cap-w) / 2 + (100% - var(--cap-w)) * var(--p, .8)), transparent 0), #0a4a7a14; box-shadow: inset 0 1px 3px #0a4a7a33, 0 1px 0 #fff; }
@@ -2422,7 +2424,7 @@ body.dlg-open :not(dialog, dialog *), body.dlg-open :not(dialog, dialog *)::befo
 :root body[data-theme="holo"] :is(.btn, .route, .tog, .keys, select, .scene-list .load, .route-expand) {
   border-radius: 10px; background: var(--key); color: var(--key-ink); box-shadow: none; font-weight: 600;
 }
-:root body[data-theme="holo"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"]):hover { background: var(--key-hi); color: var(--ink); }
+:root body[data-theme="holo"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"], .primary, .update-btn):hover { background: var(--key-hi); color: var(--ink); }
 :root body[data-theme="holo"] .strip-routes .route.a[aria-pressed="true"], :root body[data-theme="holo"] :is(.strip, .mini-row) :is(.modes .tog, .tog.mono, .tog.eq)[aria-pressed="true"],
 :root body[data-theme="holo"] :is(.btn.primary, .btn[aria-pressed="true"], .update-btn) {
   color: #14102a; background: var(--ho-foil); box-shadow: inset 0 1px 0 #ffffffb0, 0 0 12px #b9a2ff40;
@@ -2463,7 +2465,7 @@ body.dlg-open :not(dialog, dialog *), body.dlg-open :not(dialog, dialog *)::befo
 :root body[data-theme="holo"] :is(.dlg, .menu) { border-radius: 16px; background: var(--flyout); box-shadow: var(--pop-shadow); }
 :root body[data-theme="holo"] .dlg::backdrop { background: rgba(5, 4, 10, .72); }
 :root body[data-theme="holo"] .wc:hover { background: var(--key-hi); color: var(--ink); }
-:root body[data-theme="holo"] .wc.close:hover { background: #ff5f93; color: #fff; }
+:root body[data-theme="holo"] .wc.close:hover { background: #d81b60; color: #fff; }
 /* Theme-picker sample. */
 .theme-card[data-theme="holo"] .tc-desk { background: radial-gradient(ellipse 80% 60% at 15% -10%, #3b2f6e, transparent 70%), #0b0b12; }
 .theme-card[data-theme="holo"] .tc-mod { border: 1px solid transparent; border-radius: 7px; background: linear-gradient(#17161f, #111118) padding-box, conic-gradient(#7df3ff, #9b8cff, #ff8fcf, #ffe08a, #8dffc4, #7df3ff) border-box; box-shadow: none; }
@@ -2551,7 +2553,7 @@ body.dlg-open :not(dialog, dialog *), body.dlg-open :not(dialog, dialog *)::befo
 :root body[data-theme="snowfall"] :is(.btn, .route, .tog, .keys, select, .scene-list .load, .route-expand) {
   border-radius: 999px; background: var(--key); color: var(--key-ink); box-shadow: none; font-weight: 700;
 }
-:root body[data-theme="snowfall"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"]):hover { background: var(--key-hi); color: var(--ink); }
+:root body[data-theme="snowfall"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"], .primary, .update-btn):hover { background: var(--key-hi); color: var(--ink); }
 :root body[data-theme="snowfall"] .strip-routes .route.a[aria-pressed="true"], :root body[data-theme="snowfall"] :is(.strip, .mini-row) :is(.modes .tog, .tog.mono, .tog.eq)[aria-pressed="true"] {
   background: var(--acc); color: oklch(from var(--acc) clamp(0, (0.6 - l) * 1000, 1) 0 0); box-shadow: 0 0 10px color-mix(in srgb, var(--acc) 45%, transparent);
 }
@@ -2681,7 +2683,7 @@ body[data-theme="snowfall"] .theme-fx::after { background-image: url("data:image
 :root body[data-theme="sakura"] :is(.btn, .route, .tog, .keys, select, .scene-list .load, .route-expand) {
   border-radius: 6px; background: var(--key); color: var(--key-ink); box-shadow: none; font-weight: 600;
 }
-:root body[data-theme="sakura"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"]):hover { background: var(--key-hi); color: var(--ink); box-shadow: inset 0 0 0 1px #ecd5db; }
+:root body[data-theme="sakura"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"], .primary, .update-btn):hover { background: var(--key-hi); color: var(--ink); box-shadow: inset 0 0 0 1px #ecd5db; }
 :root body[data-theme="sakura"] .strip-routes .route.a[aria-pressed="true"], :root body[data-theme="sakura"] :is(.strip, .mini-row) :is(.modes .tog, .tog.mono, .tog.eq)[aria-pressed="true"] { background: #e0618a; color: #fff; box-shadow: 0 3px 8px #e0618a4d; }
 :root body[data-theme="sakura"] .strip-routes .route.b[aria-pressed="true"] { background: #4a2a3c; color: #fff; box-shadow: 0 3px 8px #4a2a3c40; }
 :root body[data-theme="sakura"] :is(.strip, .mini-row) .tog.solo[aria-pressed="true"] { background: #c98f22; color: #fff; box-shadow: 0 3px 8px #c98f2240; }
@@ -2801,9 +2803,10 @@ body[data-theme="sakura"] .theme-fx b { width: var(--s, 10px); height: calc(var(
 :root body[data-theme="bricks"] :is(.btn, .route, .tog, .keys, select, .scene-list .load, .route-expand) {
   border-radius: 8px; background: var(--key); color: var(--key-ink); box-shadow: var(--key-shadow); font-weight: 600;
 }
-:root body[data-theme="bricks"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"]):hover { background: var(--key-hi); }
+:root body[data-theme="bricks"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"], .primary, .update-btn):hover { background: var(--key-hi); }
 :root body[data-theme="bricks"] :is(.strip, .mini-row) :is(.route, .tog, .route-expand) { border-radius: 6px; background: #ffffff38; color: var(--bk-ink); box-shadow: inset 0 2px 0 #ffffff40, inset 0 -2px 0 #0000001f; }
-:root body[data-theme="bricks"] :is(.strip, .mini-row) :is(.route, .tog):not([aria-pressed="true"]):hover { background: #ffffff59; }
+/* Pointing at a key deepens its tint: whiter under black text, darker under white text. */
+:root body[data-theme="bricks"] :is(.strip, .mini-row) :is(.route, .tog):not([aria-pressed="true"]):hover { background: oklch(from var(--bk-ink) calc(1 - l) 0 0 / 0.35); }
 :root body[data-theme="bricks"] .strip-routes .route.a[aria-pressed="true"], :root body[data-theme="bricks"] :is(.strip, .mini-row) :is(.modes .tog, .tog.mono, .tog.eq)[aria-pressed="true"] {
   background: #ffffff; color: color-mix(in srgb, var(--acc) 72%, #000); box-shadow: 0 3px 0 #00000033;
 }
@@ -2947,7 +2950,7 @@ body[data-theme="sakura"] .theme-fx b { width: var(--s, 10px); height: calc(var(
 :root body[data-theme="clay"] :is(.btn, .route, .tog, .keys, select, .scene-list .load, .route-expand) {
   border-radius: 12px 15px 11px 14px; background: var(--key); color: var(--key-ink); box-shadow: var(--key-shadow); font-weight: 500;
 }
-:root body[data-theme="clay"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"]):hover { background: var(--key-hi); }
+:root body[data-theme="clay"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"], .primary, .update-btn):hover { background: var(--key-hi); }
 :root body[data-theme="clay"] :is(.strip, .mini-row) :is(.route, .tog, .route-expand) { background: #ffffff5c; color: #2a1a12; box-shadow: inset 0 -2px 0 #0000001a; }
 :root body[data-theme="clay"] :is(.strip, .mini-row) :is(.route, .tog):not([aria-pressed="true"]):hover { background: #ffffff85; }
 :root body[data-theme="clay"] .strip-routes .route.a[aria-pressed="true"], :root body[data-theme="clay"] :is(.strip, .mini-row) :is(.modes .tog, .tog.mono, .tog.eq)[aria-pressed="true"] {
@@ -3063,7 +3066,7 @@ body[data-theme="sakura"] .theme-fx b { width: var(--s, 10px); height: calc(var(
 :root body[data-theme="glitch"] :is(.strip .head .chip, .mini-row .chip) { border-radius: 0; color: var(--acc); background: transparent; box-shadow: inset 0 0 0 1px var(--acc); }
 /* Keys: square terminal keys. On: the channel's colour, with the split. */
 :root body[data-theme="glitch"] :is(.btn, .route, .tog, .keys, select, .scene-list .load, .route-expand) { border-radius: 0; background: var(--key); color: var(--key-ink); box-shadow: none; font-weight: 600; }
-:root body[data-theme="glitch"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"]):hover { background: var(--key-hi); color: var(--ink); box-shadow: -1px 0 0 #ff2bd6, 1px 0 0 #00f0ff; }
+:root body[data-theme="glitch"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"], .primary, .update-btn):hover { background: var(--key-hi); color: var(--ink); box-shadow: -1px 0 0 #ff2bd6, 1px 0 0 #00f0ff; }
 :root body[data-theme="glitch"] .strip-routes .route.a[aria-pressed="true"], :root body[data-theme="glitch"] :is(.strip, .mini-row) :is(.modes .tog, .tog.mono, .tog.eq)[aria-pressed="true"] {
   background: var(--acc); color: oklch(from var(--acc) clamp(0, (0.6 - l) * 1000, 1) 0 0); box-shadow: -2px 0 0 #ff2bd6, 2px 0 0 #00f0ff;
 }
@@ -3204,7 +3207,7 @@ body[data-theme="sakura"] .theme-fx b { width: var(--s, 10px); height: calc(var(
 :root body[data-theme="lacquer"] :is(.strip .head .chip, .mini-row .chip) { border-radius: 50%; color: #1a1a1e; background: var(--lq-chrome); box-shadow: 0 1px 2px #0008; }
 /* Keys: dark inlays in the paint; on, they're polished chrome. */
 :root body[data-theme="lacquer"] :is(.btn, .route, .tog, .keys, select, .scene-list .load, .route-expand) { border-radius: 8px; background: var(--key); color: var(--key-ink); box-shadow: var(--key-shadow); font-weight: 600; }
-:root body[data-theme="lacquer"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"]):hover { background: var(--key-hi); color: var(--ink); }
+:root body[data-theme="lacquer"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"], .primary, .update-btn):hover { background: var(--key-hi); color: var(--ink); }
 :root body[data-theme="lacquer"] :is(.strip, .mini-row) :is(.route, .tog, .route-expand) { background: #00000059; color: #ffffffd9; box-shadow: inset 0 1px 2px #0009, 0 1px 0 #ffffff2e; }
 :root body[data-theme="lacquer"] :is(.strip, .mini-row) :is(.route, .tog):not([aria-pressed="true"]):hover { background: #00000033; color: #fff; }
 :root body[data-theme="lacquer"] .strip-routes .route.a[aria-pressed="true"], :root body[data-theme="lacquer"] :is(.strip, .mini-row) :is(.modes .tog, .tog.mono, .tog.eq)[aria-pressed="true"] {
@@ -3320,7 +3323,7 @@ body[data-theme="sakura"] .theme-fx b { width: var(--s, 10px); height: calc(var(
 /* Keys: white ceramic buttons; on, they're glazed in the channel's colour, lettered white on a
    deep glaze and black on a light one. */
 :root body[data-theme="ceramic"] :is(.btn, .route, .tog, .keys, select, .scene-list .load, .route-expand) { border-radius: 999px; background: linear-gradient(180deg, #ffffff, #efeeea); color: var(--key-ink); box-shadow: var(--key-shadow); font-weight: 600; }
-:root body[data-theme="ceramic"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"]):hover { background: #fff; color: var(--ink); }
+:root body[data-theme="ceramic"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"], .primary, .update-btn):hover { background: #fff; color: var(--ink); }
 :root body[data-theme="ceramic"] .strip-routes .route.a[aria-pressed="true"], :root body[data-theme="ceramic"] :is(.strip, .mini-row) :is(.modes .tog, .tog.mono, .tog.eq)[aria-pressed="true"] {
   background: var(--ce-key-gloss), var(--acc); color: oklch(from var(--acc) clamp(0, (0.6 - l) * 1000, 1) 0 0); box-shadow: inset 0 -2px 3px #0003, 0 1px 2px #0003;
 }
@@ -3430,3 +3433,9 @@ a[data-setup-page], .about-pop-list a, .theme-more, .linkish { color: var(--acce
 /* Glass: device names and the window buttons in full white. */
 :root body[data-theme="glass"] .strip .sub, :root body[data-theme="glass"] .wc { color: #fff; }
 :root body[data-theme="aero"] .linkish { color: #0b5f99; }
+
+/* Primary buttons ("Got it", "Save"…) keep their colour on hover in themes whose key hover is a
+   light background (that made white text unreadable in Clay, Riso, Aero and Bricks). They brighten
+   a little under dark text and darken a little under white text, so the text only gains contrast. */
+:root body[data-theme] :is(.btn.primary, .update-btn):hover { filter: brightness(1.07); }
+:root body:is([data-theme="riso"], [data-theme="snowfall"], [data-theme="sakura"], [data-theme="bricks"], [data-theme="clay"], [data-theme="lacquer"], [data-theme="ceramic"], [data-theme="aero"]) :is(.btn.primary, .update-btn):hover { filter: brightness(.92); }

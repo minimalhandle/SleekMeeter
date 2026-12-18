@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.24.0-beta.5
+This test version shows an output's bus mode on the mixer, so you can follow auto upmix with Voicemeeter's window closed. It also makes buttons easy to read while you point at them or press them, in all 21 themes.
+
+- **Bus mode on the mixer:** an output's strip now shows its bus mode under **Mono** and **EQ** when it isn't **Normal**, for example **Up mix 4.1** or **Composite**. With auto upmix on, it always shows what the output is playing right now, as **Auto: Up mix 4.1** or **Auto: Normal**, so you can follow it with Voicemeeter's window closed. Click it to open the output's **Sound** tab.
+- Fixed: in the Clay, Riso, Aero and Bricks themes, pointing at a main button such as **Got it** in What's new turned it pale, so its white text almost disappeared. Main buttons now keep their colour in every theme and only brighten or darken a little.
+- Fixed: more buttons that were hard to read while pointed at or pressed: the header buttons in Glass, the close button in Holo, the routing and Mute keys on dark channels in Bricks, lit keys such as **Outputs** in the Recorder in Arcade, the level readout in Aero, and **Hold to hear it without** in Settings → Microphone in the light themes. Every button is now checked in all 21 themes while pointed at, focused and pressed, not only at rest.
+
 ## 0.24.0-beta.4
 This test version shows every channel of a 5.1 or 7.1 input or output, and can switch an output between an up mix for stereo and plain 5.1 or 7.1 by itself. It also fixes mic clean-up dropping in and out for hours when Voicemeeter runs at a rate other than 48 kHz.
 

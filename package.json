@@ -13,7 +13,8 @@
     "test:rust": "cd src-tauri && cargo test --release",
     "test:live": "node tests/live.mjs",
     "test:themes": "node tests/ui-themes.mjs",
-    "test:contrast": "node tests/ui-contrast.mjs"
+    "test:contrast": "node tests/ui-contrast.mjs",
+    "test:contrast-states": "node tests/ui-contrast.mjs --states"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2"
