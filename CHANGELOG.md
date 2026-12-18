@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.24.0-beta.4
+This test version shows every channel of a 5.1 or 7.1 input or output, and can switch an output between an up mix for stereo and plain 5.1/7.1 by itself. It also fixes mic clean-up dropping in and out for hours when Voicemeeter runs at a rate other than 48 kHz.
 
 - **Every channel's meter:** a virtual input's or an output's **Sound** tab now starts with **Channels**, a meter for each of its 8 channels (L, R, center, subwoofer, side and back), so you can see 5.1 and 7.1 sound the way Voicemeeter shows it. The mixer still shows them as a left/right pair. ([#6](https://github.com/minimalhandle/SleekMeeter/issues/6))
 - **Auto upmix:** on Banana and Potato, an output can switch its bus mode by itself. Tick **Switch automatically** under **Bus mode** in its **Sound** tab and pick a virtual input to watch. Stereo and 2.1 sound gets Voicemeeter's up mix (**4.1, no center** by default, or 2.1 or 6.1), and 5.1 and 7.1 sound plays as it is. It goes back to the up mix after 8 seconds of stereo alone, and leaves a mode you picked yourself alone. ([#7](https://github.com/minimalhandle/SleekMeeter/issues/7))
