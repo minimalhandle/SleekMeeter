@@ -132,3 +132,6 @@ SL
 SR
 BL
 BR
+
+# The value of a bus mode option in a shortcut row (Bus[0]:normal)
+{1}:normal

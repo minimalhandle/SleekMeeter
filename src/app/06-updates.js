@@ -198,7 +198,8 @@ $("#streamDeckProfile").addEventListener("click", async () => {
   try { if (await engine.streamDeckProfileSave()) toast("Stream Deck + profile saved"); }
   catch (e) { fail(e); }
 });
-$("#scenePartial").addEventListener("change", () => { $("#sceneScope").hidden = !$("#scenePartial").checked; });
+// Bus modes: Banana and Potato only.
+$("#scenePartial").addEventListener("change", () => { $("#sceneScope").hidden = !$("#scenePartial").checked; $("#sceneBusModesRow").hidden = layout.edition < 2; });
 $("#sceneSave").addEventListener("submit", async (e) => {
   e.preventDefault();
   const n = $("#sceneName").value.trim().replace(/[\\/:*?"<>|]/g, "");
@@ -206,9 +207,10 @@ $("#sceneSave").addEventListener("submit", async (e) => {
   const scope = $("#scenePartial").checked ? {
     channels: [...$("#sceneChannels").querySelectorAll("input:checked")].map((c) => c.value),
     levels: $("#sceneLevels").checked, mutes: $("#sceneMutes").checked,
-    routes: $("#sceneRoutes").checked, micProcessing: $("#sceneMics").checked
+    routes: $("#sceneRoutes").checked, micProcessing: $("#sceneMics").checked,
+    busModes: layout.edition >= 2 && $("#sceneBusModes").checked
   } : null;
-  if (scope && (!scope.channels.length || ![scope.levels, scope.mutes, scope.routes, scope.micProcessing].some(Boolean))) { toast("Select at least one channel and control."); return; }
+  if (scope && (!scope.channels.length || ![scope.levels, scope.mutes, scope.routes, scope.micProcessing, scope.busModes].some(Boolean))) { toast("Select at least one channel and control."); return; }
   try { await engine.saveScene(n, scope); $("#sceneName").value = ""; setScene(n); toast(`Saved “${n}”`); renderScenes(); } catch (err) { fail(err); }
 });
 dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });

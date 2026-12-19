@@ -139,6 +139,8 @@ function paintMultichannel(lv) {
 
 /* ---------- auto upmix: stereo spread over the speakers, 5.1/7.1 passed through ---------- */
 // One output at a time follows what one virtual input plays (upmix.rs does the switching).
+// Repaints the open drawer's fields when auto upmix changes from elsewhere (a shortcut, a scene).
+let repaintAutoUpmix = null;
 function autoUpmixFields(parent, ch) {
   const cfg = () => ({ on: false, source: "", bus: "", mode: "UpMix41", ...settings.autoUpmix });
   const sources = chans.filter((c) => c.kind === "strip" && !isHw(c));
@@ -173,6 +175,7 @@ function autoUpmixFields(parent, ch) {
   mode.addEventListener("change", save);
   src.addEventListener("change", save);
   paint();
+  repaintAutoUpmix = () => { if (box.isConnected) paint(); };
   box.appendChild(hint);
   parent.appendChild(box);
 }

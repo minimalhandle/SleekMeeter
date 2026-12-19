@@ -1752,11 +1752,19 @@ pub fn scene_snapshot(app: &AppHandle) -> Value {
             json!({})
         },
     );
+    // Auto upmix: which output follows which input, and whether it's on (upmix.rs).
+    let auto = app.state::<Settings>().0.locked()["autoUpmix"].clone();
+    out.insert(
+        SCENE_AUTO_UPMIX.into(),
+        if auto.is_object() { auto } else { json!({ "on": false }) },
+    );
     Value::Object(out)
 }
 
 /// Where a scene keeps the Sound tab settings, among its mics (which are keyed by channel).
 pub const SCENE_SOUND_FX: &str = "_soundFx";
+/// Where a scene keeps auto upmix, the same way (saved since 0.24.0-beta.6).
+pub const SCENE_AUTO_UPMIX: &str = "_autoUpmix";
 
 /// A scene loaded: put back what it saved (mics it doesn't mention stay as they are).
 pub fn scene_apply(app: &AppHandle, saved: &Value) {
@@ -1783,6 +1791,10 @@ pub fn scene_apply(app: &AppHandle, saved: &Value) {
             crate::save_soon(app);
             let _ = app.emit("sound-fx", fx.clone());
         }
+    }
+    // Scenes saved since 0.24.0-beta.6 put back auto upmix (older ones leave it as it is).
+    if let Some(auto) = map.get(SCENE_AUTO_UPMIX) {
+        crate::upmix::apply_saved(app, auto);
     }
     for ch in &c.chains {
         if let Some(v) = map.get(&ch.target) {

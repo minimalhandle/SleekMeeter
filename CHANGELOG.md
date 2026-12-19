@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.24.0-beta.6
+This test version lets you switch auto upmix and an output's bus mode from a shortcut, MIDI, Twitch chat, your phone or a Stream Deck key, and makes scenes keep them. It's the last test version before 0.24.0.
+
+- **Auto upmix from anywhere:** a new **Auto upmix on or off** action switches auto upmix for the output you pick, from a shortcut, a MIDI control, a Twitch chat command or channel point reward, or Sleekmeeter Remote. Picking an output other than the one it's on moves it there. The volume overlay says whether it's now on or off. Switching it off leaves the output in the mode it's playing. Banana and Potato only.
+- **Bus mode from anywhere:** a new **Switch an output's bus mode** action puts an output in the mode you pick, such as **Up mix 4.1** or **TV mix**, and back to **Normal** with the next press. As in the **Sound** tab, a mode other than Normal or the up mix holds auto upmix on that output until you pick **Normal** again.
+- **Scenes keep bus modes and auto upmix:** saving a scene now includes each output's bus mode and auto upmix (on or off, its output, the input it watches and its up mix). Loading the scene puts them back, so a "Movie night" scene can switch your speakers to 5.1 in one go. The scene preview says when they will change. Scenes saved before this version leave auto upmix as it is.
+- **Partial scenes too:** with **Save selected controls only**, tick **Bus modes and auto upmix** to save the bus mode of the outputs you selected, along with auto upmix.
+- **Bus mode on your phone:** on the Sleekmeeter Remote page, each output has a bus mode picker, with **Auto upmix** at the top. With auto upmix on, it shows what the output is playing right now.
+
+**Stream Deck (plugin 0.24.0.2)**
+- **Bus mode** key: pick an output, then **Auto upmix on or off** or a bus mode. An auto upmix key shows what the output is playing right now, such as **AUTO · UP MIX 4.1**. A bus mode key lights up while the output is in that mode. Install the plugin again from **Settings → Controls & remote → Stream Deck** to get it. Your keys and dials stay as they are.
+
+**Fixes**
+- **Deleted scene still shown:** deleting the scene you loaded last now clears its name from the top of the window, and **Next scene** starts from the first scene again.
+- **Voicemeeter Potato 3.1.3.4:** Sleekmeeter has been tested with Voicemeeter Potato 3.1.3.4, so **Check my setup** no longer calls it newer than the tested version.
+
 ## 0.24.0-beta.5
 This test version shows an output's bus mode on the mixer, so you can follow auto upmix with Voicemeeter's window closed. It also makes buttons easy to read while you point at them or press them, in all 21 themes.
 

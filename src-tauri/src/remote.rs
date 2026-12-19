@@ -38,6 +38,8 @@ const ALLOWED: &[&str] = &[
     "micfx",
     "micengine",
     "volumelimit",
+    "autoupmix",
+    "busmode",
     "chatgame",
     "chatchat",
     "chatcentre",
@@ -323,6 +325,8 @@ fn state_json(app: &AppHandle) -> Value {
                     "sel": c["sel"].clone(),
                     // Inputs: the outputs it's muted on by Mute on one output ("B1" …).
                     "partMute": c["partMute"].clone(),
+                    // Outputs on Banana and Potato: the bus mode ("normal", "UpMix41" …).
+                    "mode": c["mode"].clone(),
                 })
             })
             .collect()
@@ -397,6 +401,8 @@ fn state_json(app: &AppHandle) -> Value {
         // Mics with clean-up or plugins set up, and whether each is on: { "Strip[0]": { "on" } }.
         "micFx": crate::micfx::api_state(app),
         "soundLimit": crate::soundfx::limits_state(&app.state::<Settings>().0.locked()["soundFx"]),
+        // Auto upmix: { available, on, bus, mode } (upmix.rs).
+        "autoUpmix": crate::upmix::api_state(app),
         "strips": list("strips", "Strip", "Input"),
         "buses": list("buses", "Bus", "Output"),
         "scenes": crate::scene_list().unwrap_or_default(),

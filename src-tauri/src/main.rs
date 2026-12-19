@@ -714,7 +714,9 @@ fn scene_save(
     let path = scene_path(&name)?;
     if let Some(scope) = scope {
         let snap = vm.last.locked().clone();
-        let scene = partial_scene::capture(&scope, &snap, micfx::partial_scene_snapshot(&app))?;
+        let auto = app.state::<Settings>().0.locked()["autoUpmix"].clone();
+        let scene =
+            partial_scene::capture(&scope, &snap, micfx::partial_scene_snapshot(&app), &auto)?;
         // Validate all captured values before replacing an existing scene.
         partial_scene::script(&scene, &snap)?;
         partial_scene::replace_files(
@@ -799,6 +801,7 @@ fn scene_preview(app: AppHandle, name: String) -> Result<Value, String> {
                             "gain" | "layers" => "levels",
                             "mute" => "mutes",
                             "a" | "b" => "routes",
+                            "mode" => "busModes",
                             _ => return false,
                         };
                         scope[category].as_bool().unwrap_or(false)
@@ -815,6 +818,12 @@ fn scene_preview(app: AppHandle, name: String) -> Result<Value, String> {
         }
         saved["partial"] = json!(true);
         saved["currentMics"] = micfx::partial_scene_snapshot(&app);
+        // Auto upmix rides with the bus modes; the preview reads it beside the mics.
+        if scope["busModes"].as_bool().unwrap_or(false) && saved["autoUpmix"].is_object() {
+            saved["mics"][micfx::SCENE_AUTO_UPMIX] = saved["autoUpmix"].clone();
+            saved["currentMics"][micfx::SCENE_AUTO_UPMIX] =
+                app.state::<Settings>().0.locked()["autoUpmix"].clone();
+        }
         return Ok(saved);
     }
     Ok(json!({
@@ -842,6 +851,7 @@ fn scene_delete(name: String) -> Result<(), String> {
     let path = scene_path(&name)?;
     std::fs::remove_file(&path).map_err(|e| format!("Couldn't delete the scene: {e}"))?;
     fades::delete_levels(&path);
+    fades::forget_scene(&name);
     log_info!("Deleted scene {name:?}");
     Ok(())
 }

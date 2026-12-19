@@ -2687,4 +2687,13 @@ SleekI18n.add("ja", "日本語", {
   "Auto: {1}": "自動: {1}",
   "Bus mode, switched automatically. Click to change": "バスモード（自動で切り替え）。クリックで変更",
   "Bus mode. Click to change": "バスモード。クリックで変更",
+  "Auto upmix": "自動アップミックス",
+  "Auto upmix on or off": "自動アップミックスのオン/オフ",
+  "Switch an output's bus mode": "出力のバスモードを切り替え",
+  "Output and bus mode": "出力とバスモード",
+  "{1} bus mode": "{1} のバスモード",
+  "Auto upmix · its output, input or up mix will change": "自動アップミックス · 出力、入力、アップミックスのいずれかが変わります",
+  "Bus modes need Voicemeeter Banana or Potato": "バスモードには Voicemeeter Banana または Potato が必要です",
+  "Choose an output and a bus mode": "出力とバスモードを選んでください",
+  "Bus modes and auto upmix": "バスモードと自動アップミックス",
 });

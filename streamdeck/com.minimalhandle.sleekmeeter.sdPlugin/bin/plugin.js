@@ -599,6 +599,12 @@ function onKeyDown(context, c) {
     case 'micfx': return act(context, 'micfx', s.channel || '');
     case 'micengine': return act(context, 'micengine', s.channel || '');
     case 'volumelimit': return act(context, 'volumelimit', s.channel || 'Bus[0]');
+    case 'busmode': {
+      // Auto upmix on or off for this output, or one bus mode (Normal again on a second press).
+      if (!st || !st.autoUpmix || !st.autoUpmix.available) return showAlert(context);
+      const bus = s.channel || 'Bus[0]', what = s.what || 'auto';
+      return what === 'auto' ? act(context, 'autoupmix', bus) : act(context, 'busmode', `${bus}:${what}`);
+    }
     case 'record': return act(context, 'record');
     case 'replay': return st && !st.replay ? showAlert(context) : act(context, 'replay').then((ok) => ok && showOk(context));
     case 'musicguard': return st && !st.musicGuardSet ? showAlert(context) : act(context, 'musicguard');
@@ -624,6 +630,7 @@ function listsFor(context) {
     apps: apps.map((a) => ({ exe: a.exe, name: a.name })),
     appsStatus,
     themes: studio.THEMES.map(([id, name]) => [id, name]),
+    busModes: studio.BUS_MODES,
   };
 }
 function toPI(action, context, payload) {

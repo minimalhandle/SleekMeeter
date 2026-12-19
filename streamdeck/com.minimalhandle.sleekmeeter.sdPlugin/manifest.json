@@ -1,6 +1,6 @@
 {
   "Name": "Sleekmeeter",
-  "Version": "0.24.0.1",
+  "Version": "0.24.0.2",
   "Author": "Sleekmeeter",
   "Description": "Studio live controls for Sleekmeeter: channel and app volume dials, live meters, and Now Playing with Windows media-session artwork and timeline.",
   "Category": "Sleekmeeter",
@@ -198,6 +198,23 @@
       "States": [
         {
           "Image": "imgs/keys/level",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Bus mode",
+      "UUID": "com.minimalhandle.sleekmeeter.busmode",
+      "Icon": "imgs/actions/output",
+      "Tooltip": "Switch auto upmix on or off for an output, or put it in a bus mode such as Up mix 4.1. Voicemeeter Banana and Potato.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/keys/output",
           "ShowTitle": false
         }
       ]

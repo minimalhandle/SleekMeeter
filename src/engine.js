@@ -284,6 +284,7 @@
     micEngine(target, engine) { return this.invoke("mic_engine", { target: target || "", engine: engine || "" }); }
     onMicEngine(cb) { return this.listen("mic-engine", (e) => cb(e.payload)); }
     onSoundFx(cb) { return this.listen("sound-fx", (e) => cb(e.payload)); }
+    onAutoUpmix(cb) { return this.listen("auto-upmix", (e) => cb(e.payload)); }
     vstScan() { return this.invoke("vst_scan"); }
     vstBrowse() { return this.invoke("vst_browse"); }
     vstEditor(id) { return this.invoke("vst_editor", { id }); }
@@ -597,7 +598,8 @@
           channels[key] = structuredClone({
             ...(!scope || scope.levels ? { gain: ch.gain, layers: ch.layers } : {}),
             ...(!scope || scope.mutes ? { mute: ch.mute } : {}),
-            ...(!scope || scope.routes ? { a: ch.a, b: ch.b } : {})
+            ...(!scope || scope.routes ? { a: ch.a, b: ch.b } : {}),
+            ...(prefix === "Bus" && (!scope || scope.busModes) ? { mode: ch.mode } : {})
           });
         });
       }
@@ -1118,6 +1120,7 @@
     }
     onMicEngine() { return Promise.resolve(); }
     onSoundFx() { return Promise.resolve(); }
+    onAutoUpmix() { return Promise.resolve(); }
     micEngine(target, engine) {
       const chains = (this.settings.micFx || {}).chains || [];
       const hit = chains.filter((c) => c.on && !c.stereo && (!target || c.target === target));

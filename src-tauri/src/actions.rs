@@ -220,6 +220,15 @@ pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> 
         "volumelimit" => {
             crate::soundfx::toggle_limit(app, target)?;
         }
+        // Auto upmix on or off for one output ("Bus[0]"; "" = the one it's set for) (upmix.rs).
+        "autoupmix" => {
+            crate::upmix::toggle(app, target)?;
+        }
+        // One output's bus mode ("Bus[0]:UpMix41"), or back to Normal if it's in it already.
+        "busmode" => {
+            let api = need_api()?;
+            crate::upmix::set_mode(app, &api, target)?;
+        }
         // Discord's own mute and deafen (discord.rs).
         "discordmute" | "discorddeaf" => {
             let what = if kind == "discordmute" {

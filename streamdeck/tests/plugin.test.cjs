@@ -18,7 +18,7 @@ function fixture(extra = {}) {
 test('every manifest action produces a live key or dial', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(plugin, 'manifest.json')));
   assert.equal(manifest.UUID, uuid);
-  assert.equal(manifest.Actions.length, 33);
+  assert.equal(manifest.Actions.length, 34);
   for (const action of manifest.Actions) {
     const c = { action: action.UUID.slice(uuid.length + 1), settings: { channel: 'Strip[0]', scene: 'Gaming', sound: 'Air horn', output: 'Headphones' } };
     const svg = decode(c.action === 'nowplaying' ? studio.renderNowPlaying(c, fixture()) : c.action === 'trackdial' ? studio.renderTrackDial(c) : c.action === 'appvolume' ? studio.renderAppDial(c, { status: 'ok' }) : c.action === 'nowplayingkey' ? studio.renderNowPlayingKey(c) : c.action === 'balancedial' ? studio.renderBalanceDial(c, fixture()) : c.action === 'duckdial' ? studio.renderDuckDial(c, fixture()) : ['channel', 'mixdial'].includes(c.action) ? studio.renderDial(c, fixture()) : studio.renderKey(c, fixture()));
@@ -346,6 +346,18 @@ test('new keys and dials send the right requests', async () => {
   ]) {
     await p.onKeyDown('k', { action, settings });
     assert.deepEqual(calls.at(-1).body, { action: expected[0], target: expected[1] }, action + ' ' + JSON.stringify(settings));
+  }
+  // Bus mode: nothing is sent to a Sleekmeeter without bus modes (or too old to say).
+  const before = calls.length;
+  await p.onKeyDown('b', { action: 'busmode', settings: {} });
+  assert.equal(calls.length, before, 'no bus mode request without auto upmix state');
+  p.setState({ connected: true, strips: [], buses: [{ key: 'Bus[0]', name: 'Speakers', mode: 'normal' }], autoUpmix: { available: true, on: false, bus: '', mode: 'UpMix41' }, discord: { ready: true }, loudness: { running: true }, duck: true, duckBy: 12 });
+  for (const [settings, expected] of [
+    [{}, ['autoupmix', 'Bus[0]']], [{ channel: 'Bus[2]' }, ['autoupmix', 'Bus[2]']],
+    [{ channel: 'Bus[1]', what: 'UpMix61' }, ['busmode', 'Bus[1]:UpMix61']], [{ what: 'normal' }, ['busmode', 'Bus[0]:normal']],
+  ]) {
+    await p.onKeyDown('b', { action: 'busmode', settings });
+    assert.deepEqual(calls.at(-1).body, { action: expected[0], target: expected[1] }, 'busmode ' + JSON.stringify(settings));
   }
   await p.onKeyDown('g', { action: 'golive', settings: {} });
   assert.equal(calls.at(-1).url, 'http://127.0.0.1:8787/api/golive');

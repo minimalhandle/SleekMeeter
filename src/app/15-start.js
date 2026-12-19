@@ -373,6 +373,8 @@ async function init() {
     engine.onMicEngine((m) => { if (m) { settings.micFx = m; if (settingsDlg.open) syncMicFx(); } }).catch(() => {});
     // A scene put back the Sound tab settings (EQ preset, Steadier volume, Volume limit).
     engine.onSoundFx((fx) => { if (fx) { settings.soundFx = fx; refreshSoundFxFields(); } }).catch(() => {});
+    // A shortcut, MIDI, Stream Deck key, the phone or a scene switched auto upmix or moved it.
+    engine.onAutoUpmix((au) => { if (au) { settings.autoUpmix = au; paintBusModes(); repaintAutoUpmix?.(); } }).catch(() => {});
     engine.onFileDrop(onFilesDropped).catch(() => {});
     engine.onMidiLearned(onMidiLearned).catch(() => {});
   }

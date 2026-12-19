@@ -29,7 +29,7 @@ function renderMidi() {
     ctl.title = `${midiName(m)}${m.dev ? ` on ${m.dev}` : ""}`;
     const act = document.createElement("select");
     act.setAttribute("aria-label", `What ${midiName(m)} does`);
-    for (const [v, l] of MIDI_ACTIONS) act.appendChild(new Option(l, v));
+    for (const [v, l] of MIDI_ACTIONS) if (offerAction(v, m.action)) act.appendChild(new Option(l, v));
     act.value = m.action;
     if (act.selectedIndex < 0) { m.action = "fader"; act.value = "fader"; }
     const tgt = document.createElement("select");
@@ -154,6 +154,7 @@ async function openScenePreview(name) {
       const label = displayName(ch);
       compare(`${label} level`, live.gain, target.gain, db);
       compare(`${label} mute`, live.mute, target.mute, on);
+      if (ch.kind === "bus") compare(`${label} bus mode`, live.mode, target.mode, (m) => BUS_MODE_NAMES[String(m).toLowerCase()] || m);
       for (const bus of chans.filter((c) => c.kind === "bus")) {
         const id = bus.info.id, kind = id[0].toLowerCase(), index = Number(id.slice(1) || "1") - 1;
         hasRoutes ||= Array.isArray(target[kind]);
@@ -169,6 +170,13 @@ async function openScenePreview(name) {
           const ch = chans.find((c) => c.prefix === prefix);
           if (JSON.stringify(live?.[prefix] || {}) !== JSON.stringify(target?.[prefix] || {})) add(`${ch ? displayName(ch) : prefix} · EQ preset, Steadier volume or Volume limit will change`);
         }
+        continue;
+      }
+      if (key === "_autoUpmix") {
+        // Auto upmix: on or off, and which output, input and up mix (saved since 0.24.0-beta.6).
+        const was = { on: false, ...live }, will = { ...was, ...target };
+        compare("Auto upmix", !!was.on, !!will.on, on);
+        if (was.on && will.on && ["bus", "source", "mode"].some((k) => was[k] !== will[k])) add("Auto upmix · its output, input or up mix will change");
         continue;
       }
       const ch = chans.find((c) => c.prefix === key);
@@ -218,7 +226,7 @@ async function renderScenes() {
     let armed = false;
     del.addEventListener("click", async () => {
       if (!armed) { armed = true; del.textContent = "Confirm"; setTimeout(() => { armed = false; del.textContent = "Delete"; }, 3000); return; }
-      try { await engine.deleteScene(n); toast(`Deleted “${n}”`); renderScenes(); } catch (e) { fail(e); }
+      try { await engine.deleteScene(n); if ($("#sceneNow b")?.textContent === n) $("#sceneNow").hidden = true; toast(`Deleted “${n}”`); renderScenes(); } catch (e) { fail(e); }
     });
     li.append(load, del);
     list.appendChild(li);

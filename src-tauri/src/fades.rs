@@ -551,12 +551,50 @@ pub fn levels_snapshot(app: &AppHandle) -> Value {
             map.insert(
                 format!("{prefix}[{i}]"),
                 // Potato's gain layers: Voicemeeter's scene file only keeps one level per input.
+                // Outputs' bus mode too (Banana and Potato), put back by restore_modes.
                 json!({ "gain": ch["gain"], "mute": ch["mute"], "layers": ch["layers"],
-                    "a": ch["a"], "b": ch["b"] }),
+                    "a": ch["a"], "b": ch["b"], "mode": ch["mode"] }),
             );
         }
     }
     Value::Object(map)
+}
+
+/// The script that puts each output back in the bus mode a scene saved, where it differs.
+/// `now` reads an output's current mode ("Bus[0]" → "UpMix41").
+fn mode_lines(levels: &Map<String, Value>, now: impl Fn(&str) -> Option<String>) -> Vec<String> {
+    let mut lines = Vec::new();
+    for (key, lv) in levels {
+        let Some(want) = lv["mode"]
+            .as_str()
+            .and_then(|m| crate::vm::BUS_MODES.iter().find(|x| **x == m))
+        else {
+            continue;
+        };
+        if !key.starts_with("Bus[") {
+            continue;
+        }
+        if now(key).is_some_and(|m| m != *want) {
+            lines.push(format!("{key}.mode.{want} = 1;"));
+        }
+    }
+    lines
+}
+
+/// Put back the bus modes a scene saved, in case Voicemeeter's scene file doesn't carry them.
+fn restore_modes(api: &Api, levels: &Map<String, Value>) {
+    let lines = mode_lines(levels, |key| {
+        api.get_float(&format!("{key}.Gain"))?;
+        crate::vm::BUS_MODES
+            .iter()
+            .find(|m| api.get_bool(&format!("{key}.mode.{m}")))
+            .map(|m| m.to_string())
+    });
+    if !lines.is_empty() {
+        if let Err(e) = api.script(&lines) {
+            log_warn!("Scene bus modes not restored: {e}");
+        }
+    }
 }
 
 /// Put back each input's gain layers (Potato), which Voicemeeter's scene file doesn't keep.
@@ -616,6 +654,13 @@ static LAST_SCENE: std::sync::Mutex<String> = std::sync::Mutex::new(String::new(
 pub fn last_scene() -> String {
     LAST_SCENE.locked().clone()
 }
+/// A deleted scene is no longer the one loaded last.
+pub fn forget_scene(name: &str) {
+    let mut last = LAST_SCENE.locked();
+    if *last == name {
+        last.clear();
+    }
+}
 
 pub fn load_scene(app: &AppHandle, xml: PathBuf, done: Option<Value>) -> Result<(), String> {
     if let Some(name) = xml.file_stem().and_then(|n| n.to_str()) {
@@ -664,6 +709,9 @@ pub fn load_scene(app: &AppHandle, xml: PathBuf, done: Option<Value>) -> Result<
                 restore_layers(&api, &selected);
             }
         }
+        if scene["scope"]["busModes"].as_bool().unwrap_or(false) {
+            crate::upmix::apply_saved(app, &scene["autoUpmix"]);
+        }
         if scene["scope"]["micProcessing"].as_bool().unwrap_or(false) {
             let mics = Value::Object(
                 scene["mics"]
@@ -694,6 +742,7 @@ pub fn load_scene(app: &AppHandle, xml: PathBuf, done: Option<Value>) -> Result<
         .and_then(|t| serde_json::from_str::<Value>(&t).ok())
         .and_then(|v| v.as_object().cloned());
     let app = app.clone();
+    let saved = levels.clone();
     let Some(levels) = levels.filter(|_| f.on) else {
         app.state::<Vm>()
             .smooth
@@ -704,6 +753,14 @@ pub fn load_scene(app: &AppHandle, xml: PathBuf, done: Option<Value>) -> Result<
         api.set_string("Command.Load", &xml.to_string_lossy())?;
         if let Some(e) = done {
             let _ = app.emit("scene-auto", e);
+        }
+        // Bus modes once Voicemeeter has the scene in, as with the levels below.
+        if let Some(saved) = saved {
+            let api = api.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(500));
+                restore_modes(&api, &saved);
+            });
         }
         // An older scene without a levels file: record its levels so it fades next time.
         if !levels_path(&xml).exists() {
@@ -752,6 +809,7 @@ pub fn load_scene(app: &AppHandle, xml: PathBuf, done: Option<Value>) -> Result<
         // A scene saved while ducking holds the ducked level: bring those back up.
         std::thread::sleep(Duration::from_millis(500));
         let layered = restore_layers(&api, &levels);
+        restore_modes(&api, &levels);
         let mut fix = Vec::new();
         for (key, lv) in levels.iter() {
             if layered.contains(key) {
@@ -767,6 +825,30 @@ pub fn load_scene(app: &AppHandle, xml: PathBuf, done: Option<Value>) -> Result<
         let _ = api.script(&fix);
     });
     Ok(())
+}
+
+#[cfg(test)]
+mod mode_tests {
+    use super::mode_lines;
+    use serde_json::json;
+
+    #[test]
+    fn only_outputs_in_another_mode_are_put_back() {
+        let saved = json!({
+            "Bus[0]": { "mode": "UpMix41" },
+            "Bus[1]": { "mode": "normal" },
+            "Bus[2]": { "mode": "Loud" },
+            "Bus[3]": {},
+            "Strip[0]": { "mode": "UpMix41" },
+        });
+        let lines = mode_lines(saved.as_object().unwrap(), |key| match key {
+            "Bus[0]" | "Bus[1]" => Some("normal".into()),
+            _ => Some("Composite".into()),
+        });
+        assert_eq!(lines, vec!["Bus[0].mode.UpMix41 = 1;".to_string()]);
+        // An output this edition doesn't have: left alone.
+        assert!(mode_lines(saved.as_object().unwrap(), |_| None).is_empty());
+    }
 }
 
 #[cfg(test)]

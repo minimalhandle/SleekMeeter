@@ -2687,4 +2687,13 @@ SleekI18n.add("pt-BR", "Português (Brasil)", {
   "Auto: {1}": "Auto: {1}",
   "Bus mode, switched automatically. Click to change": "Modo do bus, trocado automaticamente. Clique para mudar",
   "Bus mode. Click to change": "Modo do bus. Clique para mudar",
+  "Auto upmix": "Upmix automático",
+  "Auto upmix on or off": "Upmix automático ligado ou desligado",
+  "Switch an output's bus mode": "Trocar o modo do bus de uma saída",
+  "Output and bus mode": "Saída e modo do bus",
+  "{1} bus mode": "{1}: modo do bus",
+  "Auto upmix · its output, input or up mix will change": "Upmix automático · a saída, a entrada ou o upmix vão mudar",
+  "Bus modes need Voicemeeter Banana or Potato": "Os modos do bus precisam do Voicemeeter Banana ou Potato",
+  "Choose an output and a bus mode": "Escolha uma saída e um modo do bus",
+  "Bus modes and auto upmix": "Modos do bus e upmix automático",
 });

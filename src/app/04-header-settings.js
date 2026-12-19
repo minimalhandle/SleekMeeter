@@ -544,7 +544,8 @@ const ACTIONS = [["mute", "Mute or unmute"], ["ptt", "Push to talk (hold)"], ["p
   ["window", "Show or hide Sleekmeeter"], ["duck", "Talk-over ducking on or off"], ["record", "Start or stop recording"],
   ["brb", "Be right back on or off"], ["scene", "Load a scene"], ["sound", "Play a sound"], ["soundstop", "Stop all sounds"],
   ["replay", "Save an instant replay"], ["musicguard", "Music off stream on or off"],
-  ["micfx", "Mic clean-up on or off"], ["micengine", "Noise removal: NVIDIA or CPU"], ["volumelimit", "Volume limit on or off"], ["chatgame", "Game / Chat toward game"],
+  ["micfx", "Mic clean-up on or off"], ["micengine", "Noise removal: NVIDIA or CPU"], ["volumelimit", "Volume limit on or off"],
+  ["autoupmix", "Auto upmix on or off"], ["busmode", "Switch an output's bus mode"], ["chatgame", "Game / Chat toward game"],
   ["chatchat", "Game / Chat toward chat"], ["chatcentre", "Game / Chat restore centre"],
   ["discordmute", "Discord mute on or off"], ["discorddeaf", "Discord deafen on or off"], ["vban", "Send a VBAN command"]];
 // Mic clean-up targets: every mic, or one hardware input. [label, target] pairs.
@@ -552,6 +553,8 @@ const micTargets = () => {
   const hw = layout.strips.filter((s) => s.kind === "hw").length;
   return [["Every mic", ""], ...chans.filter((ch) => { const m = /^Strip\[(\d+)\]$/.exec(ch.prefix); return m && +m[1] < hw; }).map((ch) => [displayName(ch), ch.prefix])];
 };
+// Bus modes and auto upmix: Banana and Potato only (Standard has no bus modes).
+const offerAction = (v, now) => layout.edition >= 2 || !["autoupmix", "busmode"].includes(v) || v === now;
 // Actions that aren't about one channel.
 const NO_TARGET = new Set(["window", "duck", "record", "outputnext", "brb", "soundstop", "replay", "musicguard", "chatgame", "chatchat", "chatcentre", "discordmute", "discorddeaf"]);
 // Actions whose second box is a list of names, not channels.
@@ -587,6 +590,28 @@ function fillTarget(tgt, h) {
     tgt.value = h.target;
     return;
   }
+  if (h.action === "autoupmix") {
+    // Pressing it for another output than the one it's on moves it there (upmix.rs).
+    tgt.setAttribute("aria-label", "Output");
+    const outs = chans.filter((c) => c.kind === "bus");
+    for (const ch of outs) tgt.appendChild(new Option(displayName(ch), ch.prefix));
+    if (!outs.some((c) => c.prefix === h.target)) h.target = outs.some((c) => c.prefix === settings.autoUpmix?.bus) ? settings.autoUpmix.bus : "Bus[0]";
+    tgt.value = h.target;
+    return;
+  }
+  if (h.action === "busmode") {
+    // "Bus[0]:UpMix41": one output and one mode, grouped by output. A second press goes back to Normal.
+    tgt.setAttribute("aria-label", "Output and bus mode");
+    for (const ch of chans.filter((c) => c.kind === "bus")) {
+      const group = Object.assign(document.createElement("optgroup"), { label: displayName(ch) });
+      for (const [mode, label] of BUS_MODES) if (mode !== "normal") group.appendChild(new Option(label, `${ch.prefix}:${mode}`));
+      group.appendChild(new Option(BUS_MODE_NAMES.normal, `${ch.prefix}:normal`));
+      tgt.appendChild(group);
+    }
+    if (![...tgt.options].some((o) => o.value === h.target)) h.target = "Bus[0]:UpMix41";
+    tgt.value = h.target;
+    return;
+  }
   tgt.setAttribute("aria-label", "Channel");
   for (const ch of chans) tgt.appendChild(new Option(displayName(ch), ch.prefix));
   if (!/^(Strip|Bus)\[/.test(h.target || "")) h.target = "Strip[0]";
@@ -601,7 +626,7 @@ function renderHotkeys() {
     row.className = "hotkey";
     const act = document.createElement("select");
     act.setAttribute("aria-label", "Action");
-    for (const [v, l] of ACTIONS) act.appendChild(new Option(l, v));
+    for (const [v, l] of ACTIONS) if (offerAction(v, h.action)) act.appendChild(new Option(l, v));
     act.value = h.action;
     const tgt = document.createElement("select");
     fillTarget(tgt, h);

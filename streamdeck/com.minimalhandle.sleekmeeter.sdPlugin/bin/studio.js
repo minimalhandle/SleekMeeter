@@ -126,6 +126,17 @@ function renderKey(c,e) {
       const key=s.channel||'Bus[0]',level=lim[key]&&lim[key]!=='off'?lim[key]:'';
       return draw({name:ch?ch.name:'VOLUME LIMIT',icon:'speaker',caption:level?'LIMIT '+level.replace('-','−')+' DB':'NO LIMIT',color:level?C.green:C.muted,active:!!level});
     }
+    case 'busmode':{
+      // An output's bus mode: auto upmix on or off for it, or one mode (a second press: Normal).
+      const au=st.autoUpmix;if(!au)return tile({name:'BUS MODE',icon:'speaker',caption:'Update Sleekmeeter',color:C.muted});
+      if(!au.available)return tile({name:'BUS MODE',icon:'speaker',caption:'Banana or Potato',color:C.muted});
+      const key=s.channel||'Bus[0]',out=(st.buses||[]).find(b=>b.key===key);
+      if(!out)return tile({name:'BUS MODE',icon:'settings',caption:'Choose output',color:C.amber});
+      const now=String(out.mode||'normal'),what=s.what||'auto';
+      if(what==='auto'){const on=!!au.on&&au.bus===key;return draw({name:out.name,icon:'speaker',caption:on?'AUTO · '+busModeName(now).toUpperCase():'AUTO UPMIX OFF',color:on?C.green:C.muted,active:on});}
+      const on=now.toLowerCase()===String(what).toLowerCase();
+      return draw({name:out.name,icon:'speaker',caption:on?busModeName(what).toUpperCase():'→ '+busModeName(what).toUpperCase(),color:on?C.cyan:C.muted,active:on});
+    }
     case 'brb':return draw({name:'STREAM MODE',icon:'coffee',caption:st.brb?'BACK LIVE':st.brbSet?'GO BRB':'Not set up',color:st.brb?C.amber:C.cyan,active:!!st.brb});
     case 'record':return draw({name:'RECORDER',icon:'record',caption:st.recording?'RECORDING':'START RECORD',color:st.recording?C.red:C.cyan,active:!!st.recording});
     case 'replay':return st.replay===undefined?tile({name:'REPLAY',icon:'replay',caption:'Update Sleekmeeter',color:C.muted}):st.replay?draw({name:'INSTANT REPLAY',icon:'replay',caption:'SAVE REPLAY',color:C.green,active:true}):tile({name:'INSTANT REPLAY',icon:'settings',caption:'Turn on in app',color:C.amber});
@@ -177,6 +188,9 @@ function renderKey(c,e) {
 // Themes a key can switch to, with the colour each key shows (the site's swatches).
 const THEMES=[['graphite','Graphite','#3fe0ff'],['oled','OLED black','#9a9ba3'],['holo','Holo','#c9b8ff'],['abyss','Abyss','#3ff2d6'],['snowfall','Snowfall','#9fd0ff'],['glass','Glass','#b18bff'],['lacquer','Lacquer','#e0283f'],['neon','Neon','#ec48be'],['terminal','Terminal','#76d48e'],['glitch','Glitch','#ff2bd6'],['arcade','Arcade','#b271f3'],['ceramic','Ceramic','#2448a8'],['block','Block','#ffe358'],['transit','Transit','#4aa3e8'],['nordic','Nordic','#9fb0a9'],['sakura','Sakura','#f29ab3'],['aero','Aero','#1aa7e8'],['riso','Riso','#ff48b0'],['bricks','Bricks','#e3242b'],['clay','Clay','#e2725b'],['bubblegum','Bubblegum','#f1a4c9']];
 const GOLIVE_SHOWN_MS=120000;
+// Voicemeeter's bus modes with the names Sleekmeeter shows (src/engine.js BUS_MODES).
+const BUS_MODES=[['normal','Normal'],['Amix','Mix down A'],['Bmix','Mix down B'],['Repeat','Repeat'],['Composite','Composite'],['TVMix','TV mix'],['UpMix21','Up mix 2.1'],['UpMix41','Up mix 4.1'],['UpMix61','Up mix 6.1'],['CenterOnly','Center only'],['LFEOnly','LFE only'],['RearOnly','Rear only'],['LeftOnly','Left only'],['RightOnly','Right only']];
+const busModeName=m=>(BUS_MODES.find(([v])=>v.toLowerCase()===String(m).toLowerCase())||[m,String(m)])[1];
 // Talk-over ducking dial: how far other audio goes down, and whether ducking is on.
 function renderDuckDial(c,e) {
   const s=c.settings||{},st=e.st;
@@ -296,4 +310,4 @@ function profileSettings(settings, state) {
   }
   return s;
 }
-module.exports={THEMES,renderDuckDial,balanceLabel,renderBalanceDial,busIndex,partOutputs,outputsLabel,renderNote,renderKey,renderDial,renderNowPlaying,renderNowPlayingKey,renderTrackDial,renderAppDial,time,profileSettings};
+module.exports={THEMES,BUS_MODES,busModeName,renderDuckDial,balanceLabel,renderBalanceDial,busIndex,partOutputs,outputsLabel,renderNote,renderKey,renderDial,renderNowPlaying,renderNowPlayingKey,renderTrackDial,renderAppDial,time,profileSettings};

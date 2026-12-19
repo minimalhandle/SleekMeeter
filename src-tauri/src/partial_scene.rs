@@ -121,7 +121,7 @@ pub fn validate_scope(scope: &Value, snapshot: &Value) -> Result<Vec<String>, St
         .as_array()
         .filter(|a| !a.is_empty())
         .ok_or("Select at least one channel")?;
-    if !["levels", "mutes", "routes", "micProcessing"]
+    if !["levels", "mutes", "routes", "micProcessing", "busModes"]
         .iter()
         .any(|k| selected(scope, k))
     {
@@ -141,7 +141,8 @@ pub fn validate_scope(scope: &Value, snapshot: &Value) -> Result<Vec<String>, St
     }
     Ok(keys)
 }
-pub fn capture(scope: &Value, snapshot: &Value, mics: Value) -> Result<Value, String> {
+/// `auto` is the auto upmix setting, kept when bus modes are saved (upmix.rs).
+pub fn capture(scope: &Value, snapshot: &Value, mics: Value, auto: &Value) -> Result<Value, String> {
     let keys = validate_scope(scope, snapshot)?;
     let mut channels = Map::new();
     for key in &keys {
@@ -151,6 +152,7 @@ pub fn capture(scope: &Value, snapshot: &Value, mics: Value) -> Result<Value, St
             ("levels", &["gain", "layers"][..]),
             ("mutes", &["mute"][..]),
             ("routes", &["a", "b"][..]),
+            ("busModes", &["mode"][..]),
         ] {
             if selected(scope, category) {
                 for field in fields {
@@ -178,7 +180,11 @@ pub fn capture(scope: &Value, snapshot: &Value, mics: Value) -> Result<Value, St
     } else {
         json!({})
     };
-    Ok(json!({"version":1,"scope":scope,"channels":channels,"mics":mics,"partial":true}))
+    let mut scene = json!({"version":1,"scope":scope,"channels":channels,"mics":mics,"partial":true});
+    if selected(scope, "busModes") && auto.is_object() {
+        scene["autoUpmix"] = auto.clone();
+    }
+    Ok(scene)
 }
 fn gain(v: &Value) -> Result<f64, String> {
     v.as_f64()
@@ -221,6 +227,19 @@ pub fn script(scene: &Value, snapshot: &Value) -> Result<Vec<String>, String> {
         if selected(scope, "mutes") {
             let mute = ch["mute"].as_bool().ok_or("Invalid scene mute")?;
             lines.push(format!("{key}.Mute = {};", u8::from(mute)));
+        }
+        // Outputs' bus mode, on Banana and Potato (Standard has none: nothing to set).
+        if selected(scope, "busModes")
+            && key.starts_with("Bus[")
+            && snapshot["edition"].as_i64().unwrap_or(2) >= 2
+        {
+            if let Some(mode) = ch.get("mode").filter(|m| !m.is_null()) {
+                let mode = mode
+                    .as_str()
+                    .and_then(|m| crate::vm::BUS_MODES.iter().find(|x| **x == m))
+                    .ok_or("Invalid scene bus mode")?;
+                lines.push(format!("{key}.mode.{mode} = 1;"));
+            }
         }
         if selected(scope, "routes") && key.starts_with("Strip[") {
             for (field, prefix) in [("a", "A"), ("b", "B")] {
@@ -395,10 +414,30 @@ mod tests {
             &json!({"channels":["Strip[1]"],"mutes":true,"micProcessing":true}),
             &json!({"strips":[{"gain":1,"mute":false},{"gain":-3,"mute":true,"a":[1]}],"buses":[]}),
             json!({"Strip[0]":{"chain":{"on":true}}}),
+            &json!({"on":true,"bus":"Bus[0]"}),
         )
         .unwrap();
         assert_eq!(scene["channels"], json!({"Strip[1]":{"mute":true}}));
         assert_eq!(scene["mics"], json!({"Strip[1]":{"chain":null}}));
+        // Bus modes weren't picked: auto upmix isn't kept either.
+        assert!(scene.get("autoUpmix").is_none());
+    }
+    #[test]
+    fn bus_modes_scope_keeps_each_output_mode_and_auto_upmix() {
+        let snapshot = json!({"edition":2,"strips":[{}],"buses":[{"mode":"UpMix41","gain":-3},{"mode":"normal"}]});
+        let scope = json!({"channels":["Bus[0]","Strip[0]"],"busModes":true});
+        let auto = json!({"on":true,"bus":"Bus[0]","source":"Strip[3]","mode":"UpMix41"});
+        let scene = capture(&scope, &snapshot, json!({}), &auto).unwrap();
+        assert_eq!(scene["channels"]["Bus[0]"], json!({"mode":"UpMix41"}));
+        assert_eq!(scene["autoUpmix"], auto);
+        assert_eq!(script(&scene, &snapshot).unwrap(), vec!["Bus[0].mode.UpMix41 = 1;"]);
+        // Voicemeeter Standard has no bus modes: nothing is set.
+        let standard = json!({"edition":1,"strips":[{}],"buses":[{"mode":"normal"}]});
+        assert!(script(&scene, &standard).unwrap().is_empty());
+        // A made-up mode is refused before anything is written.
+        let mut bad = scene.clone();
+        bad["channels"]["Bus[0]"]["mode"] = json!("Loud");
+        assert!(script(&bad, &snapshot).is_err());
     }
     #[test]
     fn level_scope_includes_layers_but_no_mutes_or_routes() {

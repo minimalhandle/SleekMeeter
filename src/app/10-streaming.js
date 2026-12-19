@@ -321,7 +321,7 @@ const TW_ACTIONS = [["brb", "Be right back on or off"], ["scene", "Load a scene"
   ["mute", "Mute or unmute"], ["output", "Switch to an output profile"], ["outputnext", "Next output profile"],
   ["duck", "Talk-over ducking on or off"], ["record", "Start or stop recording"],
   ["replay", "Save an instant replay"], ["musicguard", "Music off stream on or off"],
-  ["micfx", "Mic clean-up on or off"]];
+  ["micfx", "Mic clean-up on or off"], ["autoupmix", "Auto upmix on or off"], ["busmode", "Switch an output's bus mode"]];
 const TW_NO_TARGET = new Set(["brb", "soundstop", "outputnext", "duck", "record", "replay", "musicguard"]);
 let twitchState = null;
 function applyTwitch(st) {
@@ -340,6 +340,8 @@ function twTarget(sel, cmd, typed = "What's typed after it") {
   const none = TW_NO_TARGET.has(cmd.action);
   sel.style.visibility = none ? "hidden" : "visible";
   if (none) { cmd.target = ""; return; }
+  // Auto upmix and bus modes: always a fixed output (and mode), picked like a shortcut's.
+  if (cmd.action === "autoupmix" || cmd.action === "busmode") { fillTarget(sel, cmd); return; }
   sel.setAttribute("aria-label", "On");
   if (cmd.action === "scene" || cmd.action === "sound") sel.appendChild(new Option(typed, ""));
   const names = cmd.action === "mute" ? chans.map((ch) => [displayName(ch), ch.prefix])
@@ -363,7 +365,7 @@ function renderTwitchCmds() {
     cmd.addEventListener("change", () => { let v = cmd.value.trim().toLowerCase().replace(/\s+/g, ""); if (v && !v.startsWith("!")) v = "!" + v; c.cmd = v; cmd.value = v; saveSettings(); });
     const act = document.createElement("select");
     act.setAttribute("aria-label", "What it does");
-    for (const [v, l] of TW_ACTIONS) act.appendChild(new Option(l, v));
+    for (const [v, l] of TW_ACTIONS) if (offerAction(v, c.action)) act.appendChild(new Option(l, v));
     act.value = c.action || "brb";
     const tgt = document.createElement("select");
     twTarget(tgt, c);
@@ -393,7 +395,7 @@ function renderTwitchRewards() {
     name.addEventListener("change", () => { r.name = name.value.trim(); saveSettings(); });
     const act = document.createElement("select");
     act.setAttribute("aria-label", "What it does");
-    for (const [v, l] of TW_ACTIONS) act.appendChild(new Option(l, v));
+    for (const [v, l] of TW_ACTIONS) if (offerAction(v, r.action)) act.appendChild(new Option(l, v));
     act.value = r.action || "sound";
     const tgt = document.createElement("select");
     twTarget(tgt, r, "What the viewer typed");

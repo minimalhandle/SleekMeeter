@@ -10,7 +10,8 @@ const STALL_MS = 30000;
 
 test('media worker emits repeated frames without receiving a command', { skip: process.platform !== 'win32', timeout: STALL_MS + 15000 }, async () => {
   const started = Date.now();
-  const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-File',
+  // The same switches the plugin uses (media-session.js): a fresh Windows only allows scripts with Bypass.
+  const child = spawn('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File',
     path.join(__dirname, '../com.minimalhandle.sleekmeeter.sdPlugin/bin/media-session.ps1')],
     { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
   let buffer = '';

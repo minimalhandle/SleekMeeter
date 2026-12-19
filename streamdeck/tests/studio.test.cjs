@@ -143,6 +143,24 @@ test('Volume limit key shows the limit, off and update states',()=>{
  e.st.soundLimit={'Bus[0]':'-12'};assert.match(decode(studio.renderKey(k,e)),/LIMIT −12 DB/);
  e.st.soundLimit={'Bus[0]':'off'};assert.match(decode(studio.renderKey(k,e)),/NO LIMIT/);
 });
+test('Bus mode key shows auto upmix, a chosen mode and setup states',()=>{
+ const e=environment(),auto={action:'busmode',settings:{channel:'Bus[1]'}},mode={action:'busmode',settings:{channel:'Bus[1]',what:'UpMix41'}};
+ assert.match(decode(studio.renderKey(auto,e)),/Update Sleekmeeter/);
+ e.st.autoUpmix={available:false};assert.match(decode(studio.renderKey(auto,e)),/Banana or Potato/);
+ e.st.autoUpmix={available:true,on:false,bus:'',mode:'UpMix41'};e.st.buses=[{key:'Bus[0]',name:'Headphones',mode:'normal'}];
+ assert.match(decode(studio.renderKey(auto,e)),/Choose output/);
+ e.st.buses.push({key:'Bus[1]',name:'Speakers',mode:'UpMix41'});
+ assert.match(decode(studio.renderKey(auto,e)),/AUTO UPMIX OFF/);
+ // On for this output: what it plays right now.
+ e.st.autoUpmix={available:true,on:true,bus:'Bus[1]',mode:'UpMix41'};
+ const on=decode(studio.renderKey(auto,e));assert.match(on,/AUTO · UP MIX 4\.1/);assert.match(on,/SPEAKERS/);
+ e.st.buses[1].mode='normal';assert.match(decode(studio.renderKey(auto,e)),/AUTO · NORMAL/);
+ // On for another output: off here.
+ e.st.autoUpmix.bus='Bus[0]';assert.match(decode(studio.renderKey(auto,e)),/AUTO UPMIX OFF/);
+ assert.match(decode(studio.renderKey(mode,e)),/→ UP MIX 4\.1/);
+ e.st.buses[1].mode='UpMix41';const lit=decode(studio.renderKey(mode,e));assert.match(lit,/>UP MIX 4\.1</);
+ assert.equal(studio.busModeName('tvmix'),'TV mix');
+});
 test('Mic clean-up key shows on, off, every mic and setup states',()=>{
  const e=environment(),one={action:'micfx',settings:{channel:'Strip[1]'}},all={action:'micfx',settings:{}};
  assert.match(decode(studio.renderKey(one,e)),/Update Sleekmeeter/);
